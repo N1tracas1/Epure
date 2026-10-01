@@ -5,6 +5,7 @@ struct FolderAccessPermission: Identifiable, Sendable {
     let id: String
     let title: String
     let path: String
+    let icon: String
     var isAllowed: Bool?
 }
 
@@ -20,9 +21,9 @@ final class FolderAccessManager: ObservableObject {
     init() {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         permissions = [
-            FolderAccessPermission(id: "desktop", title: "Bureau", path: "\(home)/Desktop"),
-            FolderAccessPermission(id: "documents", title: "Documents", path: "\(home)/Documents"),
-            FolderAccessPermission(id: "downloads", title: "Téléchargements", path: "\(home)/Downloads")
+            FolderAccessPermission(id: "desktop", title: "Bureau", path: "\(home)/Desktop", icon: "menubar.dock.rectangle"),
+            FolderAccessPermission(id: "documents", title: "Documents", path: "\(home)/Documents", icon: "doc"),
+            FolderAccessPermission(id: "downloads", title: "Téléchargements", path: "\(home)/Downloads", icon: "arrow.down.circle")
         ]
         isPresented = !UserDefaults.standard.bool(forKey: Self.completedKey)
     }
@@ -34,6 +35,7 @@ final class FolderAccessManager: ObservableObject {
         let targets = permissions.map { (id: $0.id, path: $0.path) }
 
         Task {
+            // Lire chaque dossier déclenche la demande d’autorisation de macOS.
             let outcomes = await Task.detached(priority: .userInitiated) {
                 targets.map { target -> (String, Bool) in
                     do {
@@ -65,8 +67,8 @@ final class FolderAccessManager: ObservableObject {
         isPresented = false
     }
 
-    func openFullDiskAccessSettings() {
-        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") else { return }
+    func openPrivacySettings() {
+        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders") else { return }
         NSWorkspace.shared.open(url)
     }
 }
@@ -75,105 +77,79 @@ struct FolderAccessOnboarding: View {
     @ObservedObject var manager: FolderAccessManager
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            HStack(spacing: 10) {
-                Text("╭─").foregroundStyle(Palette.mint)
+        VStack(alignment: .leading, spacing: 20) {
+            HStack(spacing: 14) {
+                Image(nsImage: NSApp.applicationIconImage)
+                    .resizable()
+                    .frame(width: 56, height: 56)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("AUTORISATIONS LOCALES")
-                        .font(.system(size: 16, weight: .bold, design: .monospaced))
-                        .tracking(1)
-                    Text("épure@mac · configuration initiale")
-                        .font(.system(size: 10, design: .monospaced))
-                        .foregroundStyle(Palette.muted)
+                    Text("Bienvenue dans Épuré").font(.title2.bold())
+                    Text("Faisons un peu de place sur ton Mac.").foregroundStyle(.secondary)
                 }
             }
 
-            Text("Autorise l’analyse des fichiers volumineux et des doublons dans ces trois dossiers. Épuré les parcourt en lecture seule ; macOS te demandera de confirmer chaque accès.")
-                .font(.system(size: 12))
-                .foregroundStyle(Palette.text)
+            Text("Pour trouver tes gros fichiers et tes doublons, Épuré a besoin de regarder dans ces trois dossiers. Il ne modifie rien sans ton accord, et rien ne quitte ton Mac. macOS va te demander de confirmer chaque accès.")
                 .fixedSize(horizontal: false, vertical: true)
 
-            VStack(spacing: 7) {
+            VStack(spacing: 8) {
                 ForEach(manager.permissions) { permission in
-                    HStack(spacing: 10) {
-                        Image(systemName: permission.isAllowed == true ? "checkmark.circle.fill" : permission.isAllowed == false ? "xmark.circle.fill" : "circle.dashed")
-                            .foregroundStyle(permission.isAllowed == true ? Palette.mint : permission.isAllowed == false ? Palette.amber : Palette.muted)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(permission.title).font(.system(size: 12, weight: .semibold))
-                            Text(permission.path).font(.system(size: 9, design: .monospaced)).foregroundStyle(Palette.muted)
-                        }
+                    HStack(spacing: 12) {
+                        Image(systemName: permission.icon)
+                            .frame(width: 22)
+                            .foregroundStyle(Brand.accent)
+                        Text(permission.title)
                         Spacer()
-                        Text(status(for: permission))
-                            .font(.system(size: 9, weight: .bold, design: .monospaced))
-                            .foregroundStyle(permission.isAllowed == true ? Palette.mint : permission.isAllowed == false ? Palette.amber : Palette.muted)
+                        status(for: permission)
                     }
-                    .padding(10)
-                    .background(Palette.panel, in: RoundedRectangle(cornerRadius: 5))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 9)
+                    .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
                 }
             }
 
             if manager.didFinishRequest && manager.permissions.contains(where: { $0.isAllowed == false }) {
-                Text("Un accès a été refusé ou bloqué. Tu peux le modifier dans Réglages Système → Confidentialité et sécurité → Fichiers et dossiers. macOS mémorise tes choix.")
-                    .font(.system(size: 10))
-                    .foregroundStyle(Palette.amber)
-                    .fixedSize(horizontal: false, vertical: true)
-            } else if manager.didFinishRequest {
-                Text("Les accès disponibles sont prêts. macOS mémorise tes choix pour les prochaines ouvertures.")
-                    .font(.system(size: 10))
-                    .foregroundStyle(Palette.mint)
-            }
-
-            Rectangle().fill(Palette.line).frame(height: 1)
-
-            VStack(alignment: .leading, spacing: 8) {
-                Text("ACCÈS COMPLET AU DISQUE · FACULTATIF")
-                    .font(.system(size: 9, weight: .bold, design: .monospaced))
-                    .tracking(0.5)
-                    .foregroundStyle(Palette.muted)
-                Text("macOS ne propose pas de demande automatique pour cet accès. Les fonctions actuelles d’Épuré n’en ont pas besoin. Tu peux l’activer manuellement dans les réglages si tu souhaites étendre le périmètre plus tard.")
-                    .font(.system(size: 10))
-                    .foregroundStyle(Palette.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-                Button("OUVRIR LES RÉGLAGES DE CONFIDENTIALITÉ ↗") {
-                    manager.openFullDiskAccessSettings()
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "info.circle").foregroundStyle(.orange)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Un accès a été refusé. Épuré fonctionnera quand même, sans ce dossier. Tu peux changer d’avis dans les Réglages Système.")
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button("Ouvrir les Réglages Système") { manager.openPrivacySettings() }
+                            .buttonStyle(.link)
+                    }
                 }
-                .font(.system(size: 9, weight: .bold, design: .monospaced))
-                .buttonStyle(.plain)
-                .foregroundStyle(Palette.mint)
+                .font(.callout)
             }
 
             HStack {
-                Button("PLUS TARD") { manager.remindLater() }
-                    .buttonStyle(.plain)
-                    .font(.system(size: 10, weight: .medium, design: .monospaced))
-                    .foregroundStyle(Palette.muted)
+                Button("Plus tard") { manager.remindLater() }
                     .disabled(manager.isRequesting)
                 Spacer()
                 if manager.didFinishRequest {
-                    Button("CONTINUER") { manager.finish() }
-                        .buttonStyle(.plain)
-                        .font(.system(size: 10, weight: .bold, design: .monospaced))
-                        .foregroundStyle(Palette.mint)
+                    Button("Commencer") { manager.finish() }
+                        .buttonStyle(.borderedProminent)
+                        .keyboardShortcut(.defaultAction)
                 } else {
-                    Button(manager.isRequesting ? "DEMANDE EN COURS…" : "DEMANDER LES ACCÈS") {
-                        manager.requestAccess()
-                    }
-                    .buttonStyle(.plain)
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .foregroundStyle(Palette.mint)
-                    .disabled(manager.isRequesting)
+                    Button(manager.isRequesting ? "Demande en cours…" : "Autoriser l’accès") { manager.requestAccess() }
+                        .buttonStyle(.borderedProminent)
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(manager.isRequesting)
                 }
             }
+            .controlSize(.large)
         }
-        .padding(22)
-        .background(Palette.background)
+        .padding(28)
+        .tint(Brand.accent)
     }
 
-    private func status(for permission: FolderAccessPermission) -> String {
+    @ViewBuilder
+    private func status(for permission: FolderAccessPermission) -> some View {
         switch permission.isAllowed {
-        case .some(true): "AUTORISÉ"
-        case .some(false): "REFUSÉ / BLOQUÉ"
-        case .none: "À DEMANDER"
+        case .some(true):
+            Label("Autorisé", systemImage: "checkmark.circle.fill").foregroundStyle(Brand.accent)
+        case .some(false):
+            Label("Refusé", systemImage: "xmark.circle.fill").foregroundStyle(.orange)
+        case .none:
+            Text("En attente").foregroundStyle(.secondary)
         }
     }
 }

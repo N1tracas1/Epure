@@ -2,29 +2,35 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>fr</string>
 	<key>CFBundleExecutable</key>
 	<string>Epure</string>
-	<key>CFBundleIdentifier</key>
-	<string>fr.epure.mac</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>fr.epure.mac</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>fr</string>
+	</array>
 	<key>CFBundleName</key>
 	<string>Épuré</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.5</string>
+	<string>0.6</string>
 	<key>CFBundleVersion</key>
-	<string>5</string>
+	<string>6</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
-	<key>NSPrincipalClass</key>
-	<string>NSApplication</string>
 	<key>NSDesktopFolderUsageDescription</key>
 	<string>Épuré analyse les gros fichiers présents sur votre Bureau, sans les modifier.</string>
 	<key>NSDocumentsFolderUsageDescription</key>
 	<string>Épuré repère les fichiers volumineux et les doublons dans vos Documents.</string>
 	<key>NSDownloadsFolderUsageDescription</key>
 	<string>Épuré repère les fichiers volumineux et les doublons dans vos Téléchargements.</string>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
 </dict>
 </plist>
