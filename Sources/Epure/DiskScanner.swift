@@ -158,7 +158,10 @@ enum DiskScanner {
         var directories: [URL] = []
         for root in roots {
             guard let children = try? c.manager.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey]) else { continue }
-            directories += children.filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true }
+            // Les dossiers verrouillés par macOS (CloudKit, Safari…) ne peuvent pas être nettoyés : on les ignore.
+            directories += children.filter {
+                (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true && c.manager.isWritableFile(atPath: $0.path)
+            }
         }
         let developerRoot = c.home.appendingPathComponent(".cache").path
         var found: [ScanItem] = []

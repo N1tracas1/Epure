@@ -357,8 +357,10 @@ final class AppModel: ObservableObject {
             if automationDenied {
                 notice = Notice(text: "Certains éléments sont protégés : Épuré a besoin du Finder pour les retirer. Active « Finder » pour Épuré dans Réglages Système → Confidentialité → Automatisation, puis réessaie.", isError: true, action: .openAutomationSettings)
             } else if removed.count < chosen.count {
-                let reason = errorText.map { " (\($0))" } ?? ""
-                notice = Notice(text: "\(chosen.count - removed.count) élément(s) n’ont pas pu être déplacés\(reason).", isError: true)
+                let names = chosen.filter { !removedIDs.contains($0.id) }.map(\.name)
+                let list = names.prefix(3).joined(separator: ", ") + (names.count > 3 ? "…" : "")
+                let reason = errorText.map { " : \($0)" } ?? ""
+                notice = Notice(text: "\(names.count) élément(s) protégés par macOS n’ont pas pu être déplacés (\(list))\(reason)", isError: true)
             } else {
                 notice = Notice(text: "\(formatBytes(freed)) mis à la corbeille. Vide-la pour récupérer l’espace.", action: .emptyTrash)
             }
