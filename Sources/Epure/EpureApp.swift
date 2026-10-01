@@ -81,7 +81,8 @@ enum Page: String, CaseIterable, Identifiable, Sendable {
 }
 
 private struct Finding: Identifiable {
-    let id = UUID()
+    let page: Page
+    var id: Page { page }
     let name: String
     let detail: String
     let size: String
@@ -109,16 +110,38 @@ private final class DashboardModel: ObservableObject {
     @Published var showCleanupConfirmation = false
     @Published var showEmptyTrashConfirmation = false
     @Published var log: [LogLine] = [
-        LogLine(tag: "INFO", message: "épure shell v0.3 — session locale ouverte", color: Palette.mint),
-        LogLine(tag: "INFO", message: "mode aperçu · aucune suppression possible"),
+        LogLine(tag: "INFO", message: "épure shell v0.4 — session locale ouverte", color: Palette.mint),
+        LogLine(tag: "INFO", message: "scans en lecture seule · suppression uniquement après sélection et confirmation"),
         LogLine(tag: "READY", message: "saisir une commande ou choisir un module", color: Palette.mint)
     ]
 
-    let findings = [
-        Finding(name: "Caches utilisateur", detail: "~/Library/Caches · examen en lecture seule", size: "À scanner", icon: "shippingbox", tint: Palette.mint),
-        Finding(name: "Gros fichiers", detail: "Téléchargements et dossiers utilisateur", size: "À scanner", icon: "doc.zipper", tint: Palette.amber),
-        Finding(name: "Éléments de corbeille", detail: "À vérifier avant suppression définitive", size: "À scanner", icon: "trash", tint: Palette.muted)
-    ]
+    var findings: [Finding] {
+        [
+            Finding(page: .junk, name: "Caches utilisateur", detail: "~/Library/Caches et ~/.cache", size: overviewSummary(.junk), icon: "shippingbox", tint: Palette.mint),
+            Finding(page: .largeFiles, name: "Gros fichiers", detail: "Téléchargements, Documents et Bureau", size: overviewSummary(.largeFiles), icon: "doc.zipper", tint: Palette.amber),
+            Finding(page: .trash, name: "Éléments de corbeille", detail: "À vérifier avant suppression définitive", size: overviewSummary(.trash), icon: "trash", tint: Palette.muted)
+        ]
+    }
+
+    private func overviewSummary(_ kind: Page) -> String {
+        if isScanning { return "Analyse…" }
+        guard hasScanned, selectedPage == .overview else { return "À scanner" }
+        let matching = scanItems.filter { $0.kind == kind }
+        guard !matching.isEmpty else { return "Rien" }
+        let size = matching.reduce(Int64(0)) { $0 + $1.size }
+        return "\(matching.count) · \(ByteCountFormatter.string(fromByteCount: size, countStyle: .file))"
+    }
+
+    /// Les éléments de la corbeille ne sont listés que dans le module Corbeille.
+    var displayedItems: [ScanItem] {
+        selectedPage == .trash ? scanItems : scanItems.filter { $0.kind != .trash }
+    }
+
+    func isSelectable(_ item: ScanItem) -> Bool { item.kind != .trash }
+
+    func selectAll() { selectedItemIDs = Set(displayedItems.filter(isSelectable).map(\.id)) }
+
+    func deselectAll() { selectedItemIDs.removeAll() }
 
     func scan(_ page: Page? = nil) {
         guard !isScanning else { return }
@@ -160,33 +183,77 @@ private final class DashboardModel: ObservableObject {
     }
 
     func moveSelectionToTrash() {
-        let urls = selectedItems.filter { $0.kind != .trash }.map(\.url)
-        guard !urls.isEmpty else { return }
-        NSWorkspace.shared.recycle(urls) { movedURLs, error in
-            Task { @MainActor in
-                if let error {
-                    self.log.append(LogLine(tag: "ERR", message: "déplacement impossible : \(error.localizedDescription)", color: Palette.amber))
-                } else {
+        let chosen = selectedItems.filter(isSelectable)
+        guard !chosen.isEmpty else { return }
+        let agents = chosen.filter { $0.kind == .startup }.map(\.url)
+        let urls = chosen.flatMap { [$0.url] + $0.extraURLs }
+        Task {
+            // Un agent encore chargé continuerait de tourner jusqu’à la fin de session.
+            if !agents.isEmpty {
+                let stopped = await Task.detached(priority: .userInitiated) { agents.filter(Self.unloadLaunchAgent) }.value
+                for url in stopped {
+                    log.append(LogLine(tag: "OK", message: "agent arrêté : \(url.deletingPathExtension().lastPathComponent)", color: Palette.mint))
+                }
+            }
+            NSWorkspace.shared.recycle(urls) { movedURLs, error in
+                Task { @MainActor in
                     let moved = Set(movedURLs.keys.map(\.path))
-                    self.scanItems.removeAll { moved.contains($0.url.path) }
-                    self.selectedItemIDs.subtract(moved)
-                    self.log.append(LogLine(tag: "OK", message: "\(moved.count) élément(s) déplacé(s) vers la corbeille", color: Palette.mint))
+                    let removedIDs = Set(chosen.filter { moved.contains($0.url.path) }.map(\.id))
+                    self.scanItems.removeAll { removedIDs.contains($0.id) }
+                    self.selectedItemIDs.subtract(removedIDs)
+                    if !moved.isEmpty {
+                        self.log.append(LogLine(tag: "OK", message: "\(moved.count) élément(s) déplacé(s) vers la corbeille", color: Palette.mint))
+                    }
+                    if let error {
+                        self.log.append(LogLine(tag: "ERR", message: "certains éléments n’ont pas pu être déplacés : \(error.localizedDescription)", color: Palette.amber))
+                    }
                 }
             }
         }
     }
 
-    func emptyTrash() {
-        let trash = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash", isDirectory: true)
+    /// Décharge un agent utilisateur via launchctl. Renvoie vrai s’il était chargé et a été arrêté.
+    nonisolated private static func unloadLaunchAgent(_ plist: URL) -> Bool {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+        process.arguments = ["bootout", "gui/\(getuid())", plist.path]
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
         do {
-            let contents = try FileManager.default.contentsOfDirectory(at: trash, includingPropertiesForKeys: nil)
-            for item in contents { try FileManager.default.removeItem(at: item) }
-            scanItems.removeAll()
-            selectedItemIDs.removeAll()
-            log.append(LogLine(tag: "OK", message: "corbeille vidée définitivement", color: Palette.mint))
+            try process.run()
+            process.waitUntilExit()
+            return process.terminationStatus == 0
         } catch {
-            log.append(LogLine(tag: "ERR", message: "vidage impossible : \(error.localizedDescription)", color: Palette.amber))
+            return false
         }
+    }
+
+    func emptyTrash() {
+        let manager = FileManager.default
+        let trash = manager.homeDirectoryForCurrentUser.appendingPathComponent(".Trash", isDirectory: true)
+        guard let contents = try? manager.contentsOfDirectory(at: trash, includingPropertiesForKeys: nil) else {
+            log.append(LogLine(tag: "ERR", message: "vidage impossible : accès à la corbeille refusé", color: Palette.amber))
+            return
+        }
+        var failures = 0
+        for item in contents {
+            do { try manager.removeItem(at: item) } catch { failures += 1 }
+        }
+        scanItems.removeAll { !manager.fileExists(atPath: $0.url.path) }
+        selectedItemIDs.removeAll()
+        if failures == 0 {
+            log.append(LogLine(tag: "OK", message: "corbeille vidée définitivement", color: Palette.mint))
+        } else {
+            log.append(LogLine(tag: "ERR", message: "\(failures) élément(s) n’ont pas pu être supprimés (protégés ou en cours d’utilisation)", color: Palette.amber))
+        }
+    }
+
+    var cleanupWarning: String {
+        let kinds = Set(selectedItems.map(\.kind))
+        var parts = ["Cette action est réversible depuis la corbeille. Taille sélectionnée : \(ByteCountFormatter.string(fromByteCount: selectedSize, countStyle: .file))."]
+        if kinds.contains(.apps) { parts.append("Les fichiers associés aux apps (préférences, caches, données) partent avec elles.") }
+        if kinds.contains(.startup) { parts.append("Les agents de démarrage sélectionnés seront arrêtés immédiatement.") }
+        return parts.joined(separator: " ")
     }
 
     func requestCleanup() {
@@ -272,7 +339,7 @@ private struct DashboardView: View {
             Button("Mettre \(model.selectedItems.count) élément(s) à la corbeille", role: .destructive) { model.moveSelectionToTrash() }
             Button("Annuler", role: .cancel) { }
         } message: {
-            Text("Cette action est réversible depuis la corbeille. Taille sélectionnée : \(ByteCountFormatter.string(fromByteCount: model.selectedSize, countStyle: .file)).")
+            Text(model.cleanupWarning)
         }
         .confirmationDialog(
             "Vider la corbeille définitivement ?",
@@ -321,9 +388,10 @@ private struct DashboardView: View {
             VStack(alignment: .leading, spacing: 7) {
                 HStack(spacing: 7) {
                     Circle().fill(Palette.amber).frame(width: 6, height: 6)
-                    Text("MODE APERÇU").font(.system(size: 10, weight: .bold, design: .monospaced)).tracking(1).foregroundStyle(Palette.amber)
+                    Text("SUPPRESSION CONFIRMÉE").font(.system(size: 10, weight: .bold, design: .monospaced)).tracking(1).foregroundStyle(Palette.amber)
                 }
-                Text("Les scans restent en lecture seule.").font(.system(size: 10)).foregroundStyle(Palette.muted)
+                Text("Les scans sont en lecture seule. Rien n’est supprimé sans sélection ni confirmation.")
+                    .font(.system(size: 10)).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
             }
             .padding(11).frame(maxWidth: .infinity, alignment: .leading).background(Palette.panel, in: RoundedRectangle(cornerRadius: 5))
             .padding(.bottom, 18)
@@ -368,9 +436,9 @@ private struct DashboardView: View {
                             }.font(.system(size: 11, weight: .regular, design: .monospaced)).textSelection(.enabled)
                         }
                         Rectangle().fill(Palette.line).frame(height: 1).padding(.vertical, 8)
-                        Text(model.scanItems.isEmpty ? "// CATÉGORIES DÉTECTABLES" : "// RÉSULTATS DU MODULE")
-                            .font(.system(size: 10, weight: .bold, design: .monospaced)).tracking(1).foregroundStyle(Palette.muted).padding(.bottom, 2)
                         if model.selectedPage == .overview {
+                            Text("// CATÉGORIES DÉTECTABLES")
+                                .font(.system(size: 10, weight: .bold, design: .monospaced)).tracking(1).foregroundStyle(Palette.muted).padding(.bottom, 2)
                             ForEach(model.findings) { finding in findingRow(finding) }
                         }
                     }
@@ -379,7 +447,7 @@ private struct DashboardView: View {
                     .background(Palette.panel.opacity(0.72), in: RoundedRectangle(cornerRadius: 6))
                     .overlay(RoundedRectangle(cornerRadius: 6).stroke(Palette.line, lineWidth: 1))
 
-                    if !model.scanItems.isEmpty { resultsPanel.padding(.top, 10) }
+                    if !model.displayedItems.isEmpty { resultsPanel.padding(.top, 10) }
                     else if model.hasScanned {
                         Text("Aucun élément correspondant dans ce module.")
                             .font(.system(size: 11)).foregroundStyle(Palette.muted).padding(12)
@@ -398,7 +466,7 @@ private struct DashboardView: View {
                     Image(systemName: "return").font(.system(size: 10, weight: .bold)).foregroundStyle(Palette.mint)
                 }.buttonStyle(.plain)
                 Spacer()
-                Text("LOCAL · V0.3").font(.system(size: 9, weight: .medium, design: .monospaced)).foregroundStyle(Palette.muted)
+                Text("LOCAL · V0.4").font(.system(size: 9, weight: .medium, design: .monospaced)).foregroundStyle(Palette.muted)
             }.font(.system(size: 11, weight: .medium))
             .padding(.bottom, 20)
         }
@@ -408,16 +476,21 @@ private struct DashboardView: View {
 
     private var resultsPanel: some View {
         VStack(alignment: .leading, spacing: 7) {
-            HStack {
-                Text("// \(model.scanItems.count) ÉLÉMENT(S)").font(.system(size: 10, weight: .bold, design: .monospaced)).tracking(1).foregroundStyle(Palette.muted)
+            HStack(spacing: 12) {
+                Text("// \(model.displayedItems.count) ÉLÉMENT(S)").font(.system(size: 10, weight: .bold, design: .monospaced)).tracking(1).foregroundStyle(Palette.muted)
+                if model.selectedPage != .trash {
+                    Button("TOUT") { model.selectAll() }
+                    Button("AUCUN") { model.deselectAll() }.disabled(model.selectedItemIDs.isEmpty)
+                }
                 Spacer()
                 Text("SÉLECTION : \(model.selectedItems.count) · \(ByteCountFormatter.string(fromByteCount: model.selectedSize, countStyle: .file))")
                     .font(.system(size: 9, weight: .medium, design: .monospaced)).foregroundStyle(Palette.muted)
             }
-            ForEach(model.scanItems.prefix(15)) { item in resultRow(item) }
-            if model.scanItems.count > 15 {
-                Text("\(model.scanItems.count - 15) autres éléments dans le journal")
-                    .font(.system(size: 10)).foregroundStyle(Palette.muted)
+            .buttonStyle(.plain)
+            .font(.system(size: 9, weight: .bold, design: .monospaced))
+            .foregroundStyle(Palette.mint)
+            LazyVStack(alignment: .leading, spacing: 7) {
+                ForEach(model.displayedItems) { item in resultRow(item) }
             }
             Button { model.requestCleanup() } label: {
                 Label(model.selectedPage == .trash ? "VIDER LA CORBEILLE" : "METTRE LA SÉLECTION À LA CORBEILLE", systemImage: model.selectedPage == .trash ? "trash.fill" : "trash")
@@ -427,7 +500,7 @@ private struct DashboardView: View {
                     .background(Palette.panelHighlight, in: RoundedRectangle(cornerRadius: 4))
             }
             .buttonStyle(.plain)
-            .disabled(model.selectedPage == .trash ? model.scanItems.isEmpty : model.selectedItems.isEmpty)
+            .disabled(model.selectedPage == .trash ? model.displayedItems.isEmpty : model.selectedItems.isEmpty)
             .padding(.top, 3)
         }
         .padding(12)
@@ -453,7 +526,7 @@ private struct DashboardView: View {
             .background(model.selectedItemIDs.contains(item.id) ? Palette.panelHighlight : Palette.background.opacity(0.65), in: RoundedRectangle(cornerRadius: 4))
         }
         .buttonStyle(.plain)
-        .disabled(item.kind == .trash && model.selectedPage != .trash)
+        .disabled(!model.isSelectable(item))
     }
 
     private var storageCard: some View {
@@ -500,6 +573,12 @@ private struct DashboardView: View {
     }
 
     private func findingRow(_ finding: Finding) -> some View {
+        Button { model.select(finding.page) } label: { findingLabel(finding) }
+            .buttonStyle(.plain)
+            .disabled(model.isScanning)
+    }
+
+    private func findingLabel(_ finding: Finding) -> some View {
         HStack(spacing: 12) {
             RoundedRectangle(cornerRadius: 4).fill(finding.tint.opacity(0.10)).frame(width: 30, height: 30)
                 .overlay(Image(systemName: finding.icon).font(.system(size: 12)).foregroundStyle(finding.tint))

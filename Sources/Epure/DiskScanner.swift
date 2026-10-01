@@ -8,6 +8,8 @@ struct ScanItem: Identifiable, Sendable {
     let detail: String
     let size: Int64
     let kind: Page
+    /// Fichiers liés (préférences, caches d’une app…) déplacés avec l’élément principal.
+    var extraURLs: [URL] = []
 }
 
 struct DiskScanReport: Sendable {
@@ -76,6 +78,7 @@ enum DiskScanner {
 
     private static func scanCaches(home: URL, manager: FileManager, formatter: ByteCountFormatter, lines: inout [String], items: inout [ScanItem]) {
         let roots = [home.appendingPathComponent("Library/Caches"), home.appendingPathComponent(".cache")]
+        var found: [ScanItem] = []
         var sum: Int64 = 0
         var partial = false
         for root in roots {
@@ -88,37 +91,68 @@ enum DiskScanner {
                 let measured = measure(child, manager: manager)
                 sum += measured.bytes
                 partial = partial || !measured.complete
-                items.append(ScanItem(id: child.path, url: child, name: child.lastPathComponent, detail: child.deletingLastPathComponent().path, size: measured.bytes, kind: .junk))
+                found.append(ScanItem(id: child.path, url: child, name: child.lastPathComponent, detail: child.deletingLastPathComponent().path, size: measured.bytes, kind: .junk))
             }
         }
-        items.sort { $0.size > $1.size }
+        items += found.sorted { $0.size > $1.size }
         lines.append("CACHES \(formatter.string(fromByteCount: sum)) repérés\(partial ? " · mesure partielle, accès système limité" : "")")
-        if items.isEmpty { lines.append("Aucun cache lisible trouvé.") }
+        if found.isEmpty { lines.append("Aucun cache lisible trouvé.") }
     }
 
     private static func scanLargeFiles(home: URL, manager: FileManager, formatter: ByteCountFormatter, lines: inout [String], items: inout [ScanItem]) {
         let roots = ["Downloads", "Documents", "Desktop"].map { home.appendingPathComponent($0, isDirectory: true) }
         let threshold: Int64 = 512 * 1_024 * 1_024
-        items = regularFiles(in: roots, manager: manager).compactMap { url, size in
+        let found = regularFiles(in: roots, manager: manager).compactMap { url, size -> ScanItem? in
             guard size >= threshold else { return nil }
             return ScanItem(id: url.path, url: url, name: url.lastPathComponent, detail: url.deletingLastPathComponent().path, size: size, kind: .largeFiles)
         }.sorted { $0.size > $1.size }
-        lines.append("GROS FICHIERS \(items.count) fichiers de plus de 512 Mo")
-        for item in items.prefix(20) { lines.append("  \(formatter.string(fromByteCount: item.size))  \(item.name)") }
+        items += found
+        lines.append("GROS FICHIERS \(found.count) fichiers de plus de 512 Mo")
+        for item in found.prefix(20) { lines.append("  \(formatter.string(fromByteCount: item.size))  \(item.name)") }
     }
 
     private static func scanApps(home: URL, manager: FileManager, formatter: ByteCountFormatter, lines: inout [String], items: inout [ScanItem]) {
         let roots = [URL(fileURLWithPath: "/Applications", isDirectory: true), home.appendingPathComponent("Applications", isDirectory: true)]
+        let library = home.appendingPathComponent("Library", isDirectory: true)
+        var found: [ScanItem] = []
         for root in roots {
             guard let apps = try? manager.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey, .isPackageKey]) else { continue }
             for app in apps where app.pathExtension == "app" {
-                let measured = measure(app, manager: manager)
-                items.append(ScanItem(id: app.path, url: app, name: app.deletingPathExtension().lastPathComponent, detail: app.path, size: measured.bytes, kind: .apps))
+                let bundleID = Bundle(url: app)?.bundleIdentifier
+                // Les apps Apple sont protégées par macOS : on ne les propose pas.
+                if let bundleID, bundleID.hasPrefix("com.apple.") { continue }
+                let name = app.deletingPathExtension().lastPathComponent
+                let related = leftovers(name: name, bundleID: bundleID, library: library, manager: manager)
+                let appSize = measure(app, manager: manager).bytes
+                let relatedSize = related.reduce(Int64(0)) { $0 + measure($1, manager: manager).bytes }
+                let detail = related.isEmpty
+                    ? app.path
+                    : "\(app.path) · + \(related.count) élément(s) associé(s), \(formatter.string(fromByteCount: relatedSize))"
+                found.append(ScanItem(id: app.path, url: app, name: name, detail: detail, size: appSize + relatedSize, kind: .apps, extraURLs: related))
             }
         }
-        items.sort { $0.size > $1.size }
-        lines.append("APPLICATIONS \(items.count) apps détectées · seuls les bundles app seront sélectionnés")
-        for item in items.prefix(20) { lines.append("  \(formatter.string(fromByteCount: item.size))  \(item.name)") }
+        found.sort { $0.size > $1.size }
+        items += found
+        lines.append("APPLICATIONS \(found.count) apps détectées · l’app et ses fichiers associés dans ~/Library partent ensemble")
+        for item in found.prefix(20) {
+            lines.append("  \(formatter.string(fromByteCount: item.size))  \(item.name)")
+            for url in item.extraURLs { lines.append("      + \(url.path.replacingOccurrences(of: home.path, with: "~"))") }
+        }
+    }
+
+    /// Emplacements standard où une app laisse ses données. Correspondance exacte uniquement.
+    private static func leftovers(name: String, bundleID: String?, library: URL, manager: FileManager) -> [URL] {
+        var relatives = ["Application Support/\(name)", "Logs/\(name)"]
+        if let id = bundleID, !id.isEmpty {
+            relatives += [
+                "Application Support/\(id)", "Caches/\(id)", "Preferences/\(id).plist",
+                "Containers/\(id)", "Saved Application State/\(id).savedState",
+                "HTTPStorages/\(id)", "WebKit/\(id)", "Logs/\(id)"
+            ]
+        }
+        return relatives
+            .map { library.appendingPathComponent($0) }
+            .filter { manager.fileExists(atPath: $0.path) }
     }
 
     private static func scanDuplicates(home: URL, manager: FileManager, formatter: ByteCountFormatter, lines: inout [String], items: inout [ScanItem]) {
@@ -133,29 +167,40 @@ enum DiskScanner {
                 byHash[hash, default: []].append(url)
             }
             for urls in byHash.values where urls.count > 1 {
-                let ordered = urls.sorted { $0.path < $1.path }
+                // On conserve le fichier le plus ancien ; à égalité, celui au chemin le plus court.
+                let ordered = urls.sorted { a, b in
+                    let dateA = creationDate(a), dateB = creationDate(b)
+                    if dateA != dateB { return dateA < dateB }
+                    return a.path.count < b.path.count
+                }
+                let original = ordered[0].path.replacingOccurrences(of: home.path, with: "~")
                 for url in ordered.dropFirst() {
                     let size = group.first(where: { $0.url == url })?.size ?? 0
-                    let original = ordered[0].lastPathComponent
-                    duplicates.append(ScanItem(id: url.path, url: url, name: url.lastPathComponent, detail: "Doublon de \(original) · \(url.deletingLastPathComponent().path)", size: size, kind: .duplicates))
+                    duplicates.append(ScanItem(id: url.path, url: url, name: url.lastPathComponent, detail: "\(url.deletingLastPathComponent().path) · original conservé : \(original)", size: size, kind: .duplicates))
                 }
             }
         }
-        items = duplicates.sorted { $0.size > $1.size }
-        lines.append("DOUBLONS \(items.count) copies identiques confirmées par SHA-256")
-        lines.append("Fichiers analysés à partir de 10 Mo · une copie de chaque groupe est conservée.")
-        for item in items.prefix(20) { lines.append("  \(formatter.string(fromByteCount: item.size))  \(item.name)") }
+        duplicates.sort { $0.size > $1.size }
+        items += duplicates
+        lines.append("DOUBLONS \(duplicates.count) copies identiques confirmées par SHA-256")
+        lines.append("Fichiers analysés à partir de 10 Mo · le plus ancien de chaque groupe est conservé.")
+        for item in duplicates.prefix(20) { lines.append("  \(formatter.string(fromByteCount: item.size))  \(item.name)") }
+    }
+
+    private static func creationDate(_ url: URL) -> Date {
+        (try? url.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .distantFuture
     }
 
     private static func scanStartup(home: URL, manager: FileManager, formatter: ByteCountFormatter, lines: inout [String], items: inout [ScanItem]) {
         let root = home.appendingPathComponent("Library/LaunchAgents", isDirectory: true)
         let files = (try? manager.contentsOfDirectory(at: root, includingPropertiesForKeys: [.fileSizeKey])) ?? []
-        items = files.filter { $0.pathExtension == "plist" }.map { url in
+        let found = files.filter { $0.pathExtension == "plist" }.map { url in
             let size = ((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
             return ScanItem(id: url.path, url: url, name: url.deletingPathExtension().lastPathComponent, detail: "Agent utilisateur · \(url.path)", size: Int64(size), kind: .startup)
         }
-        lines.append("DÉMARRAGE \(items.count) agents utilisateur trouvés dans ~/Library/LaunchAgents")
-        lines.append("Les agents système et éléments gérés par macOS restent hors périmètre.")
+        items += found
+        lines.append("DÉMARRAGE \(found.count) agents utilisateur trouvés dans ~/Library/LaunchAgents")
+        lines.append("Un agent mis à la corbeille est d’abord arrêté. Les agents système restent hors périmètre.")
     }
 
     private static func scanBrowserCaches(home: URL, manager: FileManager, formatter: ByteCountFormatter, lines: inout [String], items: inout [ScanItem]) {
@@ -165,16 +210,18 @@ enum DiskScanner {
             "Library/Caches/Google/Chrome", "Library/Caches/com.google.Chrome",
             "Library/Caches/Firefox"
         ]
+        var found: [ScanItem] = []
         for relative in paths {
             let url = home.appendingPathComponent(relative, isDirectory: true)
             guard manager.fileExists(atPath: url.path) else { continue }
             let measured = measure(url, manager: manager)
-            items.append(ScanItem(id: url.path, url: url, name: url.lastPathComponent, detail: "Cache temporaire du navigateur · \(url.path)", size: measured.bytes, kind: .privacy))
+            found.append(ScanItem(id: url.path, url: url, name: url.lastPathComponent, detail: "Cache temporaire du navigateur · \(url.path)", size: measured.bytes, kind: .privacy))
         }
-        items.sort { $0.size > $1.size }
-        lines.append("CONFIDENTIALITÉ \(items.count) dossiers de cache navigateur trouvés")
+        found.sort { $0.size > $1.size }
+        items += found
+        lines.append("CONFIDENTIALITÉ \(found.count) dossiers de cache navigateur trouvés")
         lines.append("Historique, cookies, mots de passe et sessions ne sont pas lus ni effacés.")
-        for item in items { lines.append("  \(formatter.string(fromByteCount: item.size))  \(item.name)") }
+        for item in found { lines.append("  \(formatter.string(fromByteCount: item.size))  \(item.name)") }
     }
 
     private static func scanTrash(home: URL, manager: FileManager, formatter: ByteCountFormatter, lines: inout [String], items: inout [ScanItem]) {
@@ -183,12 +230,13 @@ enum DiskScanner {
             lines.append("CORBEILLE accès refusé par macOS")
             return
         }
-        items = children.map { url in
+        let found = children.map { url in
             let measured = measure(url, manager: manager)
             return ScanItem(id: url.path, url: url, name: url.lastPathComponent, detail: "Dans la corbeille · restaurable actuellement", size: measured.bytes, kind: .trash)
         }.sorted { $0.size > $1.size }
-        let total = items.reduce(Int64(0)) { $0 + $1.size }
-        lines.append("CORBEILLE \(items.count) éléments · \(formatter.string(fromByteCount: total))")
+        items += found
+        let total = found.reduce(Int64(0)) { $0 + $1.size }
+        lines.append("CORBEILLE \(found.count) éléments · \(formatter.string(fromByteCount: total))")
         lines.append("Le vidage définitif sera proposé séparément avec confirmation.")
     }
 
@@ -196,15 +244,17 @@ enum DiskScanner {
         let root = home.appendingPathComponent("Library/Logs", isDirectory: true)
         let cutoff = Date().addingTimeInterval(-30 * 24 * 60 * 60)
         let files = regularFiles(in: [root], manager: manager)
+        var found: [ScanItem] = []
         for (url, size) in files {
             guard let values = try? url.resourceValues(forKeys: [.contentModificationDateKey]),
                   let modified = values.contentModificationDate, modified < cutoff, size >= 20 * 1_024 * 1_024 else { continue }
-            items.append(ScanItem(id: url.path, url: url, name: url.lastPathComponent, detail: "Journal de plus de 30 jours · \(url.deletingLastPathComponent().path)", size: size, kind: .tools))
+            found.append(ScanItem(id: url.path, url: url, name: url.lastPathComponent, detail: "Journal de plus de 30 jours · \(url.deletingLastPathComponent().path)", size: size, kind: .tools))
         }
-        items.sort { $0.size > $1.size }
-        lines.append("MAINTENANCE \(items.count) journaux anciens de plus de 20 Mo")
+        found.sort { $0.size > $1.size }
+        items += found
+        lines.append("MAINTENANCE \(found.count) journaux anciens de plus de 20 Mo")
         lines.append("Les fichiers journaux sélectionnés seront déplacés vers la corbeille.")
-        for item in items.prefix(20) { lines.append("  \(formatter.string(fromByteCount: item.size))  \(item.name)") }
+        for item in found.prefix(20) { lines.append("  \(formatter.string(fromByteCount: item.size))  \(item.name)") }
     }
 
     private static func measure(_ url: URL, manager: FileManager) -> SizeMeasurement {
