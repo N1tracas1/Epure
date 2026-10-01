@@ -15,6 +15,8 @@ swiftc -parse-as-library \
   -o "$APP_BUNDLE/Contents/MacOS/Epure" \
   "$PROJECT_ROOT"/Sources/Epure/*.swift
 cp "$PROJECT_ROOT/Info.plist" "$APP_BUNDLE/Contents/Info.plist"
+mkdir -p "$APP_BUNDLE/Contents/Resources"
+cp "$PROJECT_ROOT/Resources/AppIcon.icns" "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
 xattr -cr "$APP_BUNDLE"
 codesign --force --deep --sign - "$APP_BUNDLE"
 xattr -cr "$APP_BUNDLE"

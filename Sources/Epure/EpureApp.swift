@@ -80,6 +80,14 @@ enum Page: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+enum SortOrder: String, CaseIterable, Identifiable {
+    case size = "TAILLE"
+    case name = "NOM"
+    case date = "DATE"
+
+    var id: String { rawValue }
+}
+
 private struct Finding: Identifiable {
     let page: Page
     var id: Page { page }
@@ -109,8 +117,35 @@ private final class DashboardModel: ObservableObject {
     @Published var selectedItemIDs: Set<String> = []
     @Published var showCleanupConfirmation = false
     @Published var showEmptyTrashConfirmation = false
+    @Published var progressFraction: Double?
+    @Published var progressMessage = ""
+    @Published var expandedItemIDs: Set<String> = []
+    @Published var excludedRelatedIDs: Set<String> = []
+
+    private static let sortKey = "fr.epure.sort-order"
+    private static let largeFileKey = "fr.epure.large-file-mb"
+    private static let duplicateKey = "fr.epure.duplicate-mb"
+    static let largeFilePresets = [100, 250, 512, 1_024, 2_048, 5_120]
+    static let duplicatePresets = [1, 5, 10, 50, 100, 500]
+
+    @Published var sortOrder = SortOrder(rawValue: UserDefaults.standard.string(forKey: DashboardModel.sortKey) ?? "") ?? .size {
+        didSet { UserDefaults.standard.set(sortOrder.rawValue, forKey: Self.sortKey) }
+    }
+    @Published var largeFileMegabytes = UserDefaults.standard.object(forKey: DashboardModel.largeFileKey) as? Int ?? 512 {
+        didSet {
+            UserDefaults.standard.set(largeFileMegabytes, forKey: Self.largeFileKey)
+            if largeFileMegabytes != oldValue, [.largeFiles, .overview].contains(selectedPage) { scan() }
+        }
+    }
+    @Published var duplicateMegabytes = UserDefaults.standard.object(forKey: DashboardModel.duplicateKey) as? Int ?? 10 {
+        didSet {
+            UserDefaults.standard.set(duplicateMegabytes, forKey: Self.duplicateKey)
+            if duplicateMegabytes != oldValue, selectedPage == .duplicates { scan() }
+        }
+    }
+
     @Published var log: [LogLine] = [
-        LogLine(tag: "INFO", message: "épure shell v0.4 — session locale ouverte", color: Palette.mint),
+        LogLine(tag: "INFO", message: "épure shell v0.5 — session locale ouverte", color: Palette.mint),
         LogLine(tag: "INFO", message: "scans en lecture seule · suppression uniquement après sélection et confirmation"),
         LogLine(tag: "READY", message: "saisir une commande ou choisir un module", color: Palette.mint)
     ]
@@ -134,7 +169,57 @@ private final class DashboardModel: ObservableObject {
 
     /// Les éléments de la corbeille ne sont listés que dans le module Corbeille.
     var displayedItems: [ScanItem] {
-        selectedPage == .trash ? scanItems : scanItems.filter { $0.kind != .trash }
+        let visible = selectedPage == .trash ? scanItems : scanItems.filter { $0.kind != .trash }
+        switch sortOrder {
+        case .size:
+            return visible.sorted { effectiveSize($0) > effectiveSize($1) }
+        case .name:
+            return visible.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        case .date:
+            // Les plus anciens d’abord : ce sont les meilleurs candidats au ménage.
+            return visible.sorted { ($0.date ?? .distantFuture) < ($1.date ?? .distantFuture) }
+        }
+    }
+
+    /// Seuil réglable du module affiché, s’il en a un.
+    var thresholdSetting: (title: String, presets: [Int], value: Binding<Int>)? {
+        switch selectedPage {
+        case .largeFiles, .overview:
+            ("TAILLE MINIMALE DES GROS FICHIERS", Self.largeFilePresets, Binding(get: { self.largeFileMegabytes }, set: { self.largeFileMegabytes = $0 }))
+        case .duplicates:
+            ("TAILLE MINIMALE DES DOUBLONS", Self.duplicatePresets, Binding(get: { self.duplicateMegabytes }, set: { self.duplicateMegabytes = $0 }))
+        default:
+            nil
+        }
+    }
+
+    func includedRelated(_ item: ScanItem) -> [RelatedFile] {
+        item.related.filter { !excludedRelatedIDs.contains($0.id) }
+    }
+
+    /// Taille réellement libérée : les fichiers associés décochés ne comptent pas.
+    func effectiveSize(_ item: ScanItem) -> Int64 {
+        item.size - item.related.filter { excludedRelatedIDs.contains($0.id) }.reduce(0) { $0 + $1.size }
+    }
+
+    func toggleRelated(_ file: RelatedFile) {
+        if excludedRelatedIDs.contains(file.id) { excludedRelatedIDs.remove(file.id) }
+        else { excludedRelatedIDs.insert(file.id) }
+    }
+
+    func toggleExpanded(_ item: ScanItem) {
+        if expandedItemIDs.contains(item.id) { expandedItemIDs.remove(item.id) }
+        else { expandedItemIDs.insert(item.id) }
+    }
+
+    func dateLabel(_ item: ScanItem) -> String {
+        guard let date = item.date else { return item.kind == .apps ? "ouverture inconnue" : "" }
+        let text = date.formatted(date: .abbreviated, time: .omitted)
+        return switch item.kind {
+        case .apps: "ouverte le \(text)"
+        case .trash: "jetée le \(text)"
+        default: "modifiée le \(text)"
+        }
     }
 
     func isSelectable(_ item: ScanItem) -> Bool { item.kind != .trash }
@@ -148,12 +233,24 @@ private final class DashboardModel: ObservableObject {
         let page = page ?? selectedPage
         isScanning = true
         status = "Analyse en cours…"
+        progressFraction = nil
+        progressMessage = "Préparation…"
         selectedItemIDs.removeAll()
+        expandedItemIDs.removeAll()
         scanItems = []
         let scanCommand = page == .overview ? "scan" : page.command
         log = [LogLine(tag: "RUN", message: "$ epure \(scanCommand) --read-only", color: Palette.mint)]
+        let options = ScanOptions(largeFileMegabytes: largeFileMegabytes, duplicateMegabytes: duplicateMegabytes)
+        let progress = ScanProgress { fraction, message in
+            Task { @MainActor in
+                // Une mise à jour tardive ne doit pas réafficher la barre après la fin du scan.
+                guard self.isScanning else { return }
+                self.progressFraction = fraction
+                self.progressMessage = message
+            }
+        }
         Task {
-            let report = await Task.detached(priority: .utility) { DiskScanner.run(page) }.value
+            let report = await Task.detached(priority: .utility) { DiskScanner.run(page, options: options, progress: progress) }.value
             diskReport = report
             scanItems = report.items
             hasScanned = true
@@ -175,7 +272,7 @@ private final class DashboardModel: ObservableObject {
 
     var selectedItems: [ScanItem] { scanItems.filter { selectedItemIDs.contains($0.id) } }
 
-    var selectedSize: Int64 { selectedItems.reduce(0) { $0 + $1.size } }
+    var selectedSize: Int64 { selectedItems.reduce(0) { $0 + effectiveSize($1) } }
 
     func toggleSelection(_ item: ScanItem) {
         if selectedItemIDs.contains(item.id) { selectedItemIDs.remove(item.id) }
@@ -186,7 +283,7 @@ private final class DashboardModel: ObservableObject {
         let chosen = selectedItems.filter(isSelectable)
         guard !chosen.isEmpty else { return }
         let agents = chosen.filter { $0.kind == .startup }.map(\.url)
-        let urls = chosen.flatMap { [$0.url] + $0.extraURLs }
+        let urls = chosen.flatMap { [$0.url] + includedRelated($0).map(\.url) }
         Task {
             // Un agent encore chargé continuerait de tourner jusqu’à la fin de session.
             if !agents.isEmpty {
@@ -251,7 +348,8 @@ private final class DashboardModel: ObservableObject {
     var cleanupWarning: String {
         let kinds = Set(selectedItems.map(\.kind))
         var parts = ["Cette action est réversible depuis la corbeille. Taille sélectionnée : \(ByteCountFormatter.string(fromByteCount: selectedSize, countStyle: .file))."]
-        if kinds.contains(.apps) { parts.append("Les fichiers associés aux apps (préférences, caches, données) partent avec elles.") }
+        let relatedCount = selectedItems.reduce(0) { $0 + includedRelated($1).count }
+        if relatedCount > 0 { parts.append("\(relatedCount) fichier(s) associé(s) coché(s) (préférences, caches, données) partent avec les apps.") }
         if kinds.contains(.startup) { parts.append("Les agents de démarrage sélectionnés seront arrêtés immédiatement.") }
         return parts.joined(separator: " ")
     }
@@ -269,7 +367,7 @@ private final class DashboardModel: ObservableObject {
         let parts = raw.lowercased().split(whereSeparator: \.isWhitespace).map(String.init)
         switch parts.first {
         case "help", "aide":
-            log.append(LogLine(tag: "HELP", message: "status · scan [module] · open <module> · clear", color: Palette.amber))
+            log.append(LogLine(tag: "HELP", message: "status · scan [module] · open <module> · sort <taille|nom|date> · clear", color: Palette.amber))
             log.append(LogLine(tag: "HELP", message: "modules : caches, large-files, apps, duplicates, startup, privacy, trash, maintenance"))
             log.append(LogLine(tag: "HELP", message: "les suppressions se font depuis les résultats sélectionnés, jamais par commande"))
         case "status":
@@ -292,6 +390,14 @@ private final class DashboardModel: ObservableObject {
         case "privacy": scan(.privacy)
         case "trash": scan(.trash)
         case "maintenance": scan(.tools)
+        case "sort", "tri":
+            let orders: [String: SortOrder] = ["taille": .size, "size": .size, "nom": .name, "name": .name, "date": .date]
+            guard parts.count > 1, let order = orders[parts[1]] else {
+                log.append(LogLine(tag: "ERR", message: "tri inconnu · ex. sort taille, sort nom, sort date", color: Palette.amber))
+                return
+            }
+            sortOrder = order
+            log.append(LogLine(tag: "OK", message: "résultats triés par \(order.rawValue.lowercased())", color: Palette.mint))
         case "clear":
             log = [LogLine(tag: "INFO", message: "journal vidé", color: Palette.muted)]
         default:
@@ -421,6 +527,9 @@ private struct DashboardView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     storageCard
+                    if let setting = model.thresholdSetting {
+                        thresholdBar(title: setting.title, presets: setting.presets, value: setting.value).padding(.top, 10)
+                    }
                     HStack {
                         Text("// RAPPORT D’ANALYSE").font(.system(size: 10, weight: .bold, design: .monospaced)).tracking(1).foregroundStyle(Palette.muted)
                         Spacer()
@@ -428,6 +537,7 @@ private struct DashboardView: View {
                     }.padding(.top, 22).padding(.bottom, 9)
 
                     VStack(alignment: .leading, spacing: 7) {
+                        if model.isScanning { progressBar.padding(.bottom, 6) }
                         ForEach(model.log) { line in
                             HStack(alignment: .top, spacing: 11) {
                                 Text(line.tag).frame(width: 48, alignment: .leading).foregroundStyle(line.color)
@@ -466,7 +576,7 @@ private struct DashboardView: View {
                     Image(systemName: "return").font(.system(size: 10, weight: .bold)).foregroundStyle(Palette.mint)
                 }.buttonStyle(.plain)
                 Spacer()
-                Text("LOCAL · V0.4").font(.system(size: 9, weight: .medium, design: .monospaced)).foregroundStyle(Palette.muted)
+                Text("LOCAL · V0.5").font(.system(size: 9, weight: .medium, design: .monospaced)).foregroundStyle(Palette.muted)
             }.font(.system(size: 11, weight: .medium))
             .padding(.bottom, 20)
         }
@@ -483,12 +593,20 @@ private struct DashboardView: View {
                     Button("AUCUN") { model.deselectAll() }.disabled(model.selectedItemIDs.isEmpty)
                 }
                 Spacer()
+                Text("TRI").foregroundStyle(Palette.muted)
+                ForEach(SortOrder.allCases) { order in
+                    Button(order.rawValue) { model.sortOrder = order }
+                        .foregroundStyle(model.sortOrder == order ? Palette.mint : Palette.muted)
+                        .underline(model.sortOrder == order)
+                }
+                Text("·").foregroundStyle(Palette.muted)
                 Text("SÉLECTION : \(model.selectedItems.count) · \(ByteCountFormatter.string(fromByteCount: model.selectedSize, countStyle: .file))")
                     .font(.system(size: 9, weight: .medium, design: .monospaced)).foregroundStyle(Palette.muted)
             }
             .buttonStyle(.plain)
             .font(.system(size: 9, weight: .bold, design: .monospaced))
             .foregroundStyle(Palette.mint)
+            .help(model.sortOrder == .date ? "Les plus anciens d’abord" : "")
             LazyVStack(alignment: .leading, spacing: 7) {
                 ForEach(model.displayedItems) { item in resultRow(item) }
             }
@@ -510,23 +628,121 @@ private struct DashboardView: View {
     }
 
     private func resultRow(_ item: ScanItem) -> some View {
-        Button { model.toggleSelection(item) } label: {
+        let isSelected = model.selectedItemIDs.contains(item.id)
+        let isExpanded = model.expandedItemIDs.contains(item.id)
+        return VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 9) {
-                Image(systemName: model.selectedItemIDs.contains(item.id) ? "checkmark.square.fill" : "square")
-                    .foregroundStyle(model.selectedItemIDs.contains(item.id) ? Palette.mint : Palette.muted)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(item.name).font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.text).lineLimit(1)
-                    Text(item.detail).font(.system(size: 9, weight: .regular, design: .monospaced)).foregroundStyle(Palette.muted).lineLimit(1)
+                Button { model.toggleSelection(item) } label: {
+                    HStack(spacing: 9) {
+                        Image(systemName: isSelected ? "checkmark.square.fill" : "square")
+                            .foregroundStyle(isSelected ? Palette.mint : Palette.muted)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(item.name).font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.text).lineLimit(1)
+                            Text(item.detail).font(.system(size: 9, weight: .regular, design: .monospaced)).foregroundStyle(Palette.muted).lineLimit(1)
+                        }
+                        Spacer(minLength: 5)
+                        VStack(alignment: .trailing, spacing: 3) {
+                            Text(ByteCountFormatter.string(fromByteCount: model.effectiveSize(item), countStyle: .file))
+                                .font(.system(size: 11, weight: .bold, design: .monospaced)).foregroundStyle(Palette.mint)
+                            Text(model.dateLabel(item))
+                                .font(.system(size: 9, design: .monospaced)).foregroundStyle(Palette.muted)
+                        }
+                    }
+                    .contentShape(Rectangle())
                 }
-                Spacer(minLength: 5)
-                Text(ByteCountFormatter.string(fromByteCount: item.size, countStyle: .file))
-                    .font(.system(size: 11, weight: .bold, design: .monospaced)).foregroundStyle(Palette.mint)
+                .buttonStyle(.plain)
+                .disabled(!model.isSelectable(item))
+
+                if !item.related.isEmpty {
+                    Button { model.toggleExpanded(item) } label: {
+                        HStack(spacing: 4) {
+                            Text("\(model.includedRelated(item).count)/\(item.related.count) ASSOCIÉS")
+                            Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
+                        }
+                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                        .foregroundStyle(Palette.amber)
+                        .padding(.horizontal, 7).padding(.vertical, 5)
+                        .background(Palette.panelHighlight, in: RoundedRectangle(cornerRadius: 3))
+                    }
+                    .buttonStyle(.plain)
+                    .help("Afficher les fichiers associés et choisir ceux à garder")
+                }
             }
-            .padding(.horizontal, 8).padding(.vertical, 7)
-            .background(model.selectedItemIDs.contains(item.id) ? Palette.panelHighlight : Palette.background.opacity(0.65), in: RoundedRectangle(cornerRadius: 4))
+            if isExpanded {
+                ForEach(item.related) { file in relatedRow(file) }
+                    .padding(.leading, 24)
+            }
+        }
+        .padding(.horizontal, 8).padding(.vertical, 7)
+        .background(isSelected ? Palette.panelHighlight : Palette.background.opacity(0.65), in: RoundedRectangle(cornerRadius: 4))
+    }
+
+    private func relatedRow(_ file: RelatedFile) -> some View {
+        let isIncluded = !model.excludedRelatedIDs.contains(file.id)
+        return Button { model.toggleRelated(file) } label: {
+            HStack(spacing: 8) {
+                Image(systemName: isIncluded ? "checkmark.square.fill" : "square")
+                    .foregroundStyle(isIncluded ? Palette.amber : Palette.muted)
+                Text(file.url.path.replacingOccurrences(of: FileManager.default.homeDirectoryForCurrentUser.path, with: "~"))
+                    .lineLimit(1).truncationMode(.middle)
+                    .foregroundStyle(isIncluded ? Palette.text : Palette.muted)
+                    .strikethrough(!isIncluded)
+                Spacer(minLength: 5)
+                Text(ByteCountFormatter.string(fromByteCount: file.size, countStyle: .file))
+                    .foregroundStyle(isIncluded ? Palette.amber : Palette.muted)
+            }
+            .font(.system(size: 10, design: .monospaced))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(!model.isSelectable(item))
+        .help(isIncluded ? "Sera mis à la corbeille avec l’app · cliquer pour le garder" : "Sera conservé · cliquer pour l’inclure")
+    }
+
+    private func thresholdBar(title: String, presets: [Int], value: Binding<Int>) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: "slider.horizontal.3").foregroundStyle(Palette.mint)
+            Text("// \(title)").foregroundStyle(Palette.muted).padding(.trailing, 6)
+            ForEach(presets, id: \.self) { megabytes in
+                let isCurrent = value.wrappedValue == megabytes
+                Button("≥ \(thresholdLabel(megabytes))") { value.wrappedValue = megabytes }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(isCurrent ? Palette.background : Palette.mint)
+                    .padding(.horizontal, 8).padding(.vertical, 5)
+                    .background(isCurrent ? Palette.mint : Palette.panelHighlight, in: RoundedRectangle(cornerRadius: 3))
+            }
+            Spacer()
+        }
+        .font(.system(size: 9, weight: .bold, design: .monospaced))
+        .padding(10)
+        .background(Palette.panel.opacity(0.72), in: RoundedRectangle(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Palette.line, lineWidth: 1))
+        .disabled(model.isScanning)
+    }
+
+    private var progressBar: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("PROGRESSION").foregroundStyle(Palette.mint)
+                Spacer()
+                Text(model.progressFraction.map { "\(Int($0 * 100)) %" } ?? "…").foregroundStyle(Palette.mint)
+            }
+            .font(.system(size: 9, weight: .bold, design: .monospaced))
+            if let fraction = model.progressFraction {
+                GeometryReader { proxy in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Palette.line)
+                        Capsule().fill(Palette.mint).frame(width: max(6, proxy.size.width * fraction))
+                    }
+                }
+                .frame(height: 6)
+                .animation(.easeOut(duration: 0.15), value: fraction)
+            } else {
+                ProgressView().progressViewStyle(.linear).tint(Palette.mint).frame(height: 6)
+            }
+            Text(model.progressMessage)
+                .font(.system(size: 9, design: .monospaced)).foregroundStyle(Palette.muted)
+                .lineLimit(1).truncationMode(.middle)
+        }
     }
 
     private var storageCard: some View {
