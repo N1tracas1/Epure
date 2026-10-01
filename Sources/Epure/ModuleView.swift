@@ -36,12 +36,14 @@ struct ModuleView: View {
                             .padding(.horizontal, 8).padding(.vertical, 3)
                             .background(page.safety.color.opacity(0.12), in: Capsule())
                     }
+                    // Pas de fixedSize ici : au-dessus d’une List, il fait déborder toute la fenêtre.
                     Text(page.explanation)
                         .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(4)
                 }
             }
             controls
+            if page == .trash && model.trashListingDenied && model.results[page] != nil { trashAccessNote }
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 18)
@@ -89,23 +91,27 @@ struct ModuleView: View {
             }
             .frame(maxWidth: .infinity)
         } else if let found = model.results[page] {
-            VStack(spacing: 0) {
-                if page == .trash && model.trashListingDenied { trashAccessNote }
-                if found.isEmpty && page == .trash && model.trashListingDenied {
-                    ContentUnavailableView(
-                        "Contenu non visible",
-                        systemImage: "eye.slash",
-                        description: Text("Épuré n’a rien mis à la corbeille récemment. Ce qu’elle contient d’autre ne peut pas être affiché, mais tu peux quand même la vider.")
-                    )
-                } else if found.isEmpty {
-                    ContentUnavailableView("Rien à nettoyer ici", systemImage: "checkmark.seal", description: Text(page.emptyMessage))
-                } else {
+            if found.isEmpty && page == .trash && model.trashListingDenied {
+                ContentUnavailableView(
+                    "Contenu non visible",
+                    systemImage: "eye.slash",
+                    description: Text("Épuré n’a rien mis à la corbeille récemment. Ce qu’elle contient d’autre ne peut pas être affiché, mais tu peux quand même la vider.")
+                )
+            } else if found.isEmpty {
+                ContentUnavailableView("Rien à nettoyer ici", systemImage: "checkmark.seal", description: Text(page.emptyMessage))
+            } else {
+                let items = model.items(for: page)
+                ScrollViewReader { proxy in
                     List {
-                        ForEach(model.items(for: page)) { item in
+                        ForEach(items) { item in
                             ItemRow(model: model, item: item, selectable: page != .trash || model.canRestore(item))
                         }
                     }
                     .listStyle(.inset(alternatesRowBackgrounds: true))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    // Toujours commencer par les plus gros éléments (ou le début du tri choisi).
+                    .onAppear { if let first = items.first { proxy.scrollTo(first.id, anchor: .top) } }
+                    .onChange(of: model.sortOrder) { if let first = model.items(for: page).first { proxy.scrollTo(first.id, anchor: .top) } }
                 }
             }
         } else {
@@ -126,7 +132,7 @@ struct ModuleView: View {
             Image(systemName: "info.circle.fill").foregroundStyle(.blue)
             VStack(alignment: .leading, spacing: 4) {
                 Text("macOS ne laisse pas les apps lire la corbeille. Épuré affiche ce qu’il y a mis lui-même, et peut les remettre à leur place. « Vider la corbeille » vide tout, via le Finder.")
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(4)
                 Button("Tout afficher : donner l’accès complet au disque…") { model.openFullDiskAccessSettings() }
                     .buttonStyle(.link)
                     .help("Dans les Réglages, active Épuré dans « Accès complet au disque », puis relance l’app.")
@@ -136,8 +142,6 @@ struct ModuleView: View {
         .font(.callout)
         .padding(12)
         .background(.blue.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
-        .padding(.horizontal, 24)
-        .padding(.top, 12)
     }
 
     // MARK: - Barre d’action

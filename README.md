@@ -12,6 +12,8 @@ open outputs/Epure.app
 
 Si l’app est déjà ouverte, la quitter avant de relancer.
 
+Le script signe l’app avec le certificat « Apple Development » de Xcode s’il existe : macOS garde alors les autorisations d’une compilation à l’autre. Sans certificat, la signature est ad hoc et chaque compilation redemande les autorisations.
+
 ## Ce que fait l’app
 
 | Rubrique | Ce qu’elle fait | Niveau |

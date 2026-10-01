@@ -18,6 +18,14 @@ cp "$PROJECT_ROOT/Info.plist" "$APP_BUNDLE/Contents/Info.plist"
 mkdir -p "$APP_BUNDLE/Contents/Resources"
 cp "$PROJECT_ROOT/Resources/AppIcon.icns" "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
 xattr -cr "$APP_BUNDLE"
-codesign --force --deep --sign - "$APP_BUNDLE"
+# Signature stable : sans elle, macOS voit chaque recompilation comme une nouvelle app
+# et redemande toutes les autorisations (dossiers, Finder, accès complet au disque).
+IDENTITY="$(security find-identity -v -p codesigning | awk -F'"' '/Apple Development|Developer ID Application/ { print $2; exit }')"
+if [ -n "$IDENTITY" ]; then
+  codesign --force --deep --sign "$IDENTITY" "$APP_BUNDLE"
+else
+  echo "Aucun certificat Apple trouvé : signature ad hoc (les autorisations seront redemandées après chaque compilation)."
+  codesign --force --deep --sign - "$APP_BUNDLE"
+fi
 xattr -cr "$APP_BUNDLE"
 printf 'Application compilée : %s\n' "$APP_BUNDLE"
