@@ -223,8 +223,8 @@ private struct NoticeBanner: View {
                 Text(notice.text)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
-                if notice.offerEmptyTrash {
-                    Button("Vider la corbeille") { model.pending = .emptyTrash }
+                if let action = notice.action {
+                    Button(action.title) { model.perform(action) }
                 }
                 Button { model.notice = nil } label: { Image(systemName: "xmark") }
                     .buttonStyle(.borderless)

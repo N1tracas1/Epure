@@ -27,8 +27,10 @@ struct ScanItem: Identifiable, Sendable {
 
 struct DiskScanReport: Sendable {
     let items: [ScanItem]
-    /// Avertissements à montrer (accès refusé, mesure partielle…).
+    /// Avertissements à montrer.
     let notes: [String]
+    /// macOS interdit de lister la corbeille sans « Accès complet au disque ».
+    let trashListingDenied: Bool
 }
 
 struct DiskSpace: Sendable {
@@ -42,6 +44,10 @@ struct DiskSpace: Sendable {
 struct ScanOptions: Sendable {
     var largeFileMegabytes = 512
     var duplicateMegabytes = 10
+    /// Éléments qu’Épuré a mis à la corbeille : chemin dans la corbeille → emplacement d’origine.
+    var trackedTrash: [String: String] = [:]
+    /// Identifiants des apps ouvertes : leurs caches ne sont pas cochés d’office.
+    var runningBundleIDs: Set<String> = []
 
     var largeFileThreshold: Int64 { Int64(largeFileMegabytes) * 1_048_576 }
     var duplicateThreshold: Int64 { Int64(duplicateMegabytes) * 1_048_576 }
@@ -142,7 +148,9 @@ enum DiskScanner {
             progress.beginPhase(index, of: steps.count)
             items += step(context, &notes)
         }
-        return DiskScanReport(items: items, notes: notes)
+        let trashRoot = context.home.appendingPathComponent(".Trash", isDirectory: true)
+        let denied = (try? manager.contentsOfDirectory(atPath: trashRoot.path)) == nil
+        return DiskScanReport(items: items, notes: notes, trashListingDenied: denied)
     }
 
     private static func scanCaches(_ c: Context, _ notes: inout [String]) -> [ScanItem] {
@@ -152,25 +160,47 @@ enum DiskScanner {
             guard let children = try? c.manager.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey]) else { continue }
             directories += children.filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true }
         }
+        let developerRoot = c.home.appendingPathComponent(".cache").path
         var found: [ScanItem] = []
-        var partial = false
         for (index, directory) in directories.enumerated() {
             c.progress.report(Double(index) / Double(directories.count), "Fichiers temporaires · \(directory.lastPathComponent)")
             let measured = measure(directory, manager: c.manager)
-            partial = partial || !measured.complete
             guard measured.bytes > 0 else { continue }
             let folder = directory.lastPathComponent
+            // ~/.cache contient des outils et modèles (Hugging Face, uv…) longs à retélécharger.
+            let isDeveloper = directory.path.hasPrefix(developerRoot)
+            let owner = knownCacheOwners[folder] ?? folder
+            let isRunning = c.options.runningBundleIDs.contains(owner)
+            let detail = isDeveloper
+                ? "Outils de développement, retéléchargés au besoin · \(c.tilde(directory))"
+                : isRunning ? "App ouverte : quitte-la avant de nettoyer · \(c.tilde(directory))"
+                : "Fichiers temporaires · \(c.tilde(directory))"
             found.append(ScanItem(
-                id: directory.path, url: directory, name: friendlyName(forFolder: folder),
-                detail: "Fichiers temporaires · \(c.tilde(directory))", size: measured.bytes, kind: .junk,
+                id: directory.path, url: directory, name: friendlyName(forFolder: owner),
+                detail: detail, size: measured.bytes, kind: .junk,
                 date: modificationDate(directory),
-                // Les caches d’Apple restent proposés mais pas cochés d’office.
-                recommended: !folder.hasPrefix("com.apple.")
+                // Cochés d’office : caches d’apps tierces fermées uniquement.
+                recommended: !isDeveloper && !isRunning && !folder.hasPrefix("com.apple.")
             ))
         }
-        if partial { notes.append("Certains fichiers temporaires sont protégés par macOS : leur taille est peut-être sous-estimée.") }
         return found.sorted { $0.size > $1.size }
     }
+
+    /// Dossiers de cache qui ne portent pas l’identifiant de leur app.
+    private static let knownCacheOwners = [
+        "BraveSoftware": "com.brave.Browser",
+        "Google": "com.google.Chrome",
+        "Firefox": "org.mozilla.firefox",
+        "Mozilla": "org.mozilla.firefox",
+        "Microsoft Edge": "com.microsoft.edgemac",
+        "Opera": "com.operasoftware.Opera",
+        "Steam": "com.valvesoftware.steam",
+        "Parallels": "com.parallels.desktop.console",
+        "OneDrive": "com.microsoft.OneDrive",
+        "Adobe": "com.adobe.Acrobat.Pro",
+        "Acrobat": "com.adobe.Acrobat.Pro",
+        "Codex": "com.openai.codex"
+    ]
 
     /// « com.spotify.client » → « Spotify », si l’app est installée.
     private static func friendlyName(forFolder folder: String) -> String {
@@ -276,15 +306,15 @@ enum DiskScanner {
 
     private static func scanTrash(_ c: Context, _ notes: inout [String]) -> [ScanItem] {
         let root = c.home.appendingPathComponent(".Trash", isDirectory: true)
-        guard let children = try? c.manager.contentsOfDirectory(at: root, includingPropertiesForKeys: [.addedToDirectoryDateKey]) else {
-            notes.append("macOS refuse l’accès à la corbeille : le contenu ne peut pas être affiché.")
-            return []
-        }
+        // Sans « Accès complet au disque », macOS cache la liste : on montre ce qu’Épuré y a mis.
+        let children = (try? c.manager.contentsOfDirectory(at: root, includingPropertiesForKeys: nil))
+            ?? c.options.trackedTrash.keys.map { URL(fileURLWithPath: $0) }.filter { c.manager.fileExists(atPath: $0.path) }
         return children.enumerated().map { index, url in
-            c.progress.report(Double(index) / Double(children.count), "Corbeille · \(url.lastPathComponent)")
+            c.progress.report(Double(index) / Double(max(children.count, 1)), "Corbeille · \(url.lastPathComponent)")
             let measured = measure(url, manager: c.manager)
             let added = try? url.resourceValues(forKeys: [.addedToDirectoryDateKey]).addedToDirectoryDate
-            return ScanItem(id: url.path, url: url, name: url.lastPathComponent, detail: "Dans la corbeille", size: measured.bytes, kind: .trash, date: added)
+            let origin = c.options.trackedTrash[url.path].map { "Venait de \(c.tilde(URL(fileURLWithPath: $0).deletingLastPathComponent()))" }
+            return ScanItem(id: url.path, url: url, name: url.lastPathComponent, detail: origin ?? "Dans la corbeille", size: measured.bytes, kind: .trash, date: added)
         }.sorted { $0.size > $1.size }
     }
 

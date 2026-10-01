@@ -38,10 +38,21 @@ final class AppModel: ObservableObject {
         }
     }
 
+    enum NoticeAction {
+        case emptyTrash, openAutomationSettings
+
+        var title: String {
+            switch self {
+            case .emptyTrash: "Vider la corbeille"
+            case .openAutomationSettings: "Ouvrir les Réglages"
+            }
+        }
+    }
+
     struct Notice {
         let text: String
         var isError = false
-        var offerEmptyTrash = false
+        var action: NoticeAction?
     }
 
     @Published var page: Page = .home {
@@ -53,11 +64,19 @@ final class AppModel: ObservableObject {
     @Published private(set) var progressMessage = ""
     @Published private(set) var disk: DiskSpace? = DiskScanner.diskSpace()
     @Published private(set) var homeScanned = false
+    @Published private(set) var trashListingDenied = false
+    @Published private(set) var isEmptyingTrash = false
     @Published var selections: [Page: Set<String>] = [:]
     @Published var excludedRelatedIDs: Set<String> = []
     @Published var expandedItemIDs: Set<String> = []
     @Published var pending: Pending?
     @Published var notice: Notice?
+
+    private static let trashedKey = "fr.epure.trashed"
+    /// Ce qu’Épuré a mis à la corbeille : chemin dans la corbeille → emplacement d’origine.
+    private var trashed = UserDefaults.standard.dictionary(forKey: AppModel.trashedKey) as? [String: String] ?? [:] {
+        didSet { UserDefaults.standard.set(trashed, forKey: Self.trashedKey) }
+    }
 
     private static let sortKey = "fr.epure.sort-order"
     private static let largeFileKey = "fr.epure.large-file-mb"
@@ -96,7 +115,13 @@ final class AppModel: ObservableObject {
         progressFraction = nil
         progressMessage = "Préparation…"
         expandedItemIDs.removeAll()
-        let options = ScanOptions(largeFileMegabytes: largeFileMegabytes, duplicateMegabytes: duplicateMegabytes)
+        trashed = trashed.filter { FileManager.default.fileExists(atPath: $0.key) }
+        let options = ScanOptions(
+            largeFileMegabytes: largeFileMegabytes,
+            duplicateMegabytes: duplicateMegabytes,
+            trackedTrash: trashed,
+            runningBundleIDs: Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
+        )
         let progress = ScanProgress { fraction, message in
             Task { @MainActor in
                 // Une mise à jour tardive ne doit pas réafficher la progression après la fin.
@@ -116,6 +141,7 @@ final class AppModel: ObservableObject {
                 selections[page] = Set(found.filter(\.recommended).map(\.id))
             }
             if target == .home { homeScanned = true }
+            trashListingDenied = report.trashListingDenied
             disk = DiskScanner.diskSpace()
             scanningPage = nil
             if let note = report.notes.first { notice = Notice(text: note, isError: true) }
@@ -209,6 +235,58 @@ final class AppModel: ObservableObject {
         NSWorkspace.shared.open(FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash"))
     }
 
+    func perform(_ action: NoticeAction) {
+        notice = nil
+        switch action {
+        case .emptyTrash: pending = .emptyTrash
+        case .openAutomationSettings:
+            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") {
+                NSWorkspace.shared.open(url)
+            }
+        }
+    }
+
+    func openFullDiskAccessSettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    func canRestore(_ item: ScanItem) -> Bool { trashed[item.url.path] != nil }
+
+    /// Remet les éléments sélectionnés de la corbeille à leur emplacement d’origine.
+    func restoreSelection() {
+        let manager = FileManager.default
+        var restored = 0
+        var failures: [String] = []
+        for item in selectedItems(.trash) {
+            guard let origin = trashed[item.url.path] else { continue }
+            let destination = URL(fileURLWithPath: origin)
+            do {
+                guard !manager.fileExists(atPath: destination.path) else {
+                    failures.append("\(item.name) (un élément du même nom existe déjà)")
+                    continue
+                }
+                try manager.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try manager.moveItem(at: item.url, to: destination)
+                trashed[item.url.path] = nil
+                results[.trash]?.removeAll { $0.id == item.id }
+                selections[.trash, default: []].remove(item.id)
+                restored += 1
+            } catch {
+                failures.append(item.name)
+            }
+        }
+        // Les listes d’où venaient ces éléments ne sont plus à jour.
+        for page in [Page.junk, .largeFiles, .duplicates, .apps, .startup] { results[page] = nil }
+        homeScanned = false
+        if failures.isEmpty {
+            notice = Notice(text: "\(restored) élément(s) remis à leur place.")
+        } else {
+            notice = Notice(text: "Impossible de remettre : \(failures.joined(separator: ", ")).", isError: true)
+        }
+    }
+
     // MARK: - Actions
 
     func message(for pending: Pending) -> String {
@@ -222,6 +300,9 @@ final class AppModel: ObservableObject {
         case .cleanJunk:
             return "\(selectedItems(.junk).count) dossier(s) de fichiers temporaires, \(formatBytes(selectedSize(.junk))). Les apps les recréeront si besoin."
         case .emptyTrash:
+            if trashListingDenied {
+                return "Toute la corbeille sera vidée par le Finder, y compris ce qu’Épuré ne peut pas afficher. Cette action est irréversible. La première fois, macOS te demandera d’autoriser Épuré à piloter le Finder."
+            }
             let size = results[.trash] == nil ? "" : " (\(formatBytes(totalSize(.trash))))"
             return "Tout ce qui est dans la corbeille\(size) sera supprimé définitivement. Cette action est irréversible."
         case .quitApp(_, let name):
@@ -254,23 +335,81 @@ final class AppModel: ObservableObject {
             if !agents.isEmpty {
                 _ = await Task.detached(priority: .userInitiated) { agents.map(Self.unloadLaunchAgent) }.value
             }
-            NSWorkspace.shared.recycle(urls) { movedURLs, error in
-                Task { @MainActor in
-                    let moved = Set(movedURLs.keys.map(\.path))
-                    let removed = chosen.filter { moved.contains($0.url.path) }
-                    let removedIDs = Set(removed.map(\.id))
-                    self.results[page]?.removeAll { removedIDs.contains($0.id) }
-                    self.selections[page, default: []].subtract(removedIDs)
-                    self.results[.trash] = nil
-                    let freed = removed.reduce(Int64(0)) { $0 + (sizes[$1.id] ?? 0) }
-                    if let error, removed.count < chosen.count {
-                        self.notice = Notice(text: "\(chosen.count - removed.count) élément(s) n’ont pas pu être déplacés : \(error.localizedDescription)", isError: true)
-                    } else if !removed.isEmpty {
-                        self.notice = Notice(text: "\(formatBytes(freed)) mis à la corbeille. Vide-la pour récupérer l’espace.", offerEmptyTrash: true)
-                    }
-                }
+            var (moved, errorText) = await Self.recycle(urls)
+            var automationDenied = false
+            let failed = urls.filter { url in !moved.keys.contains { $0.path == url.path } }
+            if !failed.isEmpty {
+                // Apps installées par un installeur ou l’App Store : seul le Finder peut les retirer
+                // (il demande le mot de passe administrateur si besoin).
+                let fallback = await Task.detached(priority: .userInitiated) { Self.finderDelete(failed) }.value
+                moved.merge(fallback.moved) { current, _ in current }
+                automationDenied = fallback.automationDenied
+            }
+            for (origin, inTrash) in moved { trashed[inTrash.path] = origin.path }
+
+            let movedPaths = Set(moved.keys.map(\.path))
+            let removed = chosen.filter { movedPaths.contains($0.url.path) }
+            let removedIDs = Set(removed.map(\.id))
+            results[page]?.removeAll { removedIDs.contains($0.id) }
+            selections[page, default: []].subtract(removedIDs)
+            results[.trash] = nil
+            let freed = removed.reduce(Int64(0)) { $0 + (sizes[$1.id] ?? 0) }
+            if automationDenied {
+                notice = Notice(text: "Certains éléments sont protégés : Épuré a besoin du Finder pour les retirer. Active « Finder » pour Épuré dans Réglages Système → Confidentialité → Automatisation, puis réessaie.", isError: true, action: .openAutomationSettings)
+            } else if removed.count < chosen.count {
+                let reason = errorText.map { " (\($0))" } ?? ""
+                notice = Notice(text: "\(chosen.count - removed.count) élément(s) n’ont pas pu être déplacés\(reason).", isError: true)
+            } else {
+                notice = Notice(text: "\(formatBytes(freed)) mis à la corbeille. Vide-la pour récupérer l’espace.", action: .emptyTrash)
             }
         }
+    }
+
+    private static func recycle(_ urls: [URL]) async -> (moved: [URL: URL], error: String?) {
+        await withCheckedContinuation { continuation in
+            NSWorkspace.shared.recycle(urls) { moved, error in
+                continuation.resume(returning: (moved, error?.localizedDescription))
+            }
+        }
+    }
+
+    /// Met des éléments à la corbeille via le Finder. Renvoie les emplacements obtenus dans la corbeille.
+    nonisolated private static func finderDelete(_ urls: [URL]) -> (moved: [URL: URL], automationDenied: Bool) {
+        let script = """
+        on run argv
+            set output to ""
+            repeat with itemPath in argv
+                try
+                    tell application "Finder" to set trashed to (delete (POSIX file (itemPath as text)) as alias)
+                    set output to output & (POSIX path of trashed) & linefeed
+                on error errorMessage number errorNumber
+                    set output to output & "ERR" & errorNumber & linefeed
+                end try
+            end repeat
+            return output
+        end run
+        """
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+        process.arguments = ["-e", script] + urls.map(\.path)
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+        do { try process.run() } catch { return ([:], false) }
+        let output = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        process.waitUntilExit()
+        let lines = output.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        var moved: [URL: URL] = [:]
+        var denied = false
+        for (url, line) in zip(urls, lines) {
+            if line.hasPrefix("ERR") {
+                denied = denied || line == "ERR-1743"
+            } else if line.hasPrefix("/") {
+                let path = line.count > 1 && line.hasSuffix("/") ? String(line.dropLast()) : line
+                moved[url] = URL(fileURLWithPath: path)
+            }
+        }
+        return (moved, denied)
     }
 
     /// Décharge un agent utilisateur via launchctl. Renvoie vrai s’il était chargé et a été arrêté.
@@ -290,24 +429,61 @@ final class AppModel: ObservableObject {
     }
 
     private func emptyTrash() {
-        let manager = FileManager.default
-        let trash = manager.homeDirectoryForCurrentUser.appendingPathComponent(".Trash", isDirectory: true)
-        guard let contents = try? manager.contentsOfDirectory(at: trash, includingPropertiesForKeys: nil) else {
-            notice = Notice(text: "macOS refuse l’accès à la corbeille. Vide-la depuis le Finder.", isError: true)
-            return
-        }
+        guard !isEmptyingTrash else { return }
+        isEmptyingTrash = true
         let before = disk?.free ?? 0
-        var failures = 0
-        for item in contents {
-            do { try manager.removeItem(at: item) } catch { failures += 1 }
+        let listingDenied = trashListingDenied
+        Task {
+            let outcome = await Task.detached(priority: .userInitiated) { () -> (failures: Int, automationDenied: Bool) in
+                let manager = FileManager.default
+                let trash = manager.homeDirectoryForCurrentUser.appendingPathComponent(".Trash", isDirectory: true)
+                if !listingDenied, let contents = try? manager.contentsOfDirectory(at: trash, includingPropertiesForKeys: nil) {
+                    var failures = 0
+                    for item in contents {
+                        do { try manager.removeItem(at: item) } catch { failures += 1 }
+                    }
+                    return (failures, false)
+                }
+                // Corbeille illisible pour Épuré : on demande au Finder de la vider.
+                let status = Self.runFinderEmptyTrash()
+                return (status == 0 ? 0 : 1, status == -1743)
+            }.value
+
+            isEmptyingTrash = false
+            disk = DiskScanner.diskSpace()
+            if outcome.automationDenied {
+                notice = Notice(text: "Épuré n’a pas l’autorisation de piloter le Finder pour vider la corbeille. Active « Finder » pour Épuré dans Réglages Système → Confidentialité → Automatisation.", isError: true, action: .openAutomationSettings)
+                return
+            }
+            let manager = FileManager.default
+            trashed = trashed.filter { manager.fileExists(atPath: $0.key) }
+            results[.trash] = (results[.trash] ?? []).filter { manager.fileExists(atPath: $0.url.path) }
+            selections[.trash] = []
+            if outcome.failures > 0 {
+                notice = Notice(text: listingDenied ? "Le Finder n’a pas pu vider la corbeille. Essaie depuis le Dock (clic droit sur la corbeille)." : "\(outcome.failures) élément(s) n’ont pas pu être supprimés : ils sont protégés ou en cours d’utilisation.", isError: true)
+            } else {
+                let freed = max(0, (disk?.free ?? 0) - before)
+                notice = Notice(text: freed > 0 ? "Corbeille vidée : \(formatBytes(freed)) récupérés." : "Corbeille vidée.")
+            }
         }
-        results[.trash] = (results[.trash] ?? []).filter { manager.fileExists(atPath: $0.url.path) }
-        disk = DiskScanner.diskSpace()
-        if failures > 0 {
-            notice = Notice(text: "\(failures) élément(s) n’ont pas pu être supprimés : ils sont protégés ou en cours d’utilisation.", isError: true)
-        } else {
-            let freed = max(0, (disk?.free ?? 0) - before)
-            notice = Notice(text: freed > 0 ? "Corbeille vidée : \(formatBytes(freed)) récupérés." : "Corbeille vidée.")
+    }
+
+    /// Demande au Finder de vider la corbeille. Renvoie le code d’erreur AppleScript (0 si réussi, -1743 si non autorisé).
+    nonisolated private static func runFinderEmptyTrash() -> Int {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+        process.arguments = ["-e", "tell application \"Finder\" to empty trash"]
+        let errors = Pipe()
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = errors
+        do {
+            try process.run()
+            process.waitUntilExit()
+        } catch {
+            return -1
         }
+        guard process.terminationStatus != 0 else { return 0 }
+        let message = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        return message.contains("-1743") ? -1743 : -1
     }
 }

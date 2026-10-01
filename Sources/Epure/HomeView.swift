@@ -146,6 +146,9 @@ private struct ModuleCard: View {
             return "Analyse en cours…"
         }
         guard let found = model.results[page] else { return "Pas encore analysé" }
+        if page == .trash && model.trashListingDenied {
+            return found.isEmpty ? "Contenu non visible · tu peux la vider" : "Au moins \(formatBytes(model.totalSize(page))) à vider"
+        }
         if found.isEmpty { return page.emptyMessage }
         let size = formatBytes(model.totalSize(page))
         return switch page {

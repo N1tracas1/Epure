@@ -12,7 +12,7 @@ struct ModuleView: View {
             content
         }
         .safeAreaInset(edge: .bottom) {
-            if let found = model.results[page], !found.isEmpty, model.scanningPage != page { actionBar }
+            if let found = model.results[page], model.scanningPage != page, !found.isEmpty || (page == .trash && model.trashListingDenied) { actionBar }
         }
         .onAppear { model.scanIfNeeded(page) }
     }
@@ -89,15 +89,24 @@ struct ModuleView: View {
             }
             .frame(maxWidth: .infinity)
         } else if let found = model.results[page] {
-            if found.isEmpty {
-                ContentUnavailableView("Rien à nettoyer ici", systemImage: "checkmark.seal", description: Text(page.emptyMessage))
-            } else {
-                List {
-                    ForEach(model.items(for: page)) { item in
-                        ItemRow(model: model, item: item, selectable: page != .trash)
+            VStack(spacing: 0) {
+                if page == .trash && model.trashListingDenied { trashAccessNote }
+                if found.isEmpty && page == .trash && model.trashListingDenied {
+                    ContentUnavailableView(
+                        "Contenu non visible",
+                        systemImage: "eye.slash",
+                        description: Text("Épuré n’a rien mis à la corbeille récemment. Ce qu’elle contient d’autre ne peut pas être affiché, mais tu peux quand même la vider.")
+                    )
+                } else if found.isEmpty {
+                    ContentUnavailableView("Rien à nettoyer ici", systemImage: "checkmark.seal", description: Text(page.emptyMessage))
+                } else {
+                    List {
+                        ForEach(model.items(for: page)) { item in
+                            ItemRow(model: model, item: item, selectable: page != .trash || model.canRestore(item))
+                        }
                     }
+                    .listStyle(.inset(alternatesRowBackgrounds: true))
                 }
-                .listStyle(.inset(alternatesRowBackgrounds: true))
             }
         } else {
             ContentUnavailableView {
@@ -112,24 +121,53 @@ struct ModuleView: View {
         }
     }
 
+    private var trashAccessNote: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "info.circle.fill").foregroundStyle(.blue)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("macOS ne laisse pas les apps lire la corbeille. Épuré affiche ce qu’il y a mis lui-même, et peut les remettre à leur place. « Vider la corbeille » vide tout, via le Finder.")
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Tout afficher : donner l’accès complet au disque…") { model.openFullDiskAccessSettings() }
+                    .buttonStyle(.link)
+                    .help("Dans les Réglages, active Épuré dans « Accès complet au disque », puis relance l’app.")
+            }
+            Spacer(minLength: 0)
+        }
+        .font(.callout)
+        .padding(12)
+        .background(.blue.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+        .padding(.horizontal, 24)
+        .padding(.top, 12)
+    }
+
     // MARK: - Barre d’action
 
     private var actionBar: some View {
         HStack(spacing: 14) {
             if page == .trash {
+                let count = model.results[page]?.count ?? 0
+                let selected = model.selectedItems(page).count
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("\(model.results[page]?.count ?? 0) élément(s) dans la corbeille").font(.headline)
-                    Text("\(formatBytes(model.totalSize(page))) récupérables").foregroundStyle(.secondary)
+                    Text(model.trashListingDenied ? "\(count) élément(s) mis par Épuré" : "\(count) élément(s) dans la corbeille").font(.headline)
+                    Text(selected > 0 ? "\(selected) coché(s) à remettre en place" : count > 0 ? "\(formatBytes(model.totalSize(page))) récupérables\(model.trashListingDenied ? " au moins" : "")" : "Le reste du contenu n’est pas visible")
+                        .foregroundStyle(.secondary)
                 }
                 Spacer()
+                if selected > 0 {
+                    Button { model.restoreSelection() } label: {
+                        Label("Remettre à leur place", systemImage: "arrow.uturn.backward")
+                    }
+                    .controlSize(.large)
+                }
                 Button("Ouvrir dans le Finder") { model.openTrash() }
                     .controlSize(.large)
                 Button(role: .destructive) { model.pending = .emptyTrash } label: {
-                    Label("Vider la corbeille", systemImage: "trash.slash")
+                    Label(model.isEmptyingTrash ? "Vidage…" : "Vider la corbeille", systemImage: "trash.slash")
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(.red)
                 .controlSize(.large)
+                .disabled(model.isEmptyingTrash)
             } else {
                 let count = model.selectedItems(page).count
                 VStack(alignment: .leading, spacing: 2) {
