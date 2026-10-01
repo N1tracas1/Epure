@@ -7,9 +7,9 @@ La suite propose neuf modules : aperçu, caches, gros fichiers, désinstallateur
 ## Lancer
 
 ```sh
-cd Sources/Epure
+cd ~/Epure
 ./build-app.sh
-open ../../outputs/Epure.app
+open outputs/Epure.app
 ```
 
 Chaque module lance son scan local en lecture seule. Les résultats restent sur le Mac.

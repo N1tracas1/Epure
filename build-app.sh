@@ -3,7 +3,7 @@ set -euo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "$0")" && pwd)"
 BUILD_DIR="$PROJECT_ROOT/build"
-APP_BUNDLE="$PROJECT_ROOT/../../outputs/Epure.app"
+APP_BUNDLE="$PROJECT_ROOT/outputs/Epure.app"
 SDK_PATH="$(xcrun --sdk macosx --show-sdk-path)"
 
 mkdir -p "$APP_BUNDLE/Contents/MacOS" "$BUILD_DIR/ModuleCache"
