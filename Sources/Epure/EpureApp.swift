@@ -48,7 +48,7 @@ enum Safety {
 }
 
 enum Page: String, CaseIterable, Identifiable, Sendable {
-    case home, performance, junk, largeFiles, duplicates, apps, startup, trash
+    case home, performance, security, junk, largeFiles, duplicates, apps, startup, trash
 
     var id: String { rawValue }
 
@@ -56,6 +56,7 @@ enum Page: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .home: "Accueil"
         case .performance: "Performances"
+        case .security: "Sécurité"
         case .junk: "Fichiers inutiles"
         case .largeFiles: "Gros fichiers"
         case .duplicates: "Doublons"
@@ -69,6 +70,7 @@ enum Page: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .home: "house"
         case .performance: "gauge.with.dots.needle.67percent"
+        case .security: "checkmark.shield"
         case .junk: "sparkles"
         case .largeFiles: "archivebox"
         case .duplicates: "doc.on.doc"
@@ -81,6 +83,7 @@ enum Page: String, CaseIterable, Identifiable, Sendable {
     var explanation: String {
         switch self {
         case .home: "Vue d’ensemble de ton Mac."
+        case .security: "Vérifie les protections de macOS, les programmes qui se lancent tout seuls et tes fichiers, avec un antivirus."
         case .performance: "Utilisation du processeur et de la mémoire vive, en direct. Tu vois quelles apps ralentissent ton Mac et tu peux les quitter."
         case .junk: "Fichiers temporaires que les apps recréent toutes seules quand elles en ont besoin, et vieux journaux d’activité. Les supprimer est sans risque : ceux d’Apple ne sont pas cochés par prudence."
         case .largeFiles: "Les fichiers les plus lourds de tes dossiers Téléchargements, Documents et Bureau. Vérifie chacun avant de le jeter."
@@ -93,7 +96,7 @@ enum Page: String, CaseIterable, Identifiable, Sendable {
 
     var safety: Safety {
         switch self {
-        case .home, .performance, .junk: .safe
+        case .home, .performance, .security, .junk: .safe
         case .largeFiles, .duplicates, .apps: .check
         case .startup: .careful
         case .trash: .permanent
@@ -102,7 +105,7 @@ enum Page: String, CaseIterable, Identifiable, Sendable {
 
     var emptyMessage: String {
         switch self {
-        case .home, .performance: ""
+        case .home, .performance, .security: ""
         case .junk: "Aucun fichier inutile trouvé."
         case .largeFiles: "Aucun fichier ne dépasse la taille choisie."
         case .duplicates: "Aucun doublon trouvé."
@@ -134,6 +137,7 @@ func formatBytes(_ bytes: Int64) -> String {
 struct ContentView: View {
     @StateObject private var model = AppModel()
     @StateObject private var monitor = SystemMonitor()
+    @StateObject private var clamAV = ClamAVManager()
     @StateObject private var folderAccess = FolderAccessManager()
 
     var body: some View {
@@ -145,6 +149,7 @@ struct ContentView: View {
                 switch model.page {
                 case .home: HomeView(model: model, monitor: monitor)
                 case .performance: PerformanceView(monitor: monitor, model: model)
+                case .security: SecurityView(clamAV: clamAV, model: model)
                 default: ModuleView(model: model, page: model.page)
                 }
             }
@@ -177,6 +182,7 @@ private struct Sidebar: View {
             Section("Mon Mac") {
                 row(.home)
                 row(.performance)
+                row(.security)
             }
             Section("Faire de la place") {
                 row(.junk)

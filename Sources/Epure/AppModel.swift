@@ -105,7 +105,7 @@ final class AppModel: ObservableObject {
     // MARK: - Analyse
 
     func scanIfNeeded(_ target: Page) {
-        guard target != .home, target != .performance, results[target] == nil, !isScanning else { return }
+        guard ![.home, .performance, .security].contains(target), results[target] == nil, !isScanning else { return }
         scan(target)
     }
 
@@ -168,7 +168,7 @@ final class AppModel: ObservableObject {
     }
 
     func badge(for page: Page) -> Text? {
-        guard page != .home, page != .performance, let found = results[page], !found.isEmpty else { return nil }
+        guard ![.home, .performance, .security].contains(page), let found = results[page], !found.isEmpty else { return nil }
         return page == .apps || page == .startup ? Text("\(found.count)") : Text(formatBytes(totalSize(page)))
     }
 

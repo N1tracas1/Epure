@@ -20,6 +20,7 @@ Le script signe l’app avec le certificat « Apple Development » de Xcode s’
 | --- | --- | --- |
 | Accueil | Espace disque, résumé processeur/mémoire, bouton « Analyser mon Mac » puis « Nettoyer » pour les fichiers inutiles. | — |
 | Performances | Processeur et mémoire en direct (courbe sur 2 min), pression mémoire, apps les plus gourmandes (processus auxiliaires regroupés sous leur app) avec bouton « Quitter ». | — |
+| Sécurité | État des protections de macOS (XProtect, Gatekeeper, SIP, FileVault, pare-feu) avec lien vers le réglage ; vérification des signatures des programmes au démarrage et des apps ; analyse antivirus à la demande avec ClamAV (installable depuis l’app via Homebrew). | — |
 | Fichiers inutiles | Caches de `~/Library/Caches` et `~/.cache` (avec le vrai nom de l’app) + journaux de plus de 30 jours et 20 Mo. Cochés d’office : caches d’apps tierces fermées. Jamais cochés : caches d’Apple, d’apps ouvertes, et `~/.cache` (modèles Hugging Face, uv… longs à retélécharger). | Sans risque |
 | Gros fichiers | Fichiers au-dessus d’un seuil réglable (100 Mo à 5 Go) dans Téléchargements, Documents et Bureau. | À vérifier |
 | Doublons | Copies identiques (SHA-256) au-dessus d’un seuil réglable ; le plus ancien est gardé. | À vérifier |
@@ -37,6 +38,9 @@ Règles de sécurité : rien n’est supprimé sans sélection et confirmation ;
 - `AppModel.swift` : analyses, sélection, actions
 - `DiskScanner.swift` : scans du disque (en arrière-plan)
 - `SystemMonitor.swift` : mesures processeur / mémoire / processus
+- `SecurityChecks.swift` : protections de macOS et vérification des signatures
+- `ClamAV.swift` : installation, signatures et analyse antivirus
+- `SecurityView.swift` : écran Sécurité
 - `HomeView.swift`, `ModuleView.swift`, `PerformanceView.swift` : écrans
 - `FolderAccessOnboarding.swift` : demande d’accès aux dossiers au premier lancement
 - `scripts/make-icon.swift` : génère `Resources/AppIcon.icns`

@@ -140,7 +140,7 @@ enum DiskScanner {
         case .apps: [scanApps]
         case .startup: [scanStartup]
         case .trash: [scanTrash]
-        case .performance: []
+        case .performance, .security: []
         }
         var items: [ScanItem] = []
         var notes: [String] = []

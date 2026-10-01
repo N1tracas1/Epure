@@ -158,7 +158,7 @@ private struct ModuleCard: View {
         case .apps: "\(found.count) apps installées"
         case .startup: "\(found.count) programme(s) au démarrage"
         case .trash: "\(size) dans la corbeille"
-        case .home, .performance: ""
+        case .home, .performance, .security: ""
         }
     }
 }
