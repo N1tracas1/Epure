@@ -73,7 +73,7 @@ final class AppModel: ObservableObject {
     @Published var notice: Notice?
 
     private static let trashedKey = "fr.epure.trashed"
-    /// Ce qu’Épuré a mis à la corbeille : chemin dans la corbeille → emplacement d’origine.
+    /// Ce qu’Épure a mis à la corbeille : chemin dans la corbeille → emplacement d’origine.
     private var trashed = UserDefaults.standard.dictionary(forKey: AppModel.trashedKey) as? [String: String] ?? [:] {
         didSet { UserDefaults.standard.set(trashed, forKey: Self.trashedKey) }
     }
@@ -301,7 +301,7 @@ final class AppModel: ObservableObject {
             return "\(selectedItems(.junk).count) dossier(s) de fichiers temporaires, \(formatBytes(selectedSize(.junk))). Les apps les recréeront si besoin."
         case .emptyTrash:
             if trashListingDenied {
-                return "Toute la corbeille sera vidée par le Finder, y compris ce qu’Épuré ne peut pas afficher. Cette action est irréversible. La première fois, macOS te demandera d’autoriser Épuré à piloter le Finder."
+                return "Toute la corbeille sera vidée par le Finder, y compris ce qu’Épure ne peut pas afficher. Cette action est irréversible. La première fois, macOS te demandera d’autoriser Épure à piloter le Finder."
             }
             let size = results[.trash] == nil ? "" : " (\(formatBytes(totalSize(.trash))))"
             return "Tout ce qui est dans la corbeille\(size) sera supprimé définitivement. Cette action est irréversible."
@@ -355,7 +355,7 @@ final class AppModel: ObservableObject {
             results[.trash] = nil
             let freed = removed.reduce(Int64(0)) { $0 + (sizes[$1.id] ?? 0) }
             if automationDenied {
-                notice = Notice(text: "Certains éléments sont protégés : Épuré a besoin du Finder pour les retirer. Active « Finder » pour Épuré dans Réglages Système → Confidentialité → Automatisation, puis réessaie.", isError: true, action: .openAutomationSettings)
+                notice = Notice(text: "Certains éléments sont protégés : Épure a besoin du Finder pour les retirer. Active « Finder » pour Épure dans Réglages Système → Confidentialité → Automatisation, puis réessaie.", isError: true, action: .openAutomationSettings)
             } else if removed.count < chosen.count {
                 let names = chosen.filter { !removedIDs.contains($0.id) }.map(\.name)
                 let list = names.prefix(3).joined(separator: ", ") + (names.count > 3 ? "…" : "")
@@ -446,7 +446,7 @@ final class AppModel: ObservableObject {
                     }
                     return (failures, false)
                 }
-                // Corbeille illisible pour Épuré : on demande au Finder de la vider.
+                // Corbeille illisible pour Épure : on demande au Finder de la vider.
                 let status = Self.runFinderEmptyTrash()
                 return (status == 0 ? 0 : 1, status == -1743)
             }.value
@@ -454,7 +454,7 @@ final class AppModel: ObservableObject {
             isEmptyingTrash = false
             disk = DiskScanner.diskSpace()
             if outcome.automationDenied {
-                notice = Notice(text: "Épuré n’a pas l’autorisation de piloter le Finder pour vider la corbeille. Active « Finder » pour Épuré dans Réglages Système → Confidentialité → Automatisation.", isError: true, action: .openAutomationSettings)
+                notice = Notice(text: "Épure n’a pas l’autorisation de piloter le Finder pour vider la corbeille. Active « Finder » pour Épure dans Réglages Système → Confidentialité → Automatisation.", isError: true, action: .openAutomationSettings)
                 return
             }
             let manager = FileManager.default

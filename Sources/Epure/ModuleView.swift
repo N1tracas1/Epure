@@ -95,7 +95,7 @@ struct ModuleView: View {
                 ContentUnavailableView(
                     "Contenu non visible",
                     systemImage: "eye.slash",
-                    description: Text("Épuré n’a rien mis à la corbeille récemment. Ce qu’elle contient d’autre ne peut pas être affiché, mais tu peux quand même la vider.")
+                    description: Text("Épure n’a rien mis à la corbeille récemment. Ce qu’elle contient d’autre ne peut pas être affiché, mais tu peux quand même la vider.")
                 )
             } else if found.isEmpty {
                 ContentUnavailableView("Rien à nettoyer ici", systemImage: "checkmark.seal", description: Text(page.emptyMessage))
@@ -131,11 +131,11 @@ struct ModuleView: View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "info.circle.fill").foregroundStyle(.blue)
             VStack(alignment: .leading, spacing: 4) {
-                Text("macOS ne laisse pas les apps lire la corbeille. Épuré affiche ce qu’il y a mis lui-même, et peut les remettre à leur place. « Vider la corbeille » vide tout, via le Finder.")
+                Text("macOS ne laisse pas les apps lire la corbeille. Épure affiche ce qu’il y a mis lui-même, et peut les remettre à leur place. « Vider la corbeille » vide tout, via le Finder.")
                     .lineLimit(4)
                 Button("Tout afficher : donner l’accès complet au disque…") { model.openFullDiskAccessSettings() }
                     .buttonStyle(.link)
-                    .help("Dans les Réglages, active Épuré dans « Accès complet au disque », puis relance l’app.")
+                    .help("Dans les Réglages, active Épure dans « Accès complet au disque », puis relance l’app.")
             }
             Spacer(minLength: 0)
         }
@@ -152,7 +152,7 @@ struct ModuleView: View {
                 let count = model.results[page]?.count ?? 0
                 let selected = model.selectedItems(page).count
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(model.trashListingDenied ? "\(count) élément(s) mis par Épuré" : "\(count) élément(s) dans la corbeille").font(.headline)
+                    Text(model.trashListingDenied ? "\(count) élément(s) mis par Épure" : "\(count) élément(s) dans la corbeille").font(.headline)
                     Text(selected > 0 ? "\(selected) coché(s) à remettre en place" : count > 0 ? "\(formatBytes(model.totalSize(page))) récupérables\(model.trashListingDenied ? " au moins" : "")" : "Le reste du contenu n’est pas visible")
                         .foregroundStyle(.secondary)
                 }

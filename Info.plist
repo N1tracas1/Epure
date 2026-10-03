@@ -4,6 +4,8 @@
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>fr</string>
+	<key>CFBundleDisplayName</key>
+	<string>Épure</string>
 	<key>CFBundleExecutable</key>
 	<string>Epure</string>
 	<key>CFBundleIconFile</key>
@@ -15,7 +17,7 @@
 		<string>fr</string>
 	</array>
 	<key>CFBundleName</key>
-	<string>Épuré</string>
+	<string>Épure</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -25,13 +27,13 @@
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Épuré demande au Finder de vider la corbeille, car macOS ne lui permet pas de la lire directement.</string>
+	<string>Épure demande au Finder de vider la corbeille, car macOS ne lui permet pas de la lire directement.</string>
 	<key>NSDesktopFolderUsageDescription</key>
-	<string>Épuré analyse les gros fichiers présents sur votre Bureau, sans les modifier.</string>
+	<string>Épure analyse les gros fichiers présents sur votre Bureau, sans les modifier.</string>
 	<key>NSDocumentsFolderUsageDescription</key>
-	<string>Épuré repère les fichiers volumineux et les doublons dans vos Documents.</string>
+	<string>Épure repère les fichiers volumineux et les doublons dans vos Documents.</string>
 	<key>NSDownloadsFolderUsageDescription</key>
-	<string>Épuré repère les fichiers volumineux et les doublons dans vos Téléchargements.</string>
+	<string>Épure repère les fichiers volumineux et les doublons dans vos Téléchargements.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 </dict>

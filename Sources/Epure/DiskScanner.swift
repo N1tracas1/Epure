@@ -44,7 +44,7 @@ struct DiskSpace: Sendable {
 struct ScanOptions: Sendable {
     var largeFileMegabytes = 512
     var duplicateMegabytes = 10
-    /// Éléments qu’Épuré a mis à la corbeille : chemin dans la corbeille → emplacement d’origine.
+    /// Éléments qu’Épure a mis à la corbeille : chemin dans la corbeille → emplacement d’origine.
     var trackedTrash: [String: String] = [:]
     /// Identifiants des apps ouvertes : leurs caches ne sont pas cochés d’office.
     var runningBundleIDs: Set<String> = []
@@ -309,7 +309,7 @@ enum DiskScanner {
 
     private static func scanTrash(_ c: Context, _ notes: inout [String]) -> [ScanItem] {
         let root = c.home.appendingPathComponent(".Trash", isDirectory: true)
-        // Sans « Accès complet au disque », macOS cache la liste : on montre ce qu’Épuré y a mis.
+        // Sans « Accès complet au disque », macOS cache la liste : on montre ce qu’Épure y a mis.
         let children = (try? c.manager.contentsOfDirectory(at: root, includingPropertiesForKeys: nil))
             ?? c.options.trackedTrash.keys.map { URL(fileURLWithPath: $0) }.filter { c.manager.fileExists(atPath: $0.path) }
         return children.enumerated().map { index, url in

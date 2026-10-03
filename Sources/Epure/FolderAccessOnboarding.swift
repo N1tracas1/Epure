@@ -83,12 +83,12 @@ struct FolderAccessOnboarding: View {
                     .resizable()
                     .frame(width: 56, height: 56)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Bienvenue dans Épuré").font(.title2.bold())
+                    Text("Bienvenue dans Épure").font(.title2.bold())
                     Text("Faisons un peu de place sur ton Mac.").foregroundStyle(.secondary)
                 }
             }
 
-            Text("Pour trouver tes gros fichiers et tes doublons, Épuré a besoin de regarder dans ces trois dossiers. Il ne modifie rien sans ton accord, et rien ne quitte ton Mac. macOS va te demander de confirmer chaque accès.")
+            Text("Pour trouver tes gros fichiers et tes doublons, Épure a besoin de regarder dans ces trois dossiers. Il ne modifie rien sans ton accord, et rien ne quitte ton Mac. macOS va te demander de confirmer chaque accès.")
                 .fixedSize(horizontal: false, vertical: true)
 
             VStack(spacing: 8) {
@@ -111,7 +111,7 @@ struct FolderAccessOnboarding: View {
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: "info.circle").foregroundStyle(.orange)
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Un accès a été refusé. Épuré fonctionnera quand même, sans ce dossier. Tu peux changer d’avis dans les Réglages Système.")
+                        Text("Un accès a été refusé. Épure fonctionnera quand même, sans ce dossier. Tu peux changer d’avis dans les Réglages Système.")
                             .fixedSize(horizontal: false, vertical: true)
                         Button("Ouvrir les Réglages Système") { manager.openPrivacySettings() }
                             .buttonStyle(.link)

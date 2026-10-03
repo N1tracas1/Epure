@@ -1,4 +1,4 @@
-# Épuré
+# Épure
 
 App macOS (SwiftUI) pour faire de la place sur son Mac et surveiller ses performances, en langage simple. Tout reste sur le Mac : aucune donnée n’est envoyée.
 
@@ -26,9 +26,9 @@ Le script signe l’app avec le certificat « Apple Development » de Xcode s’
 | Doublons | Copies identiques (SHA-256) au-dessus d’un seuil réglable ; le plus ancien est gardé. | À vérifier |
 | Applications | Apps tierces avec leurs fichiers laissés dans `~/Library`, chacun décochable ; date de dernière ouverture. Apps Apple exclues. Les apps protégées (installeur, App Store) sont retirées via le Finder, qui demande le mot de passe si besoin. | À vérifier |
 | Démarrage | Agents de `~/Library/LaunchAgents` ; arrêtés (`launchctl bootout`) avant d’être retirés. | Prudence |
-| Corbeille | macOS interdit aux apps de lister la corbeille : Épuré affiche ce qu’il y a mis lui-même (et peut le remettre à sa place). « Vider la corbeille » passe par le Finder. Avec l’« Accès complet au disque », tout le contenu est visible. | Définitif |
+| Corbeille | macOS interdit aux apps de lister la corbeille : Épure affiche ce qu’il y a mis lui-même (et peut le remettre à sa place). « Vider la corbeille » passe par le Finder. Avec l’« Accès complet au disque », tout le contenu est visible. | Définitif |
 
-Autorisations macOS : Bureau/Documents/Téléchargements (demandées au premier lancement) ; « Automatisation → Finder » (demandée la première fois qu’Épuré vide la corbeille ou retire une app protégée) ; « Accès complet au disque » facultatif.
+Autorisations macOS : Bureau/Documents/Téléchargements (demandées au premier lancement) ; « Automatisation → Finder » (demandée la première fois qu’Épure vide la corbeille ou retire une app protégée) ; « Accès complet au disque » facultatif.
 
 Règles de sécurité : rien n’est supprimé sans sélection et confirmation ; tout passe par la corbeille, sauf le vidage de la corbeille. Chaque ligne a un bouton « Afficher dans le Finder ». Les seuils et le tri (taille, nom, ancienneté) sont mémorisés.
 

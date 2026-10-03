@@ -11,7 +11,7 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 22) {
                 hero
                 if model.homeScanned && !model.isScanning { suggestion }
-                Text("Tout ce qu’Épuré peut vérifier")
+                Text("Tout ce qu’Épure peut vérifier")
                     .font(.headline)
                     .padding(.top, 4)
                 LazyVGrid(columns: columns, spacing: 14) {
