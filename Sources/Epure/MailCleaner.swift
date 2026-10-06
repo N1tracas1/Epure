@@ -93,17 +93,32 @@ enum MailRules {
             .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " <>\t\n\r")) }
             .first { $0.lowercased().hasPrefix("https://") }
             .flatMap(URL.init(string:))
+            // Pas d’identifiants cachés dans l’adresse (https://banque.fr@piege.com) et un vrai site.
+            .flatMap { $0.host?.isEmpty == false && $0.user == nil && $0.password == nil ? $0 : nil }
     }
 
     /// Sortie du script d’analyse : un message par enregistrement (séparateur 0x1E), champs séparés par 0x1F.
     static func parseAnalysis(_ output: String, now: Date) -> [MailMessage] {
-        output.split(separator: "\u{1E}").compactMap { record in
+        parseAnalysisReport(output, now: now).messages
+    }
+
+    /// Enregistrements mal formés ou dont l’identifiant apparaît deux fois (signe d’un message piégé) :
+    /// écartés et comptés, jamais utilisés pour agir.
+    static func parseAnalysisReport(_ output: String, now: Date) -> (messages: [MailMessage], rejected: Int) {
+        var rejected = 0
+        let parsed = output.split(separator: "\u{1E}").compactMap { record -> MailMessage? in
             let fields = record.split(separator: "\u{1F}", omittingEmptySubsequences: false).map(String.init)
-            guard fields.count == 6, let id = Int(fields[0]) else { return nil }
+            guard fields.count == 6, let id = Int(fields[0]) else {
+                rejected += 1
+                return nil
+            }
             let age = TimeInterval(fields[3]) ?? 0
             let subject = fields[2] == "missing value" ? "" : fields[2]
             return MailMessage(id: id, sender: fields[1], subject: subject, date: now.addingTimeInterval(-age), size: Int64(fields[4]) ?? 0, isRead: fields[5] == "true")
         }
+        let counts = Dictionary(parsed.map { ($0.id, 1) }, uniquingKeysWith: +)
+        let unique = parsed.filter { counts[$0.id] == 1 }
+        return (unique, rejected + parsed.count - unique.count)
     }
 }
 
@@ -159,6 +174,7 @@ final class MailCleaner: ObservableObject {
         phase = .analyzing(String(localized: "Lecture de la boîte de réception… (jusqu’à une minute pour une grosse boîte)"))
         outcome = nil
         Task {
+            var warnings: [String] = []
             let read = await Task.detached(priority: .userInitiated) { Self.osascript(Self.analysisScript, []) }.value
             if let failure = read.failure {
                 phase = .failed(failure)
@@ -169,13 +185,24 @@ final class MailCleaner: ObservableObject {
                 return
             }
             let now = Date()
-            let parsed = MailRules.parseAnalysis(read.output, now: now)
+            let report = MailRules.parseAnalysisReport(read.output, now: now)
+            let parsed = report.messages
+            if parsed.isEmpty && report.rejected > 0 {
+                phase = .failed(.other(String(localized: "La réponse de Mail est illisible : aucun message n’a pu être analysé.")))
+                return
+            }
+            if report.rejected > 0 {
+                warnings.append(String(localized: "\(report.rejected) message(s) illisible(s) ou suspect(s) écartés de l’analyse."))
+            }
 
             let candidates = MailRules.newsletterCandidates(parsed)
             phase = .analyzing(String(localized: "Repérage des newsletters (\(candidates.count) expéditeurs fréquents)…"))
             let ids = candidates.map { String($0.value) }
             let headers = ids.isEmpty ? (output: "", failure: nil) : await Task.detached(priority: .userInitiated) { Self.osascript(Self.headersScript, ids) }.value
-            let idToAddress = Dictionary(uniqueKeysWithValues: candidates.map { ($0.value, $0.key) })
+            if headers.failure != nil {
+                warnings.append(String(localized: "Les newsletters n’ont pas pu être vérifiées : Mail n’a pas répondu."))
+            }
+            let idToAddress = Dictionary(candidates.map { ($0.value, $0.key) }, uniquingKeysWith: { first, _ in first })
             var senders: Set<String> = []
             var links: [String: URL] = [:]
             for record in headers.output.split(separator: "\u{1E}") {
@@ -190,6 +217,7 @@ final class MailCleaner: ObservableObject {
             unsubscribeLinks = links
             recategorize()
             phase = .ready
+            if !warnings.isEmpty { outcome = Outcome(text: warnings.joined(separator: " "), isError: true) }
         }
     }
 
@@ -213,6 +241,13 @@ final class MailCleaner: ObservableObject {
             let withLink = addresses.filter { unsubscribeLinks[$0] != nil }.count
             let withoutLink = addresses.count - withLink
             var text = String(localized: "La page de désinscription de \(withLink) expéditeur(s) va s’ouvrir dans ton navigateur : termine la désinscription sur chaque page si elle le demande. Aucun message n’est déplacé ni supprimé.")
+            let hosts = Set(addresses.compactMap { unsubscribeLinks[$0]?.host }).sorted()
+            if !hosts.isEmpty {
+                text += " " + String(localized: "Sites : \(hosts.prefix(Self.unsubscribeLimit).joined(separator: ", "))\(hosts.count > Self.unsubscribeLimit ? "…" : "").")
+            }
+            if withLink > Self.unsubscribeLimit {
+                text += " " + String(localized: "Seules les \(Self.unsubscribeLimit) premières pages s’ouvriront ; relance pour les suivantes.")
+            }
             if withoutLink > 0 {
                 text += String(localized: " \(withoutLink) expéditeur(s) ne proposent qu’un désabonnement par e-mail : ils sont ignorés, car Épure n’envoie jamais de message à ta place.")
             }
@@ -227,15 +262,21 @@ final class MailCleaner: ObservableObject {
         }
     }
 
+    /// Pages de désinscription ouvertes au plus par clic : pas de rafale d’onglets.
+    static let unsubscribeLimit = 10
+
     private func unsubscribe(_ selected: [MailMessage]) {
-        let addresses = Set(selected.map(\.address))
-        let urls = addresses.compactMap { unsubscribeLinks[$0] }
-        urls.forEach { NSWorkspace.shared.open($0) }
-        let skipped = addresses.count - urls.count
-        outcome = Outcome(
-            text: String(localized: "\(urls.count) page(s) de désinscription ouverte(s) dans le navigateur.") + (skipped > 0 ? String(localized: " \(skipped) expéditeur(s) ignoré(s) : désabonnement par e-mail uniquement.") : ""),
-            isError: false
-        )
+        let addresses = Set(selected.map(\.address)).sorted()
+        let withLink = addresses.filter { unsubscribeLinks[$0] != nil }
+        let urls = withLink.prefix(Self.unsubscribeLimit).compactMap { unsubscribeLinks[$0] }
+        let opened = urls.filter { NSWorkspace.shared.open($0) }.count
+        let skipped = addresses.count - withLink.count
+        var text = String(localized: "\(opened) page(s) de désinscription ouverte(s) dans le navigateur.")
+        if skipped > 0 { text += String(localized: " \(skipped) expéditeur(s) ignoré(s) : désabonnement par e-mail uniquement.") }
+        if withLink.count > Self.unsubscribeLimit {
+            text += " " + String(localized: "\(withLink.count - Self.unsubscribeLimit) restante(s) : relance « Se désabonner » pour les suivantes.")
+        }
+        outcome = Outcome(text: text, isError: opened < urls.count)
     }
 
     private func run(_ action: Action, on selected: [MailMessage]) {
@@ -248,7 +289,8 @@ final class MailCleaner: ObservableObject {
             // Par lots : la progression reste visible et un échec ne bloque que son lot.
             for start in stride(from: 0, to: selected.count, by: 20) {
                 let batch = selected[start..<min(start + 20, selected.count)]
-                let arguments = [action == .archive ? "archive" : "trash"] + batch.map { String($0.id) }
+                // Chaque identifiant voyage avec l’expéditeur attendu : Mail refuse d’agir si ce n’est plus le même message.
+                let arguments = [action == .archive ? "archive" : "trash"] + batch.flatMap { [String($0.id), $0.sender] }
                 let result = await Task.detached(priority: .userInitiated) { Self.osascript(Self.actionScript, arguments) }.value
                 if let failure = result.failure {
                     stoppedBy = failure
@@ -258,7 +300,9 @@ final class MailCleaner: ObservableObject {
                     let parts = line.split(separator: ":", maxSplits: 2).map(String.init)
                     guard let id = Int(parts.first ?? "") else { continue }
                     if parts.count > 1, parts[1] == "OK" { succeeded.insert(id) }
-                    else { errors.append(parts.count > 2 && parts[2].contains("noarchive") ? String(localized: "pas de dossier « Archives » sur ce compte") : (parts.count > 2 ? parts[2] : String(localized: "erreur inconnue"))) }
+                    else if parts.count > 2, parts[2].contains("noarchive") { errors.append(String(localized: "pas de dossier « Archives » sur ce compte")) }
+                    else if parts.count > 2, parts[2].contains("changed") { errors.append(String(localized: "le message a changé depuis l’analyse")) }
+                    else { errors.append(parts.count > 2 ? parts[2] : String(localized: "erreur inconnue")) }
                 }
                 phase = .acting(done: min(start + 20, selected.count), total: selected.count)
             }
@@ -273,6 +317,9 @@ final class MailCleaner: ObservableObject {
             let failed = selected.count - succeeded.count
             if stoppedBy == .noPermission {
                 outcome = Outcome(text: done + " " + String(localized: "Épure n’a plus l’autorisation de piloter Mail : \(failed) autre(s) message(s) non traité(s)."), isError: true)
+            } else if case .other(let message) = stoppedBy {
+                // Mail s’est interrompu en plein lot : certains messages ont pu bouger sans être confirmés.
+                outcome = Outcome(text: done + " " + message + " " + String(localized: "Lance une nouvelle analyse pour voir l’état exact de la boîte."), isError: true)
             } else if failed > 0 {
                 let reasons = Set(errors).prefix(2).joined(separator: " ; ")
                 let notDone = reasons.isEmpty
@@ -298,16 +345,18 @@ final class MailCleaner: ObservableObject {
     on run argv
         set US to character id 31
         set RS to character id 30
-        tell application "Mail"
-            if (count of accounts) = 0 then return "NOACCOUNT"
-            set maintenant to current date
-            set lesIds to id of every message of inbox
-            set lesExp to sender of every message of inbox
-            set lesSujets to subject of every message of inbox
-            set lesDates to date received of every message of inbox
-            set lesTailles to message size of every message of inbox
-            set lesLus to read status of every message of inbox
-        end tell
+        with timeout of 3600 seconds
+            tell application "Mail"
+                if (count of accounts) = 0 then return "NOACCOUNT"
+                set maintenant to current date
+                set lesIds to id of every message of inbox
+                set lesExp to sender of every message of inbox
+                set lesSujets to subject of every message of inbox
+                set lesDates to date received of every message of inbox
+                set lesTailles to message size of every message of inbox
+                set lesLus to read status of every message of inbox
+            end tell
+        end timeout
         script donnees
             property ids : lesIds
             property exps : lesExp
@@ -322,11 +371,22 @@ final class MailCleaner: ObservableObject {
             try
                 set age to (maintenant - (item i of donnees's dates)) as integer
             end try
-            set end of donnees's lignes to ((item i of donnees's ids) as text) & US & (item i of donnees's exps) & US & (item i of donnees's sujets) & US & age & US & (item i of donnees's tailles) & US & (item i of donnees's lus)
+            set end of donnees's lignes to ((item i of donnees's ids) as text) & US & my nettoyer(item i of donnees's exps) & US & my nettoyer(item i of donnees's sujets) & US & age & US & (item i of donnees's tailles) & US & (item i of donnees's lus)
         end repeat
         set AppleScript's text item delimiters to RS
         return (donnees's lignes) as text
     end run
+
+    -- Un objet ou un expéditeur ne doit pas pouvoir contenir nos séparateurs (message piégé).
+    on nettoyer(valeur)
+        set texte to valeur as text
+        set AppleScript's text item delimiters to {character id 30, character id 31}
+        set morceaux to text items of texte
+        set AppleScript's text item delimiters to " "
+        set texte to morceaux as text
+        set AppleScript's text item delimiters to ""
+        return texte
+    end nettoyer
     """
 
     /// En-tête List-Unsubscribe d’un message témoin par expéditeur fréquent.
@@ -335,16 +395,18 @@ final class MailCleaner: ObservableObject {
         set US to character id 31
         set RS to character id 30
         set lignes to {}
-        tell application "Mail"
-            repeat with ident in argv
-                set valeur to ""
-                try
-                    set m to first message of inbox whose id is (ident as integer)
-                    set valeur to content of (first header of m whose name is "List-Unsubscribe")
-                end try
-                set end of lignes to (ident as text) & US & valeur
-            end repeat
-        end tell
+        with timeout of 3600 seconds
+            tell application "Mail"
+                repeat with ident in argv
+                    set valeur to ""
+                    try
+                        set m to first message of inbox whose id is (ident as integer)
+                        set valeur to content of (first header of m whose name is "List-Unsubscribe")
+                    end try
+                    set end of lignes to (ident as text) & US & valeur
+                end repeat
+            end tell
+        end timeout
         set AppleScript's text item delimiters to RS
         return lignes as text
     end run
@@ -355,11 +417,14 @@ final class MailCleaner: ObservableObject {
     on run argv
         set action to item 1 of argv
         set sortie to ""
+        with timeout of 3600 seconds
         tell application "Mail"
-            repeat with i from 2 to count of argv
+            repeat with i from 2 to (count of argv) by 2
                 set ident to (item i of argv) as integer
+                set attendu to item (i + 1) of argv
                 try
                     set m to first message of inbox whose id is ident
+                    if (my nettoyer(sender of m)) is not attendu then error "changed"
                     if action is "trash" then
                         delete m
                     else
@@ -373,8 +438,19 @@ final class MailCleaner: ObservableObject {
                 end try
             end repeat
         end tell
+        end timeout
         return sortie
     end run
+
+    on nettoyer(valeur)
+        set texte to valeur as text
+        set AppleScript's text item delimiters to {character id 30, character id 31}
+        set morceaux to text items of texte
+        set AppleScript's text item delimiters to " "
+        set texte to morceaux as text
+        set AppleScript's text item delimiters to ""
+        return texte
+    end nettoyer
 
     on boiteArchives(compte)
         tell application "Mail"
@@ -405,6 +481,7 @@ final class MailCleaner: ObservableObject {
         process.waitUntilExit()
         guard process.terminationStatus == 0 else {
             if errorText.contains("-1743") { return ("", .noPermission) }
+            if errorText.contains("-1712") { return ("", .other(String(localized: "Mail a mis trop de temps à répondre (boîte très volumineuse ?). Réessaie, Mail sera peut-être plus rapide la deuxième fois."))) }
             return ("", .other(String(localized: "Mail n’a pas répondu correctement. Vérifie que Mail fonctionne, puis réessaie.")))
         }
         return (String(decoding: data, as: UTF8.self).trimmingCharacters(in: .newlines), nil)

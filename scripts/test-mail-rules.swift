@@ -52,6 +52,15 @@ struct TestMailRules {
         precondition(parsed[0].date == now.addingTimeInterval(-day))
         precondition(parsed[1].isRead && parsed[1].subject == "Salut")
 
+        // Identifiant en double (message piégé qui fabrique un faux enregistrement) : les deux sont écartés.
+        let forged = "7\u{1F}A\u{1F}x\u{1F}0\u{1F}1\u{1F}true\u{1E}7\u{1F}Faux\u{1F}y\u{1F}0\u{1F}1\u{1F}true\u{1E}8\u{1F}B\u{1F}z\u{1F}0\u{1F}1\u{1F}true"
+        let report = MailRules.parseAnalysisReport(forged, now: now)
+        precondition(report.messages.map(\.id) == [8] && report.rejected == 2, "\(report)")
+
+        // Liens piégés : identifiants cachés dans l’adresse, ou pas de site.
+        precondition(MailRules.unsubscribeURL(fromHeader: "<https://banque.fr@piege.com/stop>") == nil)
+        precondition(MailRules.unsubscribeURL(fromHeader: "<https:///stop>") == nil)
+
         print("Règles mail : tous les tests passent.")
     }
 }

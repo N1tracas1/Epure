@@ -8,11 +8,14 @@ struct MailView: View {
     @State private var sort: SortOrder = .date
     @State private var selection: Set<Int> = []
 
-    private var visible: [MailMessage] {
+    /// Liste filtrée et triée, recalculée seulement quand ses ingrédients changent (pas à chaque clic).
+    @State private var visible: [MailMessage] = []
+
+    private func refreshVisible() {
         let found = (cleaner.categories[category] ?? []).filter {
             search.isEmpty || $0.subject.localizedCaseInsensitiveContains(search) || $0.sender.localizedCaseInsensitiveContains(search)
         }
-        return switch sort {
+        visible = switch sort {
         case .date: found.sorted { $0.date < $1.date }
         case .size: found.sorted { $0.size > $1.size }
         case .name: found.sorted { $0.sender.localizedStandardCompare($1.sender) == .orderedAscending }
@@ -29,7 +32,14 @@ struct MailView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .safeAreaInset(edge: .bottom) { if cleaner.phase == .ready, !visible.isEmpty { actionBar } }
-        .onChange(of: category) { selection = [] }
+        .onChange(of: category) {
+            selection = []
+            refreshVisible()
+        }
+        .onChange(of: search) { refreshVisible() }
+        .onChange(of: sort) { refreshVisible() }
+        .onChange(of: cleaner.categories) { refreshVisible() }
+        .onAppear { refreshVisible() }
         .alert(
             cleaner.pending?.action.title ?? "",
             isPresented: Binding(get: { cleaner.pending != nil }, set: { if !$0 { cleaner.pending = nil } }),
