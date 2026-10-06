@@ -10,6 +10,7 @@ struct SecurityView: View {
     @State private var isAuditing = false
     @State private var auditProgress = 0.0
     @State private var auditMessage = ""
+    @State private var infectedToTrash: InfectedFile?
 
     private var home: URL { FileManager.default.homeDirectoryForCurrentUser }
 
@@ -227,16 +228,31 @@ struct SecurityView: View {
                         Button { NSWorkspace.shared.activateFileViewerSelecting([file.url]) } label: { Image(systemName: "magnifyingglass") }
                             .buttonStyle(.borderless)
                             .help("Afficher dans le Finder")
-                        Button("Mettre à la corbeille") { clamAV.moveToTrash(file) }
+                        Button("Mettre à la corbeille") { infectedToTrash = file }
                             .tint(.red)
                     }
                 }
             } else if let last = clamAV.lastScan, clamAV.state == .ready {
                 Label("Dernière analyse de \(last.folder) : \(last.files) fichiers, aucun virus trouvé.", systemImage: "checkmark.seal.fill")
                     .foregroundStyle(Brand.accent)
+                if last.unreadable > 0 {
+                    Label("\(last.unreadable) fichier(s) illisible(s) n’ont pas pu être analysés (accès refusé par macOS).", systemImage: "exclamationmark.triangle")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
             }
         }
         .modifier(Card())
+        .alert(
+            "Mettre ce fichier à la corbeille ?",
+            isPresented: Binding(get: { infectedToTrash != nil }, set: { if !$0 { infectedToTrash = nil } }),
+            presenting: infectedToTrash
+        ) { file in
+            Button("Mettre à la corbeille", role: .destructive) { clamAV.moveToTrash(file) }
+            Button("Annuler", role: .cancel) { }
+        } message: { file in
+            Text("\(file.url.lastPathComponent) (\(file.threat)) sera d’abord réanalysé, puis déplacé dans la corbeille s’il est bien infecté. Tu pourras le récupérer tant que la corbeille n’est pas vidée.")
+        }
     }
 
     private var readyControls: some View {
