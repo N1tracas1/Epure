@@ -2,499 +2,843 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key> %lld expéditeur(s) ignoré(s) : désabonnement par e-mail uniquement.</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string> %#@v1@ : désabonnement par e-mail uniquement.</string>
-    <key>v1</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key><string>lld</string>
-      <key>one</key><string>%lld expéditeur ignoré</string>
-      <key>other</key><string>%lld expéditeurs ignorés</string>
-    </dict>
-  </dict>
-  <key> %lld expéditeur(s) ne proposent qu’un désabonnement par e-mail : ils sont ignorés, car Épure n’envoie jamais de message à ta place.</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string> %#@v1@ qu’un désabonnement par e-mail : ignorés, car Épure n’envoie jamais de message à ta place.</string>
-    <key>v1</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key><string>lld</string>
-      <key>one</key><string>%lld expéditeur ne propose</string>
-      <key>other</key><string>%lld expéditeurs ne proposent</string>
-    </dict>
-  </dict>
-  <key>%@, %lld messages</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>%@, %#@v1@</string>
-    <key>v1</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key><string>lld</string>
-      <key>one</key><string>%lld message</string>
-      <key>other</key><string>%lld messages</string>
-    </dict>
-  </dict>
-  <key>%lld apps installées</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>%#@v1@</string>
-    <key>v1</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key><string>lld</string>
-      <key>one</key><string>%lld app installée</string>
-      <key>other</key><string>%lld apps installées</string>
-    </dict>
-  </dict>
-  <key>%lld coché(s) à remettre en place</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>%#@v1@</string>
-    <key>v1</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key><string>lld</string>
-      <key>one</key><string>%lld coché à remettre en place</string>
-      <key>other</key><string>%lld cochés à remettre en place</string>
-    </dict>
-  </dict>
-  <key>%lld copie(s) · %@</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>%#@v1@ · %@</string>
-    <key>v1</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key><string>lld</string>
-      <key>one</key><string>%lld copie</string>
-      <key>other</key><string>%lld copies</string>
-    </dict>
-  </dict>
-  <key>%lld cœurs</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>%#@v1@</string>
-    <key>v1</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key><string>lld</string>
-      <key>one</key><string>%lld cœur</string>
-      <key>other</key><string>%lld cœurs</string>
-    </dict>
-  </dict>
-  <key>%lld dossier(s) de fichiers temporaires, %@. Les apps les recréeront si besoin.</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>%#@v1@ de fichiers temporaires, %@. Les apps les recréeront si besoin.</string>
-    <key>v1</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key><string>lld</string>
-      <key>one</key><string>%lld dossier</string>
-      <key>other</key><string>%lld dossiers</string>
-    </dict>
-  </dict>
-  <key>%lld fichier(s) infecté(s)</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>%#@v1@</string>
-    <key>v1</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key><string>lld</string>
-      <key>one</key><string>%lld fichier infecté</string>
-      <key>other</key><string>%lld fichiers infectés</string>
-    </dict>
-  </dict>
-  <key>%lld fichier(s) lié(s)</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>%#@v1@</string>
-    <key>v1</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key><string>lld</string>
-      <key>one</key><string>%lld fichier lié</string>
-      <key>other</key><string>%lld fichiers liés</string>
-    </dict>
-  </dict>
-  <key>%lld fichier(s) lié(s) aux apps partent avec elles.</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>%#@v1@ avec elles.</string>
-    <key>v1</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key><string>lld</string>
-      <key>one</key><string>%lld fichier lié aux apps part</string>
-      <key>other</key><string>%lld fichiers liés aux apps partent</string>
-    </dict>
-  </dict>
-  <key>%lld fichier(s) · %@</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>%#@v1@ · %@</string>
-    <key>v1</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key><string>lld</string>
-      <key>one</key><string>%lld fichier</string>
-      <key>other</key><string>%lld fichiers</string>
-    </dict>
-  </dict>
-  <key>%lld fichiers analysés</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>%#@v1@</string>
-    <key>v1</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key><string>lld</string>
-      <key>one</key><string>%lld fichier analysé</string>
-      <key>other</key><string>%lld fichiers analysés</string>
-    </dict>
-  </dict>
-  <key>%lld fichiers parcourus · %@</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>%#@v1@ · %@</string>
-    <key>v1</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key><string>lld</string>
-      <key>one</key><string>%lld fichier parcouru</string>
-      <key>other</key><string>%lld fichiers parcourus</string>
-    </dict>
-  </dict>
-  <key>%lld message(s)</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>%#@v1@</string>
-    <key>v1</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key><string>lld</string>
-      <key>one</key><string>%lld message</string>
-      <key>other</key><string>%lld messages</string>
-    </dict>
-  </dict>
-  <key>%lld message(s) archivé(s).</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>%#@v1@</string>
-    <key>v1</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key><string>lld</string>
-      <key>one</key><string>%lld message archivé.</string>
-      <key>other</key><string>%lld messages archivés.</string>
-    </dict>
-  </dict>
-  <key>%lld message(s) mis à la corbeille.</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>%#@v1@</string>
-    <key>v1</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key><string>lld</string>
-      <key>one</key><string>%lld message mis à la corbeille.</string>
-      <key>other</key><string>%lld messages mis à la corbeille.</string>
-    </dict>
-  </dict>
-  <key>%lld message(s) non traité(s) : %@.</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>%#@v1@ : %@.</string>
-    <key>v1</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key><string>lld</string>
-      <key>one</key><string>%lld message non traité</string>
-      <key>other</key><string>%lld messages non traités</string>
-    </dict>
-  </dict>
-  <key>%lld message(s) non traité(s).</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>%#@v1@</string>
-    <key>v1</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key><string>lld</string>
-      <key>one</key><string>%lld message non traité.</string>
-      <key>other</key><string>%lld messages non traités.</string>
-    </dict>
-  </dict>
-  <key>%lld message(s) sélectionné(s)</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>%#@v1@</string>
-    <key>v1</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key><string>lld</string>
-      <key>one</key><string>%lld message sélectionné</string>
-      <key>other</key><string>%lld messages sélectionnés</string>
-    </dict>
-  </dict>
-  <key>%lld message(s), %@, iront dans la Corbeille de Mail. Ils restent récupérables tant qu’elle n’est pas vidée — attention, certains fournisseurs la vident d’eux-mêmes au bout de 30 jours. Rien n’est supprimé définitivement par Épure.</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>%#@v1@, %@, iront dans la Corbeille de Mail. Ils restent récupérables tant qu’elle n’est pas vidée — attention, certains fournisseurs la vident d’eux-mêmes au bout de 30 jours. Rien n’est supprimé définitivement par Épure.</string>
-    <key>v1</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key><string>lld</string>
-      <key>one</key><string>%lld message</string>
-      <key>other</key><string>%lld messages</string>
-    </dict>
-  </dict>
-  <key>%lld message(s), %@, seront déplacés dans le dossier « Archives » de leur compte. Réversible : tu les retrouveras dans Archives. Un compte sans dossier d’archives sera signalé, ses messages ne bougeront pas.</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>%#@v1@, %@, dans le dossier « Archives » de leur compte. Réversible : tu les retrouveras dans Archives. Un compte sans dossier d’archives sera signalé, ses messages ne bougeront pas.</string>
-    <key>v1</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key><string>lld</string>
-      <key>one</key><string>%lld message sera déplacé</string>
-      <key>other</key><string>%lld messages seront déplacés</string>
-    </dict>
-  </dict>
-  <key>%lld page(s) de désinscription ouverte(s) dans le navigateur.</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>%#@v1@ dans le navigateur.</string>
-    <key>v1</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key><string>lld</string>
-      <key>one</key><string>%lld page de désinscription ouverte</string>
-      <key>other</key><string>%lld pages de désinscription ouvertes</string>
-    </dict>
-  </dict>
-  <key>%lld processus</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>%#@v1@</string>
-    <key>v1</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key><string>lld</string>
-      <key>one</key><string>%lld processus</string>
-      <key>other</key><string>%lld processus</string>
-    </dict>
-  </dict>
-  <key>%lld programme(s) au démarrage</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>%#@v1@</string>
-    <key>v1</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key><string>lld</string>
-      <key>one</key><string>%lld programme au démarrage</string>
-      <key>other</key><string>%lld programmes au démarrage</string>
-    </dict>
-  </dict>
-  <key>%lld sur %lld messages traités…</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>%lld sur %#@v1@</string>
-    <key>v1</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key><string>lld</string>
-      <key>one</key><string>%lld message traité…</string>
-      <key>other</key><string>%lld messages traités…</string>
-    </dict>
-  </dict>
-  <key>%lld élément(s) dans la corbeille</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>%#@v1@</string>
-    <key>v1</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key><string>lld</string>
-      <key>one</key><string>%lld élément dans la corbeille</string>
-      <key>other</key><string>%lld éléments dans la corbeille</string>
-    </dict>
-  </dict>
-  <key>%lld élément(s) mis par Épure</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>%#@v1@</string>
-    <key>v1</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key><string>lld</string>
-      <key>one</key><string>%lld élément mis par Épure</string>
-      <key>other</key><string>%lld éléments mis par Épure</string>
-    </dict>
-  </dict>
-  <key>%lld élément(s) n’ont pas pu être supprimés : ils sont protégés ou en cours d’utilisation.</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>%#@v1@</string>
-    <key>v1</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key><string>lld</string>
-      <key>one</key><string>%lld élément n’a pas pu être supprimé : il est protégé ou en cours d’utilisation.</string>
-      <key>other</key><string>%lld éléments n’ont pas pu être supprimés : ils sont protégés ou en cours d’utilisation.</string>
-    </dict>
-  </dict>
-  <key>%lld élément(s) protégés par macOS n’ont pas pu être déplacés (%@)%@</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>%#@v1@ (%@)%@</string>
-    <key>v1</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key><string>lld</string>
-      <key>one</key><string>%lld élément protégé par macOS n’a pas pu être déplacé</string>
-      <key>other</key><string>%lld éléments protégés par macOS n’ont pas pu être déplacés</string>
-    </dict>
-  </dict>
-  <key>%lld élément(s) remis à leur place.</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>%#@v1@</string>
-    <key>v1</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key><string>lld</string>
-      <key>one</key><string>%lld élément remis à sa place.</string>
-      <key>other</key><string>%lld éléments remis à leur place.</string>
-    </dict>
-  </dict>
-  <key>%lld élément(s) sélectionné(s)</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>%#@v1@</string>
-    <key>v1</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key><string>lld</string>
-      <key>one</key><string>%lld élément sélectionné</string>
-      <key>other</key><string>%lld éléments sélectionnés</string>
-    </dict>
-  </dict>
-  <key>%lld élément(s), %@. Tu pourras les récupérer dans la corbeille tant qu’elle n’est pas vidée.</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>%#@v1@, %@. Tu pourras les récupérer dans la corbeille tant qu’elle n’est pas vidée.</string>
-    <key>v1</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key><string>lld</string>
-      <key>one</key><string>%lld élément</string>
-      <key>other</key><string>%lld éléments</string>
-    </dict>
-  </dict>
-  <key>%lld éléments vérifiés : rien de suspect.</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>%#@v1@</string>
-    <key>v1</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key><string>lld</string>
-      <key>one</key><string>%lld élément vérifié : rien de suspect.</string>
-      <key>other</key><string>%lld éléments vérifiés : rien de suspect.</string>
-    </dict>
-  </dict>
-  <key>%lld éléments vérifiés · %lld suspect(s), %lld à surveiller</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>%#@v1@ · %#@v2@, %#@v3@</string>
-    <key>v1</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key><string>lld</string>
-      <key>one</key><string>%lld élément vérifié</string>
-      <key>other</key><string>%lld éléments vérifiés</string>
-    </dict>
-    <key>v2</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key><string>lld</string>
-      <key>one</key><string>%lld suspect</string>
-      <key>other</key><string>%lld suspects</string>
-    </dict>
-    <key>v3</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key><string>lld</string>
-      <key>one</key><string>%lld à surveiller</string>
-      <key>other</key><string>%lld à surveiller</string>
-    </dict>
-  </dict>
-  <key>Critère : %@ Analyse de %lld messages de la boîte de réception.</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>Critère : %@ Analyse de %#@v1@ de la boîte de réception.</string>
-    <key>v1</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key><string>lld</string>
-      <key>one</key><string>%lld message</string>
-      <key>other</key><string>%lld messages</string>
-    </dict>
-  </dict>
-  <key>Dernière analyse de %@ : %lld fichiers, aucun virus trouvé.</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>Dernière analyse de %@ : %#@v1@, aucun virus trouvé.</string>
-    <key>v1</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key><string>lld</string>
-      <key>one</key><string>%lld fichier</string>
-      <key>other</key><string>%lld fichiers</string>
-    </dict>
-  </dict>
-  <key>La page de désinscription de %lld expéditeur(s) va s’ouvrir dans ton navigateur : termine la désinscription sur chaque page si elle le demande. Aucun message n’est déplacé ni supprimé.</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>La page de désinscription de %#@v1@ va s’ouvrir dans ton navigateur : termine la désinscription sur chaque page si elle le demande. Aucun message n’est déplacé ni supprimé.</string>
-    <key>v1</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key><string>lld</string>
-      <key>one</key><string>%lld expéditeur</string>
-      <key>other</key><string>%lld expéditeurs</string>
-    </dict>
-  </dict>
-  <key>Repérage des newsletters (%lld expéditeurs fréquents)…</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>Repérage des newsletters (%#@v1@)…</string>
-    <key>v1</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key><string>lld</string>
-      <key>one</key><string>%lld expéditeur fréquent</string>
-      <key>other</key><string>%lld expéditeurs fréquents</string>
-    </dict>
-  </dict>
-  <key>Épure n’a plus l’autorisation de piloter Mail : %lld autre(s) message(s) non traité(s).</key>
-  <dict>
-    <key>NSStringLocalizedFormatKey</key>
-    <string>Épure n’a plus l’autorisation de piloter Mail : %#@v1@</string>
-    <key>v1</key>
-    <dict>
-      <key>NSStringFormatSpecTypeKey</key><string>NSStringPluralRuleType</string>
-      <key>NSStringFormatValueTypeKey</key><string>lld</string>
-      <key>one</key><string>%lld autre message non traité.</string>
-      <key>other</key><string>%lld autres messages non traités.</string>
-    </dict>
-  </dict>
+	<key> %lld expéditeur(s) ignoré(s) : désabonnement par e-mail uniquement.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string> %#@v1@ : désabonnement par e-mail uniquement.</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld expéditeur ignoré</string>
+			<key>other</key>
+			<string>%lld expéditeurs ignorés</string>
+		</dict>
+	</dict>
+	<key> %lld expéditeur(s) ne proposent qu’un désabonnement par e-mail : ils sont ignorés, car Épure n’envoie jamais de message à ta place.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string> %#@v1@ qu’un désabonnement par e-mail : ignorés, car Épure n’envoie jamais de message à ta place.</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld expéditeur ne propose</string>
+			<key>other</key>
+			<string>%lld expéditeurs ne proposent</string>
+		</dict>
+	</dict>
+	<key>%@, %lld messages</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%@, %#@v1@</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld message</string>
+			<key>other</key>
+			<string>%lld messages</string>
+		</dict>
+	</dict>
+	<key>%lld apps installées</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@v1@</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld app installée</string>
+			<key>other</key>
+			<string>%lld apps installées</string>
+		</dict>
+	</dict>
+	<key>%lld coché(s) à remettre en place</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@v1@</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld coché à remettre en place</string>
+			<key>other</key>
+			<string>%lld cochés à remettre en place</string>
+		</dict>
+	</dict>
+	<key>%lld copie(s) · %@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@v1@ · %@</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld copie</string>
+			<key>other</key>
+			<string>%lld copies</string>
+		</dict>
+	</dict>
+	<key>%lld cœurs</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@v1@</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld cœur</string>
+			<key>other</key>
+			<string>%lld cœurs</string>
+		</dict>
+	</dict>
+	<key>%lld dossier(s) de fichiers temporaires, %@. Les apps les recréeront si besoin.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@v1@ de fichiers temporaires, %@. Les apps les recréeront si besoin.</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld dossier</string>
+			<key>other</key>
+			<string>%lld dossiers</string>
+		</dict>
+	</dict>
+	<key>%lld dossier(s) illisible(s) : macOS en a refusé l’accès. Donne l’« Accès complet au disque » à Épure pour tout analyser.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@v1@ : macOS en a refusé l’accès. Donne l’« Accès complet au disque » à Épure pour tout analyser.</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld dossier illisible</string>
+			<key>other</key>
+			<string>%lld dossiers illisibles</string>
+		</dict>
+	</dict>
+	<key>%lld fichier(s) illisible(s) n’ont pas pu être analysés (accès refusé par macOS).</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@v1@ (accès refusé par macOS).</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld fichier illisible n’a pas pu être analysé</string>
+			<key>other</key>
+			<string>%lld fichiers illisibles n’ont pas pu être analysés</string>
+		</dict>
+	</dict>
+	<key>%lld fichier(s) infecté(s)</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@v1@</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld fichier infecté</string>
+			<key>other</key>
+			<string>%lld fichiers infectés</string>
+		</dict>
+	</dict>
+	<key>%lld fichier(s) lié(s)</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@v1@</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld fichier lié</string>
+			<key>other</key>
+			<string>%lld fichiers liés</string>
+		</dict>
+	</dict>
+	<key>%lld fichier(s) lié(s) aux apps n’ont pas pu être déplacés : ils restent sur le Mac.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@v1@</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld fichier lié aux apps n’a pas pu être déplacé : il reste sur le Mac.</string>
+			<key>other</key>
+			<string>%lld fichiers liés aux apps n’ont pas pu être déplacés : ils restent sur le Mac.</string>
+		</dict>
+	</dict>
+	<key>%lld fichier(s) lié(s) aux apps partent avec elles.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@v1@ avec elles.</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld fichier lié aux apps part</string>
+			<key>other</key>
+			<string>%lld fichiers liés aux apps partent</string>
+		</dict>
+	</dict>
+	<key>%lld fichier(s) stocké(s) seulement dans iCloud n’ont pas été comparés, pour ne pas les télécharger.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@v1@, pour ne pas les télécharger.</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld fichier stocké seulement dans iCloud n’a pas été comparé</string>
+			<key>other</key>
+			<string>%lld fichiers stockés seulement dans iCloud n’ont pas été comparés</string>
+		</dict>
+	</dict>
+	<key>%lld fichier(s) · %@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@v1@ · %@</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld fichier</string>
+			<key>other</key>
+			<string>%lld fichiers</string>
+		</dict>
+	</dict>
+	<key>%lld fichiers analysés</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@v1@</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld fichier analysé</string>
+			<key>other</key>
+			<string>%lld fichiers analysés</string>
+		</dict>
+	</dict>
+	<key>%lld fichiers parcourus · %@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@v1@ · %@</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld fichier parcouru</string>
+			<key>other</key>
+			<string>%lld fichiers parcourus</string>
+		</dict>
+	</dict>
+	<key>%lld message(s)</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@v1@</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld message</string>
+			<key>other</key>
+			<string>%lld messages</string>
+		</dict>
+	</dict>
+	<key>%lld message(s) archivé(s).</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@v1@</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld message archivé.</string>
+			<key>other</key>
+			<string>%lld messages archivés.</string>
+		</dict>
+	</dict>
+	<key>%lld message(s) illisible(s) ou suspect(s) écartés de l’analyse.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@v1@</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld message illisible ou suspect écarté de l’analyse.</string>
+			<key>other</key>
+			<string>%lld messages illisibles ou suspects écartés de l’analyse.</string>
+		</dict>
+	</dict>
+	<key>%lld message(s) mis à la corbeille.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@v1@</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld message mis à la corbeille.</string>
+			<key>other</key>
+			<string>%lld messages mis à la corbeille.</string>
+		</dict>
+	</dict>
+	<key>%lld message(s) non traité(s) : %@.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@v1@ : %@.</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld message non traité</string>
+			<key>other</key>
+			<string>%lld messages non traités</string>
+		</dict>
+	</dict>
+	<key>%lld message(s) non traité(s).</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@v1@</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld message non traité.</string>
+			<key>other</key>
+			<string>%lld messages non traités.</string>
+		</dict>
+	</dict>
+	<key>%lld message(s) sélectionné(s)</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@v1@</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld message sélectionné</string>
+			<key>other</key>
+			<string>%lld messages sélectionnés</string>
+		</dict>
+	</dict>
+	<key>%lld message(s), %@, iront dans la Corbeille de Mail. Ils restent récupérables tant qu’elle n’est pas vidée — attention, certains fournisseurs la vident d’eux-mêmes au bout de 30 jours. Rien n’est supprimé définitivement par Épure.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@v1@, %@, iront dans la Corbeille de Mail. Ils restent récupérables tant qu’elle n’est pas vidée — attention, certains fournisseurs la vident d’eux-mêmes au bout de 30 jours. Rien n’est supprimé définitivement par Épure.</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld message</string>
+			<key>other</key>
+			<string>%lld messages</string>
+		</dict>
+	</dict>
+	<key>%lld message(s), %@, seront déplacés dans le dossier « Archives » de leur compte. Réversible : tu les retrouveras dans Archives. Un compte sans dossier d’archives sera signalé, ses messages ne bougeront pas.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@v1@, %@, dans le dossier « Archives » de leur compte. Réversible : tu les retrouveras dans Archives. Un compte sans dossier d’archives sera signalé, ses messages ne bougeront pas.</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld message sera déplacé</string>
+			<key>other</key>
+			<string>%lld messages seront déplacés</string>
+		</dict>
+	</dict>
+	<key>%lld page(s) de désinscription ouverte(s) dans le navigateur.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@v1@ dans le navigateur.</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld page de désinscription ouverte</string>
+			<key>other</key>
+			<string>%lld pages de désinscription ouvertes</string>
+		</dict>
+	</dict>
+	<key>%lld processus</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@v1@</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld processus</string>
+			<key>other</key>
+			<string>%lld processus</string>
+		</dict>
+	</dict>
+	<key>%lld programme(s) au démarrage</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@v1@</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld programme au démarrage</string>
+			<key>other</key>
+			<string>%lld programmes au démarrage</string>
+		</dict>
+	</dict>
+	<key>%lld programme(s) n’ont pas pu être arrêtés : ils tourneront jusqu’à la prochaine session.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@v1@</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld programme n’a pas pu être arrêté : il tournera jusqu’à la prochaine session.</string>
+			<key>other</key>
+			<string>%lld programmes n’ont pas pu être arrêtés : ils tourneront jusqu’à la prochaine session.</string>
+		</dict>
+	</dict>
+	<key>%lld restante(s) : relance « Se désabonner » pour les suivantes.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@v1@ : relance « Se désabonner » pour les suivantes.</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld restante</string>
+			<key>other</key>
+			<string>%lld restantes</string>
+		</dict>
+	</dict>
+	<key>%lld sur %lld messages traités…</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld sur %#@v1@</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld message traité…</string>
+			<key>other</key>
+			<string>%lld messages traités…</string>
+		</dict>
+	</dict>
+	<key>%lld élément(s) dans la corbeille</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@v1@</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld élément dans la corbeille</string>
+			<key>other</key>
+			<string>%lld éléments dans la corbeille</string>
+		</dict>
+	</dict>
+	<key>%lld élément(s) mis par Épure</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@v1@</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld élément mis par Épure</string>
+			<key>other</key>
+			<string>%lld éléments mis par Épure</string>
+		</dict>
+	</dict>
+	<key>%lld élément(s) n’ont pas pu être supprimés : ils sont protégés ou en cours d’utilisation.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@v1@</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld élément n’a pas pu être supprimé : il est protégé ou en cours d’utilisation.</string>
+			<key>other</key>
+			<string>%lld éléments n’ont pas pu être supprimés : ils sont protégés ou en cours d’utilisation.</string>
+		</dict>
+	</dict>
+	<key>%lld élément(s) n’ont pas pu être vérifiés (signature ou dossier illisible).</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@v1@ (signature ou dossier illisible).</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld élément n’a pas pu être vérifié</string>
+			<key>other</key>
+			<string>%lld éléments n’ont pas pu être vérifiés</string>
+		</dict>
+	</dict>
+	<key>%lld élément(s) protégés par macOS n’ont pas pu être déplacés (%@)%@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@v1@ (%@)%@</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld élément protégé par macOS n’a pas pu être déplacé</string>
+			<key>other</key>
+			<string>%lld éléments protégés par macOS n’ont pas pu être déplacés</string>
+		</dict>
+	</dict>
+	<key>%lld élément(s) remis à leur place.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@v1@</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld élément remis à sa place.</string>
+			<key>other</key>
+			<string>%lld éléments remis à leur place.</string>
+		</dict>
+	</dict>
+	<key>%lld élément(s) sélectionné(s)</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@v1@</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld élément sélectionné</string>
+			<key>other</key>
+			<string>%lld éléments sélectionnés</string>
+		</dict>
+	</dict>
+	<key>%lld élément(s), %@. Tu pourras les récupérer dans la corbeille tant qu’elle n’est pas vidée.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@v1@, %@. Tu pourras les récupérer dans la corbeille tant qu’elle n’est pas vidée.</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld élément</string>
+			<key>other</key>
+			<string>%lld éléments</string>
+		</dict>
+	</dict>
+	<key>%lld éléments vérifiés : rien de suspect.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@v1@</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld élément vérifié : rien de suspect.</string>
+			<key>other</key>
+			<string>%lld éléments vérifiés : rien de suspect.</string>
+		</dict>
+	</dict>
+	<key>%lld éléments vérifiés · %lld suspect(s), %lld à surveiller</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@v1@ · %#@v2@, %#@v3@</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld élément vérifié</string>
+			<key>other</key>
+			<string>%lld éléments vérifiés</string>
+		</dict>
+		<key>v2</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld suspect</string>
+			<key>other</key>
+			<string>%lld suspects</string>
+		</dict>
+		<key>v3</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld à surveiller</string>
+			<key>other</key>
+			<string>%lld à surveiller</string>
+		</dict>
+	</dict>
+	<key>Analyse arrêtée : %lld fichiers analysés, résultat incomplet.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Analyse arrêtée : %#@v1@, résultat incomplet.</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld fichier analysé</string>
+			<key>other</key>
+			<string>%lld fichiers analysés</string>
+		</dict>
+	</dict>
+	<key>Certaines tailles sont sous-estimées : %lld élément(s) contiennent des fichiers protégés.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Certaines tailles sont sous-estimées : %#@v1@ des fichiers protégés.</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld élément contient</string>
+			<key>other</key>
+			<string>%lld éléments contiennent</string>
+		</dict>
+	</dict>
+	<key>Critère : %@ Analyse de %lld messages de la boîte de réception.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Critère : %@ Analyse de %#@v1@ de la boîte de réception.</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld message</string>
+			<key>other</key>
+			<string>%lld messages</string>
+		</dict>
+	</dict>
+	<key>Dernière analyse de %@ : %lld fichiers, aucun virus trouvé.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Dernière analyse de %@ : %#@v1@, aucun virus trouvé.</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld fichier</string>
+			<key>other</key>
+			<string>%lld fichiers</string>
+		</dict>
+	</dict>
+	<key>La page de désinscription de %lld expéditeur(s) va s’ouvrir dans ton navigateur : termine la désinscription sur chaque page si elle le demande. Aucun message n’est déplacé ni supprimé.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>La page de désinscription de %#@v1@ va s’ouvrir dans ton navigateur : termine la désinscription sur chaque page si elle le demande. Aucun message n’est déplacé ni supprimé.</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld expéditeur</string>
+			<key>other</key>
+			<string>%lld expéditeurs</string>
+		</dict>
+	</dict>
+	<key>Repérage des newsletters (%lld expéditeurs fréquents)…</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Repérage des newsletters (%#@v1@)…</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld expéditeur fréquent</string>
+			<key>other</key>
+			<string>%lld expéditeurs fréquents</string>
+		</dict>
+	</dict>
+	<key>Seules les %lld premières pages s’ouvriront ; relance pour les suivantes.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Seules les %#@v1@ ; relance pour les suivantes.</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld première page s’ouvrira</string>
+			<key>other</key>
+			<string>%lld premières pages s’ouvriront</string>
+		</dict>
+	</dict>
+	<key>Épure n’a plus l’autorisation de piloter Mail : %lld autre(s) message(s) non traité(s).</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Épure n’a plus l’autorisation de piloter Mail : %#@v1@</string>
+		<key>v1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld autre message non traité.</string>
+			<key>other</key>
+			<string>%lld autres messages non traités.</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

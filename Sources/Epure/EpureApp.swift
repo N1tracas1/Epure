@@ -1,8 +1,16 @@
 import AppKit
 import SwiftUI
 
+/// Fermer la fenêtre quitte l’app : sinon les mesures et analyses de la fenêtre fermée
+/// continueraient en arrière-plan, et chaque réouverture en relancerait de nouvelles.
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+}
+
 @main
 struct EpureApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+
     var body: some Scene {
         WindowGroup {
             ContentView()

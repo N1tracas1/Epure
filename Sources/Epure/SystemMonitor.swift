@@ -6,8 +6,10 @@ import SwiftUI
 struct ProcessUsage: Identifiable, Sendable {
     let pid: Int32
     let name: String
-    /// Pourcentage d’un cœur, comme le Moniteur d’activité (peut dépasser 100 %).
-    let cpu: Double
+    /// Pourcentage d’un cœur sur le dernier intervalle, comme le Moniteur d’activité (peut dépasser 100 %).
+    var cpu: Double = 0
+    /// Temps processeur cumulé depuis le lancement, en secondes.
+    let cpuTime: Double
     /// Mémoire résidente, en octets.
     let memory: Int64
     /// Exécutable fourni par Apple (/System, /usr…).
@@ -76,6 +78,9 @@ final class SystemMonitor: ObservableObject {
 
     private var timer: Timer?
     private var previousTicks: (busy: UInt64, total: UInt64)?
+    private var lastSample = Date.distantPast
+    /// Temps processeur de chaque processus à la mesure précédente, pour calculer l’usage instantané.
+    private var previousCPUTimes: (date: Date, times: [Int32: Double])?
     private var isLoadingProcesses = false
     private static let historyLength = 60
 
@@ -83,9 +88,12 @@ final class SystemMonitor: ObservableObject {
 
     init() {
         refresh()
-        timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+        let timer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.refresh() }
         }
+        // Mode « commun » : la mesure continue pendant qu’on fait défiler l’écran.
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
     }
 
     func refresh() {
@@ -101,13 +109,26 @@ final class SystemMonitor: ObservableObject {
         }
         swapUsed = Self.swapUsed()
         pressure = Self.memoryPressure()
-        history.append(UsageSample(date: Date(), cpu: cpuUsage * 100, memory: memoryFraction * 100))
-        if history.count > Self.historyLength { history.removeFirst(history.count - Self.historyLength) }
+        // Une mesure rapprochée (ouverture de l’écran) ne s’ajoute pas à la courbe : espacement régulier.
+        if Date().timeIntervalSince(lastSample) >= 1.5 {
+            lastSample = Date()
+            history.append(UsageSample(date: lastSample, cpu: cpuUsage * 100, memory: memoryFraction * 100))
+            if history.count > Self.historyLength { history.removeFirst(history.count - Self.historyLength) }
+        }
 
         if wantsProcesses && !isLoadingProcesses {
             isLoadingProcesses = true
             Task {
-                let processes = await Task.detached(priority: .utility) { Self.readProcesses() }.value
+                var processes = await Task.detached(priority: .utility) { Self.readProcesses() }.value
+                let now = Date()
+                if let previous = previousCPUTimes, now.timeIntervalSince(previous.date) > 0.5 {
+                    let elapsed = now.timeIntervalSince(previous.date)
+                    for index in processes.indices {
+                        let before = previous.times[processes[index].pid] ?? processes[index].cpuTime
+                        processes[index].cpu = max(0, processes[index].cpuTime - before) / elapsed * 100
+                    }
+                }
+                previousCPUTimes = (now, Dictionary(processes.map { ($0.pid, $0.cpuTime) }, uniquingKeysWith: { first, _ in first }))
                 usages = Self.groupByApp(processes)
                 isLoadingProcesses = false
             }
@@ -201,7 +222,8 @@ final class SystemMonitor: ObservableObject {
     nonisolated private static func readProcesses() -> [ProcessUsage] {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/ps")
-        process.arguments = ["-Aeo", "pid=,pcpu=,rss=,comm="]
+        // « time » : temps processeur cumulé ; l’usage instantané se déduit de deux mesures.
+        process.arguments = ["-Aeo", "pid=,time=,rss=,comm="]
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice
@@ -211,14 +233,26 @@ final class SystemMonitor: ObservableObject {
         let output = String(decoding: data, as: UTF8.self)
         return output.split(separator: "\n").compactMap { line in
             let fields = line.split(separator: " ", maxSplits: 3, omittingEmptySubsequences: true)
-            guard fields.count == 4, let pid = Int32(fields[0]), let cpu = Double(fields[1].replacingOccurrences(of: ",", with: ".")),
+            guard fields.count == 4, let pid = Int32(fields[0]), let cpuTime = cpuSeconds(String(fields[1])),
                   let rss = Int64(fields[2]) else { return nil }
             let path = String(fields[3])
             let name = (path as NSString).lastPathComponent
             guard name != "ps" else { return nil }
             let systemPrefixes = ["/System/", "/usr/", "/bin/", "/sbin/", "/Library/Apple/"]
             let isSystem = !path.hasPrefix("/") || systemPrefixes.contains { path.hasPrefix($0) }
-            return ProcessUsage(pid: pid, name: name, cpu: cpu, memory: rss * 1_024, isSystem: isSystem)
+            return ProcessUsage(pid: pid, name: name, cpuTime: cpuTime, memory: rss * 1_024, isSystem: isSystem)
         }
+    }
+
+    /// « [[jj-]hh:]mm:ss.cc » → secondes.
+    nonisolated static func cpuSeconds(_ text: String) -> Double? {
+        let dayParts = text.split(separator: "-")
+        let days = dayParts.count == 2 ? Double(dayParts[0]) ?? 0 : 0
+        var seconds = 0.0
+        for part in (dayParts.last ?? "").split(separator: ":") {
+            guard let value = Double(part.replacingOccurrences(of: ",", with: ".")) else { return nil }
+            seconds = seconds * 60 + value
+        }
+        return days * 86_400 + seconds
     }
 }

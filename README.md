@@ -31,6 +31,8 @@ Le script signe l’app avec le certificat « Apple Development » de Xcode s’
 
 Autorisations macOS : Bureau/Documents/Téléchargements (demandées au premier lancement) ; « Automatisation → Finder » (demandée la première fois qu’Épure vide la corbeille ou retire une app protégée) ; « Automatisation → Mail » (demandée à la première analyse de la boîte mail) ; « Accès complet au disque » facultatif.
 
+Signature : certificat Apple Development avec runtime renforcé (`Resources/Epure.entitlements` : seul droit déclaré, piloter Finder et Mail).
+
 Règles de sécurité : rien n’est supprimé sans sélection et confirmation ; tout passe par la corbeille, sauf le vidage de la corbeille. Chaque ligne a un bouton « Afficher dans le Finder ». Les seuils et le tri (taille, nom, ancienneté) sont mémorisés.
 
 ## Langues
@@ -64,6 +66,7 @@ Règles de sécurité : rien n’est supprimé sans sélection et confirmation ;
 - `scripts/test-mail-rules.swift` : test des règles de classement mail (`swiftc -parse-as-library -o /tmp/t scripts/test-mail-rules.swift Sources/Epure/MailCleaner.swift && /tmp/t`)
 - `HomeView.swift`, `ModuleView.swift`, `PerformanceView.swift` : écrans
 - `FolderAccessOnboarding.swift` : demande d’accès aux dossiers au premier lancement
+- `scripts/run-tests.sh` : lance tous les tests (règles mail, bilan antivirus, fichiers laissés par les apps) et le contrôle des traductions
 - `scripts/check-translations.sh` : contrôle des traductions
 - `Resources/<langue>.lproj` : traductions
 - `scripts/make-icon.swift` : génère `Resources/AppIcon.icns`
