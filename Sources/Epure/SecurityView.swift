@@ -53,7 +53,7 @@ struct SecurityView: View {
     // MARK: - Protections de macOS
 
     private var protectionsCard: some View {
-        let offCount = protections.filter { !$0.isOn }.count
+        let offCount = protections.filter { $0.isKnown && !$0.isOn }.count
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("Protections de macOS").font(.headline)
@@ -69,9 +69,10 @@ struct SecurityView: View {
             }
             ForEach(protections) { protection in
                 HStack(spacing: 12) {
-                    Image(systemName: protection.isOn ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                    Image(systemName: !protection.isKnown ? "questionmark.circle" : protection.isOn ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
                         .font(.title3)
-                        .foregroundStyle(protection.isOn ? Brand.accent : .orange)
+                        .foregroundStyle(!protection.isKnown ? Color.secondary : protection.isOn ? Brand.accent : .orange)
+                        .accessibilityLabel(!protection.isKnown ? String(localized: "Indisponible") : protection.isOn ? String(localized: "Actif") : String(localized: "Désactivé"))
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
                             Text(protection.title).font(.body.weight(.medium))
@@ -80,7 +81,7 @@ struct SecurityView: View {
                         Text(protection.explanation).font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 8)
-                    if !protection.isOn, let link = protection.settingsURL, let url = URL(string: link) {
+                    if protection.isKnown, !protection.isOn, let link = protection.settingsURL, let url = URL(string: link) {
                         Button("Activer…") { NSWorkspace.shared.open(url) }
                             .help("Ouvre le bon réglage : c’est toi qui actives la protection.")
                     }
@@ -115,6 +116,11 @@ struct SecurityView: View {
                     systemImage: audit.findings.isEmpty ? "checkmark.seal.fill" : dangers > 0 ? "exclamationmark.triangle.fill" : "eye.fill"
                 )
                 .foregroundStyle(audit.findings.isEmpty ? Brand.accent : dangers > 0 ? .red : .orange)
+                if audit.unverifiable > 0 {
+                    Label("\(audit.unverifiable) élément(s) n’ont pas pu être vérifiés (signature ou dossier illisible).", systemImage: "questionmark.circle")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 ForEach(audit.findings) { finding in
                     HStack(alignment: .top, spacing: 10) {
                         Image(systemName: finding.level == .danger ? "exclamationmark.triangle.fill" : "eye.fill")

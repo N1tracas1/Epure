@@ -27,7 +27,9 @@ xattr -cr "$APP_BUNDLE"
 # et redemande toutes les autorisations (dossiers, Finder, accès complet au disque).
 IDENTITY="$(security find-identity -v -p codesigning | awk -F'"' '/Apple Development|Developer ID Application/ { print $2; exit }')"
 if [ -n "$IDENTITY" ]; then
-  codesign --force --deep --sign "$IDENTITY" "$APP_BUNDLE"
+  # Runtime renforcé : empêche l'injection de code dans Épure (qui détient des autorisations sur Mail,
+  # le Finder et le disque). Seule exception déclarée : piloter le Finder et Mail.
+  codesign --force --options runtime --entitlements "$PROJECT_ROOT/Resources/Epure.entitlements" --sign "$IDENTITY" "$APP_BUNDLE"
 else
   echo "Aucun certificat Apple trouvé : signature ad hoc (les autorisations seront redemandées après chaque compilation)."
   codesign --force --deep --sign - "$APP_BUNDLE"

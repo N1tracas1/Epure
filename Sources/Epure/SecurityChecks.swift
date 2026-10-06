@@ -7,6 +7,8 @@ struct ProtectionStatus: Identifiable, Sendable {
     let title: String
     let explanation: String
     let isOn: Bool
+    /// Faux si l’outil de vérification n’a pas répondu : l’état est inconnu, ni actif ni désactivé.
+    var isKnown = true
     let detail: String
     /// Réglage à ouvrir pour l’activer ; nil si impossible depuis les Réglages (ex. SIP).
     let settingsURL: String?
@@ -27,6 +29,8 @@ struct AuditFinding: Identifiable, Sendable {
 struct AuditReport: Sendable {
     let checkedCount: Int
     let findings: [AuditFinding]
+    /// Éléments dont la signature ou le contenu n’a pas pu être lu : ni sûrs ni suspects.
+    var unverifiable = 0
 }
 
 enum SecurityChecks {
@@ -37,6 +41,16 @@ enum SecurityChecks {
         let sip = run("/usr/bin/csrutil", ["status"])
         let fileVault = run("/usr/bin/fdesetup", ["status"])
         let firewall = run("/usr/libexec/ApplicationFirewall/socketfilterfw", ["--getglobalstate"])
+        /// État d’une protection d’après la réponse de son outil ; inconnu si l’outil n’a pas répondu.
+        func status(_ output: String?, on marker: String, onText: String, offText: String) -> (isOn: Bool, isKnown: Bool, detail: String) {
+            guard let output else { return (false, false, String(localized: "Indisponible")) }
+            let isOn = output.contains(marker)
+            return (isOn, true, isOn ? onText : offText)
+        }
+        let gatekeeperState = status(gatekeeper, on: "enabled", onText: String(localized: "Actif"), offText: String(localized: "Désactivé"))
+        let sipState = status(sip, on: "enabled", onText: String(localized: "Active"), offText: String(localized: "Désactivée (se réactive depuis le mode de récupération)"))
+        let fileVaultState = status(fileVault, on: "is On", onText: String(localized: "Activé"), offText: String(localized: "Désactivé"))
+        let firewallState = status(firewall, on: "enabled", onText: String(localized: "Actif"), offText: String(localized: "Désactivé"))
 
         let xprotectPlist = "/Library/Apple/System/Library/CoreServices/XProtect.bundle/Contents/Info.plist"
         let xprotectVersion = NSDictionary(contentsOfFile: xprotectPlist)?["CFBundleShortVersionString"] as? String
@@ -56,25 +70,25 @@ enum SecurityChecks {
             ProtectionStatus(
                 id: "gatekeeper", title: "Gatekeeper",
                 explanation: String(localized: "Bloque les apps qui n’ont pas été vérifiées par Apple."),
-                isOn: gatekeeper.contains("enabled"), detail: gatekeeper.contains("enabled") ? String(localized: "Actif") : String(localized: "Désactivé"),
+                isOn: gatekeeperState.isOn, isKnown: gatekeeperState.isKnown, detail: gatekeeperState.detail,
                 settingsURL: "x-apple.systempreferences:com.apple.preference.security?General"
             ),
             ProtectionStatus(
                 id: "sip", title: String(localized: "Protection de l’intégrité du système"),
                 explanation: String(localized: "Empêche toute modification des fichiers de macOS, même par un logiciel malveillant."),
-                isOn: sip.contains("enabled"), detail: sip.contains("enabled") ? String(localized: "Active") : String(localized: "Désactivée (se réactive depuis le mode de récupération)"),
+                isOn: sipState.isOn, isKnown: sipState.isKnown, detail: sipState.detail,
                 settingsURL: nil
             ),
             ProtectionStatus(
                 id: "filevault", title: "FileVault",
                 explanation: String(localized: "Chiffre ton disque : en cas de vol, tes données restent illisibles."),
-                isOn: fileVault.contains("is On"), detail: fileVault.contains("is On") ? String(localized: "Activé") : String(localized: "Désactivé"),
+                isOn: fileVaultState.isOn, isKnown: fileVaultState.isKnown, detail: fileVaultState.detail,
                 settingsURL: "x-apple.systempreferences:com.apple.preference.security?FileVault"
             ),
             ProtectionStatus(
                 id: "firewall", title: String(localized: "Pare-feu"),
                 explanation: String(localized: "Bloque les connexions entrantes non désirées, utile sur les Wi-Fi publics."),
-                isOn: firewall.contains("enabled"), detail: firewall.contains("enabled") ? String(localized: "Actif") : String(localized: "Désactivé"),
+                isOn: firewallState.isOn, isKnown: firewallState.isKnown, detail: firewallState.detail,
                 settingsURL: "x-apple.systempreferences:com.apple.Network-Settings.extension?Firewall"
             )
         ]
@@ -87,14 +101,19 @@ enum SecurityChecks {
         let home = manager.homeDirectoryForCurrentUser
         var findings: [AuditFinding] = []
         var checked = 0
+        var unverifiable = 0
 
         let launchFolders = [
             home.appendingPathComponent("Library/LaunchAgents"),
             URL(fileURLWithPath: "/Library/LaunchAgents"),
             URL(fileURLWithPath: "/Library/LaunchDaemons")
         ]
-        let plists = launchFolders.flatMap { folder in
-            ((try? manager.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == "plist" }
+        let plists = launchFolders.flatMap { folder -> [URL] in
+            guard let children = try? manager.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) else {
+                if manager.fileExists(atPath: folder.path) { unverifiable += 1 }
+                return []
+            }
+            return children.filter { $0.pathExtension == "plist" }
         }
         let appRoots = [URL(fileURLWithPath: "/Applications"), home.appendingPathComponent("Applications")]
         let apps = appRoots.flatMap { root in
@@ -113,7 +132,10 @@ enum SecurityChecks {
                 continue
             }
             let arguments = (info["ProgramArguments"] as? [String]) ?? []
-            guard let program = (info["Program"] as? String) ?? arguments.first else { continue }
+            guard let program = (info["Program"] as? String) ?? arguments.first else {
+                unverifiable += 1
+                continue
+            }
             let name = plist.deletingPathExtension().lastPathComponent
             let executable = URL(fileURLWithPath: program)
 
@@ -131,21 +153,27 @@ enum SecurityChecks {
                 findings.append(AuditFinding(id: plist.path, name: name, location: location, reason: String(localized: "Lance un script (\(executable.lastPathComponent) \(script)) : vérifie que tu le connais"), level: .warning, url: plist))
                 continue
             }
-            if let problem = signatureProblem(executable) {
-                findings.append(AuditFinding(id: plist.path, name: name, location: location, reason: problem.text.program, level: problem.level, url: plist))
+            switch signatureProblem(executable) {
+            case .unreadable: unverifiable += 1
+            case .problem(let text, let level):
+                findings.append(AuditFinding(id: plist.path, name: name, location: location, reason: text.program, level: level, url: plist))
+            case .fine: break
             }
         }
 
         for app in apps {
             progress.report(Double(checked) / total, String(localized: "Applications · \(app.deletingPathExtension().lastPathComponent)"))
             checked += 1
-            if let problem = signatureProblem(app) {
-                findings.append(AuditFinding(id: app.path, name: app.deletingPathExtension().lastPathComponent, location: app.path.replacingOccurrences(of: home.path, with: "~"), reason: problem.text.app, level: problem.level, url: app))
+            switch signatureProblem(app) {
+            case .unreadable: unverifiable += 1
+            case .problem(let text, let level):
+                findings.append(AuditFinding(id: app.path, name: app.deletingPathExtension().lastPathComponent, location: app.path.replacingOccurrences(of: home.path, with: "~"), reason: text.app, level: level, url: app))
+            case .fine: break
             }
         }
 
         let ordered = findings.sorted { ($0.level == .danger ? 0 : 1, $0.name) < ($1.level == .danger ? 0 : 1, $1.name) }
-        return AuditReport(checkedCount: checked, findings: ordered)
+        return AuditReport(checkedCount: checked - unverifiable, findings: ordered, unverifiable: unverifiable)
     }
 
     private static func isSuspiciousPath(_ path: String, home: String) -> Bool {
@@ -163,34 +191,40 @@ enum SecurityChecks {
         let app: String
     }
 
-    private static func signatureProblem(_ url: URL) -> (text: ProblemText, level: AuditFinding.Level)? {
+    private enum SignatureCheck {
+        case fine, unreadable, problem(ProblemText, AuditFinding.Level)
+    }
+
+    private static func signatureProblem(_ url: URL) -> SignatureCheck {
         var staticCode: SecStaticCode?
         guard SecStaticCodeCreateWithPath(url as CFURL, [], &staticCode) == errSecSuccess, let code = staticCode else {
-            return nil
+            return .unreadable
         }
         let status = SecStaticCodeCheckValidity(code, SecCSFlags(rawValue: kSecCSDoNotValidateResources), nil)
-        if status == errSecCSUnsigned { return (ProblemText(program: String(localized: "Programme lancé non signé : son auteur est inconnu"), app: String(localized: "App non signée : son auteur est inconnu")), .danger) }
-        if status != errSecSuccess { return (ProblemText(program: String(localized: "Programme lancé dont la signature est invalide : il a peut-être été modifié"), app: String(localized: "App dont la signature est invalide : elle a peut-être été modifiée")), .danger) }
+        if status == errSecCSUnsigned { return .problem(ProblemText(program: String(localized: "Programme lancé non signé : son auteur est inconnu"), app: String(localized: "App non signée : son auteur est inconnu")), .danger) }
+        if status != errSecSuccess { return .problem(ProblemText(program: String(localized: "Programme lancé dont la signature est invalide : il a peut-être été modifié"), app: String(localized: "App dont la signature est invalide : elle a peut-être été modifiée")), .danger) }
 
         var information: CFDictionary?
         guard SecCodeCopySigningInformation(code, SecCSFlags(rawValue: kSecCSSigningInformation), &information) == errSecSuccess,
-              let info = information as? [String: Any] else { return nil }
+              let info = information as? [String: Any] else { return .unreadable }
         let flags = (info[kSecCodeInfoFlags as String] as? UInt32) ?? 0
         let isAdhoc = flags & SecCodeSignatureFlags.adhoc.rawValue != 0
-        if isAdhoc { return (ProblemText(program: String(localized: "Programme lancé signé sans identité de développeur : à vérifier si tu ne l’as pas créé toi-même"), app: String(localized: "App signée sans identité de développeur : à vérifier si tu ne l’as pas créée toi-même")), .warning) }
-        return nil
+        if isAdhoc { return .problem(ProblemText(program: String(localized: "Programme lancé signé sans identité de développeur : à vérifier si tu ne l’as pas créé toi-même"), app: String(localized: "App signée sans identité de développeur : à vérifier si tu ne l’as pas créée toi-même")), .warning) }
+        return .fine
     }
 
-    private static func run(_ path: String, _ arguments: [String]) -> String {
+    /// Sortie de l’outil, ou nil s’il n’a pas pu répondre (lancement impossible ou réponse vide).
+    private static func run(_ path: String, _ arguments: [String]) -> String? {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: path)
         process.arguments = arguments
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = pipe
-        do { try process.run() } catch { return "" }
+        do { try process.run() } catch { return nil }
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
-        return String(decoding: data, as: UTF8.self)
+        let output = String(decoding: data, as: UTF8.self)
+        return output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : output
     }
 }
