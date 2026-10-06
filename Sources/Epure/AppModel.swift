@@ -66,16 +66,47 @@ final class AppModel: ObservableObject {
     @Published private(set) var homeScanned = false
     @Published private(set) var trashListingDenied = false
     @Published private(set) var isEmptyingTrash = false
+    /// Ce que l’analyse n’a pas pu voir, par rubrique (dossiers illisibles…).
+    @Published private(set) var notes: [Page: [String]] = [:]
     @Published var selections: [Page: Set<String>] = [:]
     @Published var excludedRelatedIDs: Set<String> = []
     @Published var expandedItemIDs: Set<String> = []
     @Published var pending: Pending?
     @Published var notice: Notice?
 
-    private static let trashedKey = "fr.epure.trashed"
-    /// Ce qu’Épure a mis à la corbeille : chemin dans la corbeille → emplacement d’origine.
-    private var trashed = UserDefaults.standard.dictionary(forKey: AppModel.trashedKey) as? [String: String] ?? [:] {
-        didSet { UserDefaults.standard.set(trashed, forKey: Self.trashedKey) }
+    /// Ce qu’Épure a mis à la corbeille, avec l’identité physique du fichier : on ne remet en place
+    /// que le même fichier, pas un homonyme jeté plus tard depuis le Finder.
+    struct TrashRecord: Codable {
+        let origin: String
+        let fileNumber: UInt64
+        let size: Int64
+    }
+
+    private static let trashedKey = "fr.epure.trashed.v2"
+    /// Chemin dans la corbeille → enregistrement.
+    private var trashed: [String: TrashRecord] = AppModel.loadTrashed() {
+        didSet { UserDefaults.standard.set(try? JSONEncoder().encode(trashed), forKey: Self.trashedKey) }
+    }
+
+    private static func loadTrashed() -> [String: TrashRecord] {
+        // L’ancien format ne mémorisait pas l’identité des fichiers : on l’abandonne.
+        UserDefaults.standard.removeObject(forKey: "fr.epure.trashed")
+        guard let data = UserDefaults.standard.data(forKey: trashedKey) else { return [:] }
+        return (try? JSONDecoder().decode([String: TrashRecord].self, from: data)) ?? [:]
+    }
+
+    nonisolated private static func identity(of path: String) -> (fileNumber: UInt64, size: Int64)? {
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: path),
+              let number = (attributes[.systemFileNumber] as? NSNumber)?.uint64Value else { return nil }
+        return (number, (attributes[.size] as? NSNumber)?.int64Value ?? 0)
+    }
+
+    /// Les enregistrements dont le fichier est toujours là, et toujours le même.
+    private var validTrashed: [String: TrashRecord] {
+        trashed.filter { path, record in
+            guard let current = Self.identity(of: path) else { return false }
+            return current.fileNumber == record.fileNumber && current.size == record.size
+        }
     }
 
     private static let sortKey = "fr.epure.sort-order"
@@ -90,17 +121,23 @@ final class AppModel: ObservableObject {
     @Published var largeFileMegabytes = UserDefaults.standard.object(forKey: AppModel.largeFileKey) as? Int ?? 512 {
         didSet {
             UserDefaults.standard.set(largeFileMegabytes, forKey: Self.largeFileKey)
-            if largeFileMegabytes != oldValue, results[.largeFiles] != nil { scan(.largeFiles) }
+            if largeFileMegabytes != oldValue { rescanAfterThresholdChange(.largeFiles) }
         }
     }
     @Published var duplicateMegabytes = UserDefaults.standard.object(forKey: AppModel.duplicateKey) as? Int ?? 10 {
         didSet {
             UserDefaults.standard.set(duplicateMegabytes, forKey: Self.duplicateKey)
-            if duplicateMegabytes != oldValue, results[.duplicates] != nil { scan(.duplicates) }
+            if duplicateMegabytes != oldValue { rescanAfterThresholdChange(.duplicates) }
         }
     }
 
     var isScanning: Bool { scanningPage != nil }
+
+    /// Résultats obtenus avec l’ancien seuil : on relance, ou on les oublie si une analyse tourne déjà.
+    private func rescanAfterThresholdChange(_ page: Page) {
+        guard results[page] != nil else { return }
+        if isScanning { results[page] = nil } else { scan(page) }
+    }
 
     // MARK: - Analyse
 
@@ -115,11 +152,11 @@ final class AppModel: ObservableObject {
         progressFraction = nil
         progressMessage = String(localized: "Préparation…")
         expandedItemIDs.removeAll()
-        trashed = trashed.filter { FileManager.default.fileExists(atPath: $0.key) }
+        trashed = validTrashed
         let options = ScanOptions(
             largeFileMegabytes: largeFileMegabytes,
             duplicateMegabytes: duplicateMegabytes,
-            trackedTrash: trashed,
+            trackedTrash: trashed.mapValues(\.origin),
             runningBundleIDs: Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
         )
         let progress = ScanProgress { fraction, message in
@@ -139,12 +176,12 @@ final class AppModel: ObservableObject {
                 let found = report.items.filter { $0.kind == page }
                 results[page] = found
                 selections[page] = Set(found.filter(\.recommended).map(\.id))
+                notes[page] = report.notes
             }
             if target == .home { homeScanned = true }
             trashListingDenied = report.trashListingDenied
             disk = DiskScanner.diskSpace()
             scanningPage = nil
-            if let note = report.notes.first { notice = Notice(text: note, isError: true) }
         }
     }
 
@@ -154,7 +191,8 @@ final class AppModel: ObservableObject {
         let found = results[page] ?? []
         switch sortOrder {
         case .size:
-            return found.sorted { effectiveSize($0) > effectiveSize($1) }
+            let sizes = Dictionary(found.map { ($0.id, effectiveSize($0)) }, uniquingKeysWith: { first, _ in first })
+            return found.sorted { sizes[$0.id, default: 0] > sizes[$1.id, default: 0] }
         case .name:
             return found.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         case .date:
@@ -252,16 +290,25 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func canRestore(_ item: ScanItem) -> Bool { trashed[item.url.path] != nil }
+    func canRestore(_ item: ScanItem) -> Bool { validTrashed[item.url.path] != nil }
 
     /// Remet les éléments sélectionnés de la corbeille à leur emplacement d’origine.
     func restoreSelection() {
         let manager = FileManager.default
+        let home = manager.homeDirectoryForCurrentUser.standardizedFileURL.path + "/"
+        let records = validTrashed
         var restored = 0
         var failures: [String] = []
         for item in selectedItems(.trash) {
-            guard let origin = trashed[item.url.path] else { continue }
-            let destination = URL(fileURLWithPath: origin)
+            guard let origin = records[item.url.path]?.origin else {
+                failures.append(String(localized: "\(item.name) (ce n’est plus le fichier qu’Épure a jeté)"))
+                continue
+            }
+            let destination = URL(fileURLWithPath: origin).standardizedFileURL
+            guard destination.path.hasPrefix(home) else {
+                failures.append(String(localized: "\(item.name) (emplacement d’origine hors de ton dossier personnel)"))
+                continue
+            }
             do {
                 guard !manager.fileExists(atPath: destination.path) else {
                     failures.append(String(localized: "\(item.name) (un élément du même nom existe déjà)"))
@@ -274,7 +321,7 @@ final class AppModel: ObservableObject {
                 selections[.trash, default: []].remove(item.id)
                 restored += 1
             } catch {
-                failures.append(item.name)
+                failures.append("\(item.name) (\(error.localizedDescription))")
             }
         }
         // Les listes d’où venaient ces éléments ne sont plus à jour.
@@ -283,7 +330,8 @@ final class AppModel: ObservableObject {
         if failures.isEmpty {
             notice = Notice(text: String(localized: "\(restored) élément(s) remis à leur place."))
         } else {
-            notice = Notice(text: String(localized: "Impossible de remettre : \(failures.joined(separator: ", "))."), isError: true)
+            let done = restored > 0 ? String(localized: "\(restored) élément(s) remis à leur place.") + " " : ""
+            notice = Notice(text: done + String(localized: "Impossible de remettre : \(failures.joined(separator: ", "))."), isError: true)
         }
     }
 
@@ -316,7 +364,8 @@ final class AppModel: ObservableObject {
         case .cleanJunk: moveSelectionToTrash(.junk)
         case .emptyTrash: emptyTrash()
         case .quitApp(let pid, let name):
-            if NSRunningApplication(processIdentifier: pid)?.terminate() == true {
+            // Le numéro de processus a pu être réattribué à une autre app depuis l’ouverture de la confirmation.
+            if let app = NSRunningApplication(processIdentifier: pid), app.localizedName == name, app.terminate() {
                 notice = Notice(text: String(localized: "Demande de fermeture envoyée à \(name)."))
             } else {
                 notice = Notice(text: String(localized: "\(name) n’a pas pu être quittée."), isError: true)
@@ -328,43 +377,79 @@ final class AppModel: ObservableObject {
         let chosen = selectedItems(page)
         guard !chosen.isEmpty else { return }
         let agents = page == .startup ? chosen.map(\.url) : []
-        let urls = chosen.flatMap { [$0.url] + includedRelated($0).map(\.url) }
-        let sizes = Dictionary(uniqueKeysWithValues: chosen.map { ($0.id, effectiveSize($0)) })
+        let related = Dictionary(chosen.map { ($0.id, includedRelated($0)) }, uniquingKeysWith: { first, _ in first })
+        let urls = chosen.flatMap { [$0.url] + (related[$0.id] ?? []).map(\.url) }
         Task {
             // Un programme encore chargé continuerait de tourner jusqu’à la fin de session.
+            var stillRunning = 0
             if !agents.isEmpty {
-                _ = await Task.detached(priority: .userInitiated) { agents.map(Self.unloadLaunchAgent) }.value
+                let stopped = await Task.detached(priority: .userInitiated) { agents.map(Self.unloadLaunchAgent) }.value
+                stillRunning = stopped.filter { !$0 }.count
             }
             var (moved, errorText) = await Self.recycle(urls)
+            var movedPaths = Set(moved.keys.map(\.path))
             var automationDenied = false
-            let failed = urls.filter { url in !moved.keys.contains { $0.path == url.path } }
+            let failed = urls.filter { !movedPaths.contains($0.path) }
             if !failed.isEmpty {
                 // Apps installées par un installeur ou l’App Store : seul le Finder peut les retirer
                 // (il demande le mot de passe administrateur si besoin).
                 let fallback = await Task.detached(priority: .userInitiated) { Self.finderDelete(failed) }.value
                 moved.merge(fallback.moved) { current, _ in current }
+                movedPaths = Set(moved.keys.map(\.path))
                 automationDenied = fallback.automationDenied
+                errorText = fallback.error ?? errorText
             }
-            for (origin, inTrash) in moved { trashed[inTrash.path] = origin.path }
 
-            let movedPaths = Set(moved.keys.map(\.path))
+            // Mémorise ce qui a été jeté, avec l’identité du fichier (une seule écriture des préférences).
+            var records = trashed
+            for (origin, inTrash) in moved {
+                if let identity = Self.identity(of: inTrash.path) {
+                    records[inTrash.path] = TrashRecord(origin: origin.path, fileNumber: identity.fileNumber, size: identity.size)
+                }
+            }
+            trashed = records
+
+            // Bilan à partir de ce qui a réellement bougé, fichiers liés compris.
             let removed = chosen.filter { movedPaths.contains($0.url.path) }
-            let removedIDs = Set(removed.map(\.id))
-            results[page]?.removeAll { removedIDs.contains($0.id) }
-            selections[page, default: []].subtract(removedIDs)
-            results[.trash] = nil
-            let freed = removed.reduce(Int64(0)) { $0 + (sizes[$1.id] ?? 0) }
+            let leftBehind = removed.flatMap { item in (related[item.id] ?? []).filter { !movedPaths.contains($0.url.path) } }
+            let freed = removed.reduce(Int64(0)) { $0 + effectiveSize($1) } - leftBehind.reduce(Int64(0)) { $0 + $1.size }
+            forget(movedPaths)
+
+            var parts: [String] = []
             if automationDenied {
-                notice = Notice(text: String(localized: "Certains éléments sont protégés : Épure a besoin du Finder pour les retirer. Active « Finder » pour Épure dans Réglages Système → Confidentialité → Automatisation, puis réessaie."), isError: true, action: .openAutomationSettings)
+                parts.append(String(localized: "Certains éléments sont protégés : Épure a besoin du Finder pour les retirer. Active « Finder » pour Épure dans Réglages Système → Confidentialité → Automatisation, puis réessaie."))
             } else if removed.count < chosen.count {
-                let names = chosen.filter { !removedIDs.contains($0.id) }.map(\.name)
+                let names = chosen.filter { !movedPaths.contains($0.url.path) }.map(\.name)
                 let list = names.prefix(3).joined(separator: ", ") + (names.count > 3 ? "…" : "")
                 let reason = errorText.map { " : \($0)" } ?? ""
-                notice = Notice(text: String(localized: "\(names.count) élément(s) protégés par macOS n’ont pas pu être déplacés (\(list))\(reason)"), isError: true)
-            } else {
+                parts.append(String(localized: "\(names.count) élément(s) protégés par macOS n’ont pas pu être déplacés (\(list))\(reason)"))
+            }
+            if !leftBehind.isEmpty {
+                parts.append(String(localized: "\(leftBehind.count) fichier(s) lié(s) aux apps n’ont pas pu être déplacés : ils restent sur le Mac."))
+            }
+            if stillRunning > 0 {
+                parts.append(String(localized: "\(stillRunning) programme(s) n’ont pas pu être arrêtés : ils tourneront jusqu’à la prochaine session."))
+            }
+            if parts.isEmpty {
                 notice = Notice(text: String(localized: "\(formatBytes(freed)) mis à la corbeille. Vide-la pour récupérer l’espace."), action: .emptyTrash)
+            } else {
+                let done = removed.isEmpty ? [] : [String(localized: "\(formatBytes(freed)) mis à la corbeille.")]
+                notice = Notice(text: (done + parts).joined(separator: " "), isError: true, action: automationDenied ? .openAutomationSettings : nil)
             }
         }
+    }
+
+    /// Retire des chemins de toutes les rubriques : un fichier jeté depuis « Gros fichiers »
+    /// ne doit plus apparaître dans « Doublons » ni dans le cache d’une app.
+    private func forget(_ paths: Set<String>) {
+        guard !paths.isEmpty else { return }
+        for page in Array(results.keys) where page != .trash {
+            let gone = Set((results[page] ?? []).filter { paths.contains($0.url.path) }.map(\.id))
+            results[page]?.removeAll { gone.contains($0.id) }
+            selections[page, default: []].subtract(gone)
+        }
+        results[.trash] = nil
+        disk = DiskScanner.diskSpace()
     }
 
     private static func recycle(_ urls: [URL]) async -> (moved: [URL: URL], error: String?) {
@@ -375,17 +460,18 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// Met des éléments à la corbeille via le Finder. Renvoie les emplacements obtenus dans la corbeille.
-    nonisolated private static func finderDelete(_ urls: [URL]) -> (moved: [URL: URL], automationDenied: Bool) {
+    /// Met des éléments à la corbeille via le Finder. Renvoie les emplacements obtenus dans la corbeille,
+    /// si l’autorisation a été refusée, et la première erreur rencontrée.
+    nonisolated private static func finderDelete(_ urls: [URL]) -> (moved: [URL: URL], automationDenied: Bool, error: String?) {
         let script = """
         on run argv
             set output to ""
             repeat with itemPath in argv
                 try
                     tell application "Finder" to set trashed to (delete (POSIX file (itemPath as text)) as alias)
-                    set output to output & (POSIX path of trashed) & linefeed
+                    set output to output & "OK" & (POSIX path of trashed) & linefeed
                 on error errorMessage number errorNumber
-                    set output to output & "ERR" & errorNumber & linefeed
+                    set output to output & "ERR" & errorNumber & " " & errorMessage & linefeed
                 end try
             end repeat
             return output
@@ -395,23 +481,31 @@ final class AppModel: ObservableObject {
         process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
         process.arguments = ["-e", script] + urls.map(\.path)
         let pipe = Pipe()
+        let errors = Pipe()
         process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
-        do { try process.run() } catch { return ([:], false) }
+        process.standardError = errors
+        do { try process.run() } catch { return ([:], false, error.localizedDescription) }
         let output = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        let errorOutput = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
         process.waitUntilExit()
+        if process.terminationStatus != 0 {
+            return ([:], errorOutput.contains("-1743"), errorOutput.trimmingCharacters(in: .whitespacesAndNewlines))
+        }
+        // Une ligne par élément, dans l’ordre des arguments.
         let lines = output.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
         var moved: [URL: URL] = [:]
         var denied = false
+        var firstError: String?
         for (url, line) in zip(urls, lines) {
-            if line.hasPrefix("ERR") {
-                denied = denied || line == "ERR-1743"
-            } else if line.hasPrefix("/") {
-                let path = line.count > 1 && line.hasSuffix("/") ? String(line.dropLast()) : line
-                moved[url] = URL(fileURLWithPath: path)
+            if line.hasPrefix("OK/") {
+                let path = String(line.dropFirst(2))
+                moved[url] = URL(fileURLWithPath: path.count > 1 && path.hasSuffix("/") ? String(path.dropLast()) : path)
+            } else if line.hasPrefix("ERR") {
+                denied = denied || line.hasPrefix("ERR-1743")
+                firstError = firstError ?? String(line.drop { $0 != " " }).trimmingCharacters(in: .whitespaces)
             }
         }
-        return (moved, denied)
+        return (moved, denied, firstError)
     }
 
     /// Décharge un agent utilisateur via launchctl. Renvoie vrai s’il était chargé et a été arrêté.
@@ -433,7 +527,7 @@ final class AppModel: ObservableObject {
     private func emptyTrash() {
         guard !isEmptyingTrash else { return }
         isEmptyingTrash = true
-        let before = disk?.free ?? 0
+        let before = DiskScanner.diskSpace()?.free ?? disk?.free ?? 0
         let listingDenied = trashListingDenied
         Task {
             let outcome = await Task.detached(priority: .userInitiated) { () -> (failures: Int, automationDenied: Bool) in
@@ -458,7 +552,7 @@ final class AppModel: ObservableObject {
                 return
             }
             let manager = FileManager.default
-            trashed = trashed.filter { manager.fileExists(atPath: $0.key) }
+            trashed = validTrashed
             results[.trash] = (results[.trash] ?? []).filter { manager.fileExists(atPath: $0.url.path) }
             selections[.trash] = []
             if outcome.failures > 0 {

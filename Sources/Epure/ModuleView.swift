@@ -44,6 +44,14 @@ struct ModuleView: View {
             }
             controls
             if page == .trash && model.trashListingDenied && model.results[page] != nil { trashAccessNote }
+            if model.results[page] != nil, model.scanningPage != page {
+                ForEach(model.notes[page] ?? [], id: \.self) { note in
+                    Label(note, systemImage: "exclamationmark.triangle.fill")
+                        .font(.callout)
+                        .foregroundStyle(.orange)
+                        .lineLimit(3)
+                }
+            }
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 18)
@@ -76,7 +84,7 @@ struct ModuleView: View {
             }
             .disabled(model.isScanning)
         }
-        .disabled(model.scanningPage == page)
+        .disabled(model.isScanning)
     }
 
     // MARK: - Contenu
@@ -98,7 +106,12 @@ struct ModuleView: View {
                     description: Text("Épure n’a rien mis à la corbeille récemment. Ce qu’elle contient d’autre ne peut pas être affiché, mais tu peux quand même la vider.")
                 )
             } else if found.isEmpty {
-                ContentUnavailableView("Rien à nettoyer ici", systemImage: "checkmark.seal", description: Text(page.emptyMessage))
+                if (model.notes[page] ?? []).isEmpty {
+                    ContentUnavailableView("Rien à nettoyer ici", systemImage: "checkmark.seal", description: Text(page.emptyMessage))
+                } else {
+                    // Une partie n’a pas pu être lue : on ne prétend pas que tout est propre.
+                    ContentUnavailableView("Rien trouvé dans ce qu’Épure a pu lire", systemImage: "eye.slash", description: Text("Une partie du disque n’a pas pu être analysée (voir l’avertissement ci-dessus)."))
+                }
             } else {
                 let items = model.items(for: page)
                 ScrollViewReader { proxy in

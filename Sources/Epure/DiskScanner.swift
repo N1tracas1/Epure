@@ -1,6 +1,7 @@
 import AppKit
 import CoreServices
 import CryptoKit
+import Security
 import Foundation
 
 /// Fichier lié à une app (préférences, caches, données), décochable individuellement.
@@ -97,11 +98,19 @@ enum DiskScanner {
         let modified: Date?
     }
 
+    /// Ce que l’analyse n’a pas pu voir : signalé à l’écran au lieu de passer pour « rien trouvé ».
+    private final class Issues {
+        var unreadableFolders = 0
+        var partialSizes = 0
+        var cloudOnlyFiles = 0
+    }
+
     private struct Context {
         let home: URL
         let manager: FileManager
         let options: ScanOptions
         let progress: ScanProgress
+        let issues = Issues()
 
         func tilde(_ url: URL) -> String {
             let path = url.path
@@ -148,6 +157,16 @@ enum DiskScanner {
             progress.beginPhase(index, of: steps.count)
             items += step(context, &notes)
         }
+        let issues = context.issues
+        if issues.unreadableFolders > 0 {
+            notes.append(String(localized: "\(issues.unreadableFolders) dossier(s) illisible(s) : macOS en a refusé l’accès. Donne l’« Accès complet au disque » à Épure pour tout analyser."))
+        }
+        if issues.partialSizes > 0 {
+            notes.append(String(localized: "Certaines tailles sont sous-estimées : \(issues.partialSizes) élément(s) contiennent des fichiers protégés."))
+        }
+        if issues.cloudOnlyFiles > 0 {
+            notes.append(String(localized: "\(issues.cloudOnlyFiles) fichier(s) stocké(s) seulement dans iCloud n’ont pas été comparés, pour ne pas les télécharger."))
+        }
         let trashRoot = context.home.appendingPathComponent(".Trash", isDirectory: true)
         let denied = (try? manager.contentsOfDirectory(atPath: trashRoot.path)) == nil
         return DiskScanReport(items: items, notes: notes, trashListingDenied: denied)
@@ -157,7 +176,10 @@ enum DiskScanner {
         let roots = [c.home.appendingPathComponent("Library/Caches"), c.home.appendingPathComponent(".cache")]
         var directories: [URL] = []
         for root in roots {
-            guard let children = try? c.manager.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey]) else { continue }
+            guard let children = try? c.manager.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey]) else {
+                if c.manager.fileExists(atPath: root.path) { c.issues.unreadableFolders += 1 }
+                continue
+            }
             // Les dossiers verrouillés par macOS (CloudKit, Safari…) ne peuvent pas être nettoyés : on les ignore.
             directories += children.filter {
                 (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true && c.manager.isWritableFile(atPath: $0.path)
@@ -167,7 +189,7 @@ enum DiskScanner {
         var found: [ScanItem] = []
         for (index, directory) in directories.enumerated() {
             c.progress.report(Double(index) / Double(directories.count), String(localized: "Fichiers temporaires · \(directory.lastPathComponent)"))
-            let measured = measure(directory, manager: c.manager)
+            let measured = measure(directory, c)
             guard measured.bytes > 0 else { continue }
             let folder = directory.lastPathComponent
             // ~/.cache contient des outils et modèles (Hugging Face, uv…) longs à retélécharger.
@@ -233,20 +255,25 @@ enum DiskScanner {
     private static func scanApps(_ c: Context, _ notes: inout [String]) -> [ScanItem] {
         let roots = [URL(fileURLWithPath: "/Applications", isDirectory: true), c.home.appendingPathComponent("Applications", isDirectory: true)]
         let library = c.home.appendingPathComponent("Library", isDirectory: true)
-        let bundles = roots.flatMap { root in
-            ((try? c.manager.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == "app" }
+        let bundles = roots.flatMap { root -> [URL] in
+            guard let children = try? c.manager.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) else {
+                if c.manager.fileExists(atPath: root.path) { c.issues.unreadableFolders += 1 }
+                return []
+            }
+            return children.filter { $0.pathExtension == "app" }
         }
         var found: [ScanItem] = []
         for (index, app) in bundles.enumerated() {
             let name = app.deletingPathExtension().lastPathComponent
             c.progress.report(Double(index) / Double(bundles.count), String(localized: "Applications · \(name)"))
             let bundleID = Bundle(url: app)?.bundleIdentifier
-            // Les apps Apple sont protégées par macOS : on ne les propose pas.
-            if let bundleID, bundleID.hasPrefix("com.apple.") { continue }
+            // Les apps Apple sont protégées par macOS : on ne les propose pas. On vérifie la signature,
+            // pas seulement l’identifiant déclaré, qu’une autre app pourrait imiter pour se cacher.
+            if let bundleID, bundleID.hasPrefix("com.apple."), isSignedByApple(app) { continue }
             let related = leftovers(name: name, bundleID: bundleID, library: library, manager: c.manager)
-                .map { RelatedFile(url: $0, size: measure($0, manager: c.manager).bytes) }
+                .map { RelatedFile(url: $0, size: measure($0, c).bytes) }
                 .sorted { $0.size > $1.size }
-            let appSize = measure(app, manager: c.manager).bytes
+            let appSize = measure(app, c).bytes
             let total = related.reduce(appSize) { $0 + $1.size }
             found.append(ScanItem(id: app.path, url: app, name: name, detail: c.tilde(app), size: total, kind: .apps, date: lastUsedDate(app), related: related))
         }
@@ -254,22 +281,57 @@ enum DiskScanner {
     }
 
     /// Emplacements standard où une app laisse ses données. Correspondance exacte uniquement.
-    private static func leftovers(name: String, bundleID: String?, library: URL, manager: FileManager) -> [URL] {
-        var relatives = ["Application Support/\(name)", "Logs/\(name)"]
-        if let id = bundleID, !id.isEmpty {
-            relatives += [
-                "Application Support/\(id)", "Caches/\(id)", "Preferences/\(id).plist",
-                "Containers/\(id)", "Saved Application State/\(id).savedState",
-                "HTTPStorages/\(id)", "WebKit/\(id)", "Logs/\(id)"
+    /// Le nom et l’identifiant viennent de l’app elle-même : on refuse tout ce qui pourrait sortir du dossier
+    /// prévu (« .. », « / »), sinon une app piégée pourrait désigner ~/Documents comme « fichier lié ».
+    static func leftovers(name: String, bundleID: String?, library: URL, manager: FileManager) -> [URL] {
+        var candidates: [(folder: String, item: String)] = []
+        if isSafeComponent(name) {
+            candidates += [("Application Support", name), ("Logs", name)]
+        }
+        if let id = bundleID, id.range(of: #"^[A-Za-z0-9][A-Za-z0-9._-]*$"#, options: .regularExpression) != nil, !id.contains("..") {
+            candidates += [
+                ("Application Support", id), ("Caches", id), ("Preferences", "\(id).plist"),
+                ("Containers", id), ("Saved Application State", "\(id).savedState"),
+                ("HTTPStorages", id), ("WebKit", id), ("Logs", id)
             ]
         }
-        return relatives
-            .map { library.appendingPathComponent($0) }
-            .filter { manager.fileExists(atPath: $0.path) }
+        return candidates.compactMap { candidate -> URL? in
+            let parent = library.appendingPathComponent(candidate.folder, isDirectory: true).standardizedFileURL
+            let url = parent.appendingPathComponent(candidate.item).standardizedFileURL
+            guard url.deletingLastPathComponent().path == parent.path, manager.fileExists(atPath: url.path) else { return nil }
+            return url
+        }
+    }
+
+    private static func isSafeComponent(_ text: String) -> Bool {
+        !text.isEmpty && !text.hasPrefix(".") && !text.contains("/") && !text.contains("..")
+    }
+
+    private static func isSignedByApple(_ app: URL) -> Bool {
+        var code: SecStaticCode?
+        var requirement: SecRequirement?
+        guard SecStaticCodeCreateWithPath(app as CFURL, [], &code) == errSecSuccess, let code,
+              SecRequirementCreateWithString("anchor apple" as CFString, [], &requirement) == errSecSuccess else { return false }
+        return SecStaticCodeCheckValidity(code, SecCSFlags(rawValue: kSecCSDoNotValidateResources), requirement) == errSecSuccess
     }
 
     private static func scanDuplicates(_ c: Context, _ notes: inout [String]) -> [ScanItem] {
-        let candidates = regularFiles(in: c.userFolders, c).filter { $0.size >= c.options.duplicateThreshold }
+        var seenFiles: Set<String> = []
+        let candidates = regularFiles(in: c.userFolders, c).filter { entry in
+            guard entry.size >= c.options.duplicateThreshold else { return false }
+            // Fichier stocké seulement dans iCloud : le lire le téléchargerait (parfois des Go).
+            if let values = try? entry.url.resourceValues(forKeys: [.isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey]),
+               values.isUbiquitousItem == true, values.ubiquitousItemDownloadingStatus != .current {
+                c.issues.cloudOnlyFiles += 1
+                return false
+            }
+            // Deux noms pour le même fichier physique (lien) : ce n’est pas une copie, rien à libérer.
+            if let attributes = try? c.manager.attributesOfItem(atPath: entry.url.path),
+               let file = attributes[.systemFileNumber], let volume = attributes[.systemNumber] {
+                return seenFiles.insert("\(volume)-\(file)").inserted
+            }
+            return true
+        }
         let groups = Dictionary(grouping: candidates, by: \.size).values.filter { $0.count > 1 }
         let toHash = groups.reduce(0) { $0 + $1.count }
         var hashed = 0
@@ -300,7 +362,13 @@ enum DiskScanner {
 
     private static func scanStartup(_ c: Context, _ notes: inout [String]) -> [ScanItem] {
         let root = c.home.appendingPathComponent("Library/LaunchAgents", isDirectory: true)
-        let files = (try? c.manager.contentsOfDirectory(at: root, includingPropertiesForKeys: [.fileSizeKey])) ?? []
+        let files: [URL]
+        do {
+            files = try c.manager.contentsOfDirectory(at: root, includingPropertiesForKeys: [.fileSizeKey])
+        } catch {
+            if c.manager.fileExists(atPath: root.path) { c.issues.unreadableFolders += 1 }
+            files = []
+        }
         return files.filter { $0.pathExtension == "plist" }.map { url in
             let size = ((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
             return ScanItem(id: url.path, url: url, name: url.deletingPathExtension().lastPathComponent, detail: c.tilde(url), size: Int64(size), kind: .startup, date: modificationDate(url))
@@ -314,11 +382,17 @@ enum DiskScanner {
             ?? c.options.trackedTrash.keys.map { URL(fileURLWithPath: $0) }.filter { c.manager.fileExists(atPath: $0.path) }
         return children.enumerated().map { index, url in
             c.progress.report(Double(index) / Double(max(children.count, 1)), String(localized: "Corbeille · \(url.lastPathComponent)"))
-            let measured = measure(url, manager: c.manager)
+            let measured = measure(url, c)
             let added = try? url.resourceValues(forKeys: [.addedToDirectoryDateKey]).addedToDirectoryDate
             let origin = c.options.trackedTrash[url.path].map { String(localized: "Venait de \(c.tilde(URL(fileURLWithPath: $0).deletingLastPathComponent()))") }
             return ScanItem(id: url.path, url: url, name: url.lastPathComponent, detail: origin ?? String(localized: "Dans la corbeille"), size: measured.bytes, kind: .trash, date: added)
         }.sorted { $0.size > $1.size }
+    }
+
+    private static func measure(_ url: URL, _ c: Context) -> SizeMeasurement {
+        let result = measure(url, manager: c.manager)
+        if !result.complete { c.issues.partialSizes += 1 }
+        return result
     }
 
     private static func measure(_ url: URL, manager: FileManager) -> SizeMeasurement {
@@ -348,7 +422,14 @@ enum DiskScanner {
         let keys: [URLResourceKey] = [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey]
         var results: [FileEntry] = []
         for root in roots where c.manager.fileExists(atPath: root.path) {
-            guard let enumerator = c.manager.enumerator(at: root, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { continue }
+            let issues = c.issues
+            guard let enumerator = c.manager.enumerator(
+                at: root, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles, .skipsPackageDescendants],
+                errorHandler: { _, _ in issues.unreadableFolders += 1; return true }
+            ) else {
+                c.issues.unreadableFolders += 1
+                continue
+            }
             for case let url as URL in enumerator {
                 c.progress.report(nil, String(localized: "\(results.count) fichiers parcourus · \(c.tilde(url.deletingLastPathComponent()))"))
                 guard let values = try? url.resourceValues(forKeys: Set(keys)), values.isRegularFile == true else { continue }
