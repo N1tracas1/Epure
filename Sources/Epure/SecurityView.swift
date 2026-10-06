@@ -58,7 +58,7 @@ struct SecurityView: View {
                 Text("Protections de macOS").font(.headline)
                 Spacer()
                 if !protections.isEmpty {
-                    Label(offCount == 0 ? "Tout est activé" : "\(offCount) à activer", systemImage: offCount == 0 ? "checkmark.shield.fill" : "exclamationmark.shield.fill")
+                    Label(offCount == 0 ? String(localized: "Tout est activé") : String(localized: "\(offCount) à activer"), systemImage: offCount == 0 ? "checkmark.shield.fill" : "exclamationmark.shield.fill")
                         .font(.callout.weight(.semibold))
                         .foregroundStyle(offCount == 0 ? Brand.accent : .orange)
                 }
@@ -109,8 +109,8 @@ struct SecurityView: View {
             } else if let audit {
                 let dangers = audit.findings.filter { $0.level == .danger }.count
                 Label(
-                    audit.findings.isEmpty ? "\(audit.checkedCount) éléments vérifiés : rien de suspect."
-                        : "\(audit.checkedCount) éléments vérifiés · \(dangers) suspect(s), \(audit.findings.count - dangers) à surveiller",
+                    audit.findings.isEmpty ? String(localized: "\(audit.checkedCount) éléments vérifiés : rien de suspect.")
+                        : String(localized: "\(audit.checkedCount) éléments vérifiés · \(dangers) suspect(s), \(audit.findings.count - dangers) à surveiller"),
                     systemImage: audit.findings.isEmpty ? "checkmark.seal.fill" : dangers > 0 ? "exclamationmark.triangle.fill" : "eye.fill"
                 )
                 .foregroundStyle(audit.findings.isEmpty ? Brand.accent : dangers > 0 ? .red : .orange)
@@ -175,8 +175,8 @@ struct SecurityView: View {
                 HStack(spacing: 12) {
                     Image(systemName: "arrow.down.circle").font(.title2).foregroundStyle(Brand.accent)
                     Text(clamAV.canInstall
-                         ? "ClamAV n’est pas encore installé. L’installation télécharge environ 300 Mo (le programme et sa base de signatures) via Homebrew."
-                         : "ClamAV s’installe avec Homebrew, qui n’est pas présent sur ce Mac. Installe-le depuis brew.sh, puis reviens ici.")
+                         ? String(localized: "ClamAV n’est pas encore installé. L’installation télécharge environ 300 Mo (le programme et sa base de signatures) via Homebrew.")
+                         : String(localized: "ClamAV s’installe avec Homebrew, qui n’est pas présent sur ce Mac. Installe-le depuis brew.sh, puis reviens ici."))
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
                     if clamAV.canInstall {
@@ -186,13 +186,13 @@ struct SecurityView: View {
                 }
             case .installing, .updating:
                 VStack(alignment: .leading, spacing: 6) {
-                    ProgressView { Text(clamAV.state == .installing ? "Installation de ClamAV…" : "Mise à jour des signatures…") }
+                    ProgressView { Text(clamAV.state == .installing ? String(localized: "Installation de ClamAV…") : String(localized: "Mise à jour des signatures…")) }
                         .progressViewStyle(.linear)
                     Text(clamAV.statusLine).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                 }
             case .scanning:
                 VStack(alignment: .leading, spacing: 6) {
-                    ProgressView { Text(clamAV.filesScanned == 0 ? clamAV.statusLine : "\(clamAV.filesScanned) fichiers analysés") }
+                    ProgressView { Text(clamAV.filesScanned == 0 ? clamAV.statusLine : String(localized: "\(clamAV.filesScanned) fichiers analysés")) }
                         .progressViewStyle(.linear)
                     HStack {
                         Text(clamAV.currentFile).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
@@ -243,7 +243,7 @@ struct SecurityView: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("ClamAV est prêt").font(.body.weight(.medium))
-                Text(clamAV.signaturesDate.map { "Signatures du \($0.formatted(date: .abbreviated, time: .shortened))" } ?? "Signatures pas encore téléchargées")
+                Text(clamAV.signaturesDate.map { String(localized: "Signatures du \($0.formatted(date: .abbreviated, time: .shortened))") } ?? String(localized: "Signatures pas encore téléchargées"))
                     .font(.caption)
                     .foregroundStyle(signaturesAreOld ? .orange : .secondary)
             }
@@ -278,7 +278,7 @@ struct SecurityView: View {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
-        panel.prompt = "Analyser"
+        panel.prompt = String(localized: "Analyser")
         if panel.runModal() == .OK, let url = panel.url { clamAV.scan(url) }
     }
 }

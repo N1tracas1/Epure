@@ -41,9 +41,9 @@ enum MemoryPressure {
 
     var text: String {
         switch self {
-        case .normal: "Normale"
-        case .warning: "Sous tension"
-        case .critical: "Critique"
+        case .normal: String(localized: "Normale")
+        case .warning: String(localized: "Sous tension")
+        case .critical: String(localized: "Critique")
         }
     }
 

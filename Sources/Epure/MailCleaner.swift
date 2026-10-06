@@ -21,11 +21,11 @@ enum MailCategory: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .newsletters: "Newsletters"
-        case .unreadOld: "Non lus anciens"
-        case .large: "Volumineux"
-        case .old: "Anciens"
-        case .duplicates: "Doublons possibles"
+        case .newsletters: String(localized: "Newsletters")
+        case .unreadOld: String(localized: "Non lus anciens")
+        case .large: String(localized: "Volumineux")
+        case .old: String(localized: "Anciens")
+        case .duplicates: String(localized: "Doublons possibles")
         }
     }
 
@@ -41,11 +41,11 @@ enum MailCategory: String, CaseIterable, Identifiable, Sendable {
 
     var criteria: String {
         switch self {
-        case .newsletters: "Expéditeurs qui t’ont écrit au moins 3 fois et dont les messages contiennent un lien de désinscription (en-tête List-Unsubscribe)."
-        case .unreadOld: "Messages jamais ouverts, reçus il y a plus de 30 jours."
-        case .large: "Messages de 1 Mo ou plus : en général à cause des pièces jointes."
-        case .old: "Messages reçus il y a plus d’un an."
-        case .duplicates: "Même expéditeur, même objet et même taille. Le plus récent n’est pas listé : il est gardé."
+        case .newsletters: String(localized: "Expéditeurs qui t’ont écrit au moins 3 fois et dont les messages contiennent un lien de désinscription (en-tête List-Unsubscribe).")
+        case .unreadOld: String(localized: "Messages jamais ouverts, reçus il y a plus de 30 jours.")
+        case .large: String(localized: "Messages de 1 Mo ou plus : en général à cause des pièces jointes.")
+        case .old: String(localized: "Messages reçus il y a plus d’un an.")
+        case .duplicates: String(localized: "Même expéditeur, même objet et même taille. Le plus récent n’est pas listé : il est gardé.")
         }
     }
 }
@@ -124,9 +124,9 @@ final class MailCleaner: ObservableObject {
 
         var title: String {
             switch self {
-            case .archive: "Archiver"
-            case .trash: "Mettre à la corbeille"
-            case .unsubscribe: "Se désabonner"
+            case .archive: String(localized: "Archiver")
+            case .trash: String(localized: "Mettre à la corbeille")
+            case .unsubscribe: String(localized: "Se désabonner")
             }
         }
     }
@@ -156,7 +156,7 @@ final class MailCleaner: ObservableObject {
 
     func analyze() {
         if case .analyzing = phase { return }
-        phase = .analyzing("Lecture de la boîte de réception… (jusqu’à une minute pour une grosse boîte)")
+        phase = .analyzing(String(localized: "Lecture de la boîte de réception… (jusqu’à une minute pour une grosse boîte)"))
         outcome = nil
         Task {
             let read = await Task.detached(priority: .userInitiated) { Self.osascript(Self.analysisScript, []) }.value
@@ -172,7 +172,7 @@ final class MailCleaner: ObservableObject {
             let parsed = MailRules.parseAnalysis(read.output, now: now)
 
             let candidates = MailRules.newsletterCandidates(parsed)
-            phase = .analyzing("Repérage des newsletters (\(candidates.count) expéditeurs fréquents)…")
+            phase = .analyzing(String(localized: "Repérage des newsletters (\(candidates.count) expéditeurs fréquents)…"))
             let ids = candidates.map { String($0.value) }
             let headers = ids.isEmpty ? (output: "", failure: nil) : await Task.detached(priority: .userInitiated) { Self.osascript(Self.headersScript, ids) }.value
             let idToAddress = Dictionary(uniqueKeysWithValues: candidates.map { ($0.value, $0.key) })
@@ -205,16 +205,16 @@ final class MailCleaner: ObservableObject {
         let size = formatBytes(pending.messages.reduce(0) { $0 + $1.size })
         switch pending.action {
         case .archive:
-            return "\(count) message(s), \(size), seront déplacés dans le dossier « Archives » de leur compte. Réversible : tu les retrouveras dans Archives. Un compte sans dossier d’archives sera signalé, ses messages ne bougeront pas."
+            return String(localized: "\(count) message(s), \(size), seront déplacés dans le dossier « Archives » de leur compte. Réversible : tu les retrouveras dans Archives. Un compte sans dossier d’archives sera signalé, ses messages ne bougeront pas.")
         case .trash:
-            return "\(count) message(s), \(size), iront dans la Corbeille de Mail. Ils restent récupérables tant qu’elle n’est pas vidée — attention, certains fournisseurs la vident d’eux-mêmes au bout de 30 jours. Rien n’est supprimé définitivement par Épure."
+            return String(localized: "\(count) message(s), \(size), iront dans la Corbeille de Mail. Ils restent récupérables tant qu’elle n’est pas vidée — attention, certains fournisseurs la vident d’eux-mêmes au bout de 30 jours. Rien n’est supprimé définitivement par Épure.")
         case .unsubscribe:
             let addresses = Set(pending.messages.map(\.address))
             let withLink = addresses.filter { unsubscribeLinks[$0] != nil }.count
             let withoutLink = addresses.count - withLink
-            var text = "La page de désinscription de \(withLink) expéditeur(s) va s’ouvrir dans ton navigateur : termine la désinscription sur chaque page si elle le demande. Aucun message n’est déplacé ni supprimé."
+            var text = String(localized: "La page de désinscription de \(withLink) expéditeur(s) va s’ouvrir dans ton navigateur : termine la désinscription sur chaque page si elle le demande. Aucun message n’est déplacé ni supprimé.")
             if withoutLink > 0 {
-                text += " \(withoutLink) expéditeur(s) ne proposent qu’un désabonnement par e-mail : ils sont ignorés, car Épure n’envoie jamais de message à ta place."
+                text += String(localized: " \(withoutLink) expéditeur(s) ne proposent qu’un désabonnement par e-mail : ils sont ignorés, car Épure n’envoie jamais de message à ta place.")
             }
             return text
         }
@@ -233,7 +233,7 @@ final class MailCleaner: ObservableObject {
         urls.forEach { NSWorkspace.shared.open($0) }
         let skipped = addresses.count - urls.count
         outcome = Outcome(
-            text: "\(urls.count) page(s) de désinscription ouverte(s) dans le navigateur." + (skipped > 0 ? " \(skipped) expéditeur(s) ignoré(s) : désabonnement par e-mail uniquement." : ""),
+            text: String(localized: "\(urls.count) page(s) de désinscription ouverte(s) dans le navigateur.") + (skipped > 0 ? String(localized: " \(skipped) expéditeur(s) ignoré(s) : désabonnement par e-mail uniquement.") : ""),
             isError: false
         )
     }
@@ -258,7 +258,7 @@ final class MailCleaner: ObservableObject {
                     let parts = line.split(separator: ":", maxSplits: 2).map(String.init)
                     guard let id = Int(parts.first ?? "") else { continue }
                     if parts.count > 1, parts[1] == "OK" { succeeded.insert(id) }
-                    else { errors.append(parts.count > 2 && parts[2].contains("noarchive") ? "pas de dossier « Archives » sur ce compte" : (parts.count > 2 ? parts[2] : "erreur inconnue")) }
+                    else { errors.append(parts.count > 2 && parts[2].contains("noarchive") ? String(localized: "pas de dossier « Archives » sur ce compte") : (parts.count > 2 ? parts[2] : String(localized: "erreur inconnue"))) }
                 }
                 phase = .acting(done: min(start + 20, selected.count), total: selected.count)
             }
@@ -266,15 +266,21 @@ final class MailCleaner: ObservableObject {
             messages.removeAll { succeeded.contains($0.id) }
             recategorize()
             phase = .ready
-            let verb = action == .archive ? "archivé(s)" : "mis à la corbeille"
+            // Phrases complètes : chaque langue accorde le verbe avec le nombre de messages.
+            let done = action == .archive
+                ? String(localized: "\(succeeded.count) message(s) archivé(s).")
+                : String(localized: "\(succeeded.count) message(s) mis à la corbeille.")
             let failed = selected.count - succeeded.count
             if stoppedBy == .noPermission {
-                outcome = Outcome(text: "\(succeeded.count) message(s) \(verb). Épure n’a plus l’autorisation de piloter Mail : les \(failed) autres n’ont pas été traités.", isError: true)
+                outcome = Outcome(text: done + " " + String(localized: "Épure n’a plus l’autorisation de piloter Mail : \(failed) autre(s) message(s) non traité(s)."), isError: true)
             } else if failed > 0 {
                 let reasons = Set(errors).prefix(2).joined(separator: " ; ")
-                outcome = Outcome(text: "\(succeeded.count) message(s) \(verb), \(failed) non traité(s)\(reasons.isEmpty ? "" : " (\(reasons))").", isError: true)
+                let notDone = reasons.isEmpty
+                    ? String(localized: "\(failed) message(s) non traité(s).")
+                    : String(localized: "\(failed) message(s) non traité(s) : \(reasons).")
+                outcome = Outcome(text: done + " " + notDone, isError: true)
             } else {
-                outcome = Outcome(text: "\(succeeded.count) message(s) \(verb).", isError: false)
+                outcome = Outcome(text: done, isError: false)
             }
         }
     }
@@ -399,7 +405,7 @@ final class MailCleaner: ObservableObject {
         process.waitUntilExit()
         guard process.terminationStatus == 0 else {
             if errorText.contains("-1743") { return ("", .noPermission) }
-            return ("", .other("Mail n’a pas répondu correctement. Vérifie que Mail fonctionne, puis réessaie."))
+            return ("", .other(String(localized: "Mail n’a pas répondu correctement. Vérifie que Mail fonctionne, puis réessaie.")))
         }
         return (String(decoding: data, as: UTF8.self).trimmingCharacters(in: .newlines), nil)
     }

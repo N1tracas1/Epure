@@ -117,7 +117,7 @@ struct MailView: View {
                 Spacer()
                 if !visible.isEmpty {
                     let all = selection.count == visible.count
-                    Button(all ? "Tout décocher" : "Tout cocher") { selection = all ? [] : Set(visible.map(\.id)) }
+                    Button(all ? String(localized: "Tout décocher") : String(localized: "Tout cocher")) { selection = all ? [] : Set(visible.map(\.id)) }
                 }
             }
         }
@@ -154,9 +154,9 @@ struct MailView: View {
         case .ready:
             if visible.isEmpty {
                 ContentUnavailableView(
-                    search.isEmpty ? "Rien dans cette catégorie" : "Aucun résultat",
+                    search.isEmpty ? String(localized: "Rien dans cette catégorie") : String(localized: "Aucun résultat"),
                     systemImage: search.isEmpty ? "checkmark.seal" : "magnifyingglass",
-                    description: Text(search.isEmpty ? "Ta boîte de réception est propre de ce côté-là." : "Aucun message ne correspond à « \(search) ».")
+                    description: Text(search.isEmpty ? String(localized: "Ta boîte de réception est propre de ce côté-là.") : String(localized: "Aucun message ne correspond à « \(search) »."))
                 )
             } else {
                 List {
@@ -179,9 +179,9 @@ struct MailView: View {
             .accessibilityLabel("Sélectionner \(message.subject)")
             Image(systemName: message.isRead ? "envelope.open" : "envelope.badge")
                 .foregroundStyle(message.isRead ? Color.secondary : Brand.accent)
-                .accessibilityLabel(message.isRead ? "Lu" : "Non lu")
+                .accessibilityLabel(message.isRead ? String(localized: "Lu") : String(localized: "Non lu"))
             VStack(alignment: .leading, spacing: 2) {
-                Text(message.subject.isEmpty ? "(sans objet)" : message.subject).lineLimit(1)
+                Text(message.subject.isEmpty ? String(localized: "(sans objet)") : message.subject).lineLimit(1)
                 Text(message.sender).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 8)
@@ -233,8 +233,8 @@ struct MailView: View {
     private var actionBar: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(selected.isEmpty ? "Rien de sélectionné" : "\(selected.count) message(s) sélectionné(s)").font(.headline)
-                Text(selected.isEmpty ? "Coche les messages à traiter" : formatBytes(selected.reduce(0) { $0 + $1.size }))
+                Text(selected.isEmpty ? String(localized: "Rien de sélectionné") : String(localized: "\(selected.count) message(s) sélectionné(s)")).font(.headline)
+                Text(selected.isEmpty ? String(localized: "Coche les messages à traiter") : formatBytes(selected.reduce(0) { $0 + $1.size }))
                     .foregroundStyle(.secondary)
             }
             Spacer()

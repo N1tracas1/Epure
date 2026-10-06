@@ -12,16 +12,16 @@ struct PerformanceView: View {
                 header
                 HStack(spacing: 14) {
                     UsageCard(
-                        title: "Processeur", icon: "cpu",
+                        title: String(localized: "Processeur"), icon: "cpu",
                         fraction: monitor.cpuUsage,
-                        value: "\(Int((monitor.cpuUsage * 100).rounded())) %",
-                        detail: "\(monitor.coreCount) cœurs"
+                        value: String(localized: "\(Int((monitor.cpuUsage * 100).rounded())) %"),
+                        detail: String(localized: "\(monitor.coreCount) cœurs")
                     )
                     UsageCard(
-                        title: "Mémoire", icon: "memorychip",
+                        title: String(localized: "Mémoire"), icon: "memorychip",
                         fraction: monitor.memoryFraction,
-                        value: "\(formatMemory(monitor.memoryUsed)) / \(formatMemory(monitor.memoryTotal))",
-                        detail: "Pression : \(monitor.pressure.text)",
+                        value: String(localized: "\(formatMemory(monitor.memoryUsed)) / \(formatMemory(monitor.memoryTotal))"),
+                        detail: String(localized: "Pression : \(monitor.pressure.text)"),
                         detailColor: monitor.pressure.color
                     )
                 }
@@ -29,13 +29,13 @@ struct PerformanceView: View {
                 advice
                 HStack(alignment: .top, spacing: 14) {
                     ProcessList(
-                        title: "Ce qui sollicite le processeur",
+                        title: String(localized: "Ce qui sollicite le processeur"),
                         usages: Array(monitor.usages.sorted { $0.cpu > $1.cpu }.prefix(8)),
                         value: { String(format: "%.0f %%", $0.cpu) },
                         model: model
                     )
                     ProcessList(
-                        title: "Ce qui occupe la mémoire",
+                        title: String(localized: "Ce qui occupe la mémoire"),
                         usages: Array(monitor.usages.sorted { $0.memory > $1.memory }.prefix(8)),
                         value: { formatMemory($0.memory) },
                         model: model
@@ -76,15 +76,15 @@ struct PerformanceView: View {
             Text("Les 2 dernières minutes").font(.headline)
             Chart {
                 ForEach(monitor.history) { sample in
-                    LineMark(x: .value("Heure", sample.date), y: .value("Utilisation", sample.cpu), series: .value("Mesure", "Processeur"))
-                        .foregroundStyle(by: .value("Mesure", "Processeur"))
+                    LineMark(x: .value(String(localized: "Heure"), sample.date), y: .value(String(localized: "Utilisation"), sample.cpu), series: .value(String(localized: "Mesure"), String(localized: "Processeur")))
+                        .foregroundStyle(by: .value(String(localized: "Mesure"), String(localized: "Processeur")))
                         .interpolationMethod(.monotone)
-                    LineMark(x: .value("Heure", sample.date), y: .value("Utilisation", sample.memory), series: .value("Mesure", "Mémoire"))
-                        .foregroundStyle(by: .value("Mesure", "Mémoire"))
+                    LineMark(x: .value(String(localized: "Heure"), sample.date), y: .value(String(localized: "Utilisation"), sample.memory), series: .value(String(localized: "Mesure"), String(localized: "Mémoire")))
+                        .foregroundStyle(by: .value(String(localized: "Mesure"), String(localized: "Mémoire")))
                         .interpolationMethod(.monotone)
                 }
             }
-            .chartForegroundStyleScale(["Processeur": Brand.accent, "Mémoire": Color.blue])
+            .chartForegroundStyleScale([String(localized: "Processeur"): Brand.accent, String(localized: "Mémoire"): Color.blue])
             .chartYScale(domain: 0...100)
             .chartYAxis { AxisMarks(values: [0, 50, 100]) { value in
                 AxisGridLine()
@@ -112,14 +112,14 @@ struct PerformanceView: View {
     private var adviceContent: (String, Color, String) {
         switch monitor.pressure {
         case .critical:
-            return ("exclamationmark.triangle.fill", .red, "La mémoire est saturée : ton Mac ralentit. Quitte les apps qui en occupent le plus (liste de droite).")
+            return ("exclamationmark.triangle.fill", .red, String(localized: "La mémoire est saturée : ton Mac ralentit. Quitte les apps qui en occupent le plus (liste de droite)."))
         case .warning:
-            return ("exclamationmark.circle.fill", .orange, "La mémoire commence à manquer. Fermer une ou deux apps gourmandes rendra ton Mac plus réactif.")
+            return ("exclamationmark.circle.fill", .orange, String(localized: "La mémoire commence à manquer. Fermer une ou deux apps gourmandes rendra ton Mac plus réactif."))
         case .normal where monitor.cpuUsage > 0.85:
-            return ("flame.fill", .orange, "Le processeur tourne à plein régime. Regarde à gauche quelle app le sollicite.")
+            return ("flame.fill", .orange, String(localized: "Le processeur tourne à plein régime. Regarde à gauche quelle app le sollicite."))
         case .normal:
-            let swap = monitor.swapUsed > 1_073_741_824 ? " macOS utilise un peu le disque en renfort (\(formatMemory(monitor.swapUsed))), c’est normal." : ""
-            return ("checkmark.seal.fill", Brand.accent, "Tout va bien : ton Mac a de la marge.\(swap) Pas besoin de « nettoyer » la mémoire, macOS la gère tout seul.")
+            let swap = monitor.swapUsed > 1_073_741_824 ? String(localized: " macOS utilise un peu le disque en renfort (\(formatMemory(monitor.swapUsed))), c’est normal.") : ""
+            return ("checkmark.seal.fill", Brand.accent, String(localized: "Tout va bien : ton Mac a de la marge.\(swap) Pas besoin de « nettoyer » la mémoire, macOS la gère tout seul."))
         }
     }
 }
@@ -205,9 +205,9 @@ private struct ProcessList: View {
     }
 
     private func caption(for usage: AppUsage) -> String? {
-        let count = usage.processCount > 1 ? "\(usage.processCount) processus" : nil
+        let count = usage.processCount > 1 ? String(localized: "\(usage.processCount) processus") : nil
         guard usage.icon == nil else { return count }
-        let kind = usage.isSystem ? "Composant de macOS" : "Programme en arrière-plan"
+        let kind = usage.isSystem ? String(localized: "Composant de macOS") : String(localized: "Programme en arrière-plan")
         return [kind, count].compactMap { $0 }.joined(separator: " · ")
     }
 }

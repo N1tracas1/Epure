@@ -55,7 +55,7 @@ struct ScanOptions: Sendable {
 
 /// « 512 Mo », « 2 Go »…
 func thresholdLabel(_ megabytes: Int) -> String {
-    megabytes >= 1_024 && megabytes % 1_024 == 0 ? "\(megabytes / 1_024) Go" : "\(megabytes) Mo"
+    ByteCountFormatter.string(fromByteCount: Int64(megabytes) * 1_048_576, countStyle: .memory)
 }
 
 /// Relaie l’avancement du scan en limitant la fréquence des mises à jour.
@@ -166,7 +166,7 @@ enum DiskScanner {
         let developerRoot = c.home.appendingPathComponent(".cache").path
         var found: [ScanItem] = []
         for (index, directory) in directories.enumerated() {
-            c.progress.report(Double(index) / Double(directories.count), "Fichiers temporaires · \(directory.lastPathComponent)")
+            c.progress.report(Double(index) / Double(directories.count), String(localized: "Fichiers temporaires · \(directory.lastPathComponent)"))
             let measured = measure(directory, manager: c.manager)
             guard measured.bytes > 0 else { continue }
             let folder = directory.lastPathComponent
@@ -175,9 +175,9 @@ enum DiskScanner {
             let owner = knownCacheOwners[folder] ?? folder
             let isRunning = c.options.runningBundleIDs.contains(owner)
             let detail = isDeveloper
-                ? "Outils de développement, retéléchargés au besoin · \(c.tilde(directory))"
-                : isRunning ? "App ouverte : quitte-la avant de nettoyer · \(c.tilde(directory))"
-                : "Fichiers temporaires · \(c.tilde(directory))"
+                ? String(localized: "Outils de développement, retéléchargés au besoin · \(c.tilde(directory))")
+                : isRunning ? String(localized: "App ouverte : quitte-la avant de nettoyer · \(c.tilde(directory))")
+                : String(localized: "Fichiers temporaires · \(c.tilde(directory))")
             found.append(ScanItem(
                 id: directory.path, url: directory, name: friendlyName(forFolder: owner),
                 detail: detail, size: measured.bytes, kind: .junk,
@@ -219,7 +219,7 @@ enum DiskScanner {
             guard let modified = entry.modified else { return false }
             return modified < cutoff && entry.size >= 20 * 1_048_576
         }.map { entry in
-            ScanItem(id: entry.url.path, url: entry.url, name: entry.url.lastPathComponent, detail: "Ancien journal d’activité · \(c.tilde(entry.url.deletingLastPathComponent()))", size: entry.size, kind: .junk, date: entry.modified, recommended: true)
+            ScanItem(id: entry.url.path, url: entry.url, name: entry.url.lastPathComponent, detail: String(localized: "Ancien journal d’activité · \(c.tilde(entry.url.deletingLastPathComponent()))"), size: entry.size, kind: .junk, date: entry.modified, recommended: true)
         }
     }
 
@@ -239,7 +239,7 @@ enum DiskScanner {
         var found: [ScanItem] = []
         for (index, app) in bundles.enumerated() {
             let name = app.deletingPathExtension().lastPathComponent
-            c.progress.report(Double(index) / Double(bundles.count), "Applications · \(name)")
+            c.progress.report(Double(index) / Double(bundles.count), String(localized: "Applications · \(name)"))
             let bundleID = Bundle(url: app)?.bundleIdentifier
             // Les apps Apple sont protégées par macOS : on ne les propose pas.
             if let bundleID, bundleID.hasPrefix("com.apple.") { continue }
@@ -277,7 +277,7 @@ enum DiskScanner {
         for group in groups {
             var byHash: [String: [FileEntry]] = [:]
             for entry in group {
-                c.progress.report(Double(hashed) / Double(toHash), "Comparaison \(hashed + 1) sur \(toHash) · \(entry.url.lastPathComponent)")
+                c.progress.report(Double(hashed) / Double(toHash), String(localized: "Comparaison \(hashed + 1) sur \(toHash) · \(entry.url.lastPathComponent)"))
                 hashed += 1
                 guard let hash = sha256(entry.url) else { continue }
                 byHash[hash, default: []].append(entry)
@@ -291,7 +291,7 @@ enum DiskScanner {
                 }
                 let original = c.tilde(ordered[0].url)
                 for entry in ordered.dropFirst() {
-                    duplicates.append(ScanItem(id: entry.url.path, url: entry.url, name: entry.url.lastPathComponent, detail: "Copie de \(original)", size: entry.size, kind: .duplicates, date: entry.modified))
+                    duplicates.append(ScanItem(id: entry.url.path, url: entry.url, name: entry.url.lastPathComponent, detail: String(localized: "Copie de \(original)"), size: entry.size, kind: .duplicates, date: entry.modified))
                 }
             }
         }
@@ -313,11 +313,11 @@ enum DiskScanner {
         let children = (try? c.manager.contentsOfDirectory(at: root, includingPropertiesForKeys: nil))
             ?? c.options.trackedTrash.keys.map { URL(fileURLWithPath: $0) }.filter { c.manager.fileExists(atPath: $0.path) }
         return children.enumerated().map { index, url in
-            c.progress.report(Double(index) / Double(max(children.count, 1)), "Corbeille · \(url.lastPathComponent)")
+            c.progress.report(Double(index) / Double(max(children.count, 1)), String(localized: "Corbeille · \(url.lastPathComponent)"))
             let measured = measure(url, manager: c.manager)
             let added = try? url.resourceValues(forKeys: [.addedToDirectoryDateKey]).addedToDirectoryDate
-            let origin = c.options.trackedTrash[url.path].map { "Venait de \(c.tilde(URL(fileURLWithPath: $0).deletingLastPathComponent()))" }
-            return ScanItem(id: url.path, url: url, name: url.lastPathComponent, detail: origin ?? "Dans la corbeille", size: measured.bytes, kind: .trash, date: added)
+            let origin = c.options.trackedTrash[url.path].map { String(localized: "Venait de \(c.tilde(URL(fileURLWithPath: $0).deletingLastPathComponent()))") }
+            return ScanItem(id: url.path, url: url, name: url.lastPathComponent, detail: origin ?? String(localized: "Dans la corbeille"), size: measured.bytes, kind: .trash, date: added)
         }.sorted { $0.size > $1.size }
     }
 
@@ -350,7 +350,7 @@ enum DiskScanner {
         for root in roots where c.manager.fileExists(atPath: root.path) {
             guard let enumerator = c.manager.enumerator(at: root, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { continue }
             for case let url as URL in enumerator {
-                c.progress.report(nil, "\(results.count) fichiers parcourus · \(c.tilde(url.deletingLastPathComponent()))")
+                c.progress.report(nil, String(localized: "\(results.count) fichiers parcourus · \(c.tilde(url.deletingLastPathComponent()))"))
                 guard let values = try? url.resourceValues(forKeys: Set(keys)), values.isRegularFile == true else { continue }
                 results.append(FileEntry(url: url, size: Int64(values.fileSize ?? 0), modified: values.contentModificationDate))
             }

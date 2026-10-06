@@ -74,11 +74,11 @@ final class ClamAVManager: ObservableObject {
         guard let brew, !isBusy else { return }
         state = .installing
         errorMessage = nil
-        statusLine = "Téléchargement de ClamAV avec Homebrew…"
+        statusLine = String(localized: "Téléchargement de ClamAV avec Homebrew…")
         run(brew, ["install", "clamav"]) { [weak self] success in
             guard let self else { return }
             guard success, self.prefix != nil else {
-                self.errorMessage = "L’installation de ClamAV a échoué. Essaie dans le Terminal : brew install clamav"
+                self.errorMessage = String(localized: "L’installation de ClamAV a échoué. Essaie dans le Terminal : brew install clamav")
                 self.refresh()
                 return
             }
@@ -105,10 +105,10 @@ final class ClamAVManager: ObservableObject {
         configureFreshclam()
         state = .updating
         errorMessage = nil
-        statusLine = "Téléchargement des signatures de virus…"
+        statusLine = String(localized: "Téléchargement des signatures de virus…")
         run("\(prefix)/bin/freshclam", ["--stdout"]) { [weak self] success in
             guard let self else { return }
-            if !success { self.errorMessage = "La mise à jour des signatures a échoué (connexion Internet ?)." }
+            if !success { self.errorMessage = String(localized: "La mise à jour des signatures a échoué (connexion Internet ?).") }
             self.refresh()
         }
     }
@@ -122,7 +122,7 @@ final class ClamAVManager: ObservableObject {
         filesScanned = 0
         currentFile = ""
         infected = []
-        statusLine = "Chargement des signatures (quelques secondes)…"
+        statusLine = String(localized: "Chargement des signatures (quelques secondes)…")
         let folderName = folder.path.replacingOccurrences(of: FileManager.default.homeDirectoryForCurrentUser.path, with: "~")
         run("\(prefix)/bin/clamscan", ["-r", "--stdout", "--no-summary", "--cross-fs=no", folder.path], onLine: { [weak self] line in
             self?.handleScanLine(line)
@@ -157,7 +157,7 @@ final class ClamAVManager: ObservableObject {
             try FileManager.default.trashItem(at: file.url, resultingItemURL: nil)
             infected.removeAll { $0.id == file.id }
         } catch {
-            errorMessage = "Impossible de mettre \(file.url.lastPathComponent) à la corbeille : \(error.localizedDescription)"
+            errorMessage = String(localized: "Impossible de mettre \(file.url.lastPathComponent) à la corbeille : \(error.localizedDescription)")
         }
     }
 
@@ -201,7 +201,7 @@ final class ClamAVManager: ObservableObject {
             try process.run()
             self.process = process
         } catch {
-            errorMessage = "Impossible de lancer \(executable) : \(error.localizedDescription)"
+            errorMessage = String(localized: "Impossible de lancer \(executable) : \(error.localizedDescription)")
             refresh()
         }
     }

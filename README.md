@@ -33,6 +33,23 @@ Autorisations macOS : Bureau/Documents/Téléchargements (demandées au premier 
 
 Règles de sécurité : rien n’est supprimé sans sélection et confirmation ; tout passe par la corbeille, sauf le vidage de la corbeille. Chaque ligne a un bouton « Afficher dans le Finder ». Les seuils et le tri (taille, nom, ancienneté) sont mémorisés.
 
+## Langues
+
+Épure parle **français** (langue source et langue par défaut) et **anglais**. Au premier lancement, macOS choisit la première langue préférée de l’utilisateur qu’Épure sait parler, sinon le français. Le choix se change dans **Épure → Réglages… (⌘,)** ou le lien « Langue » en bas de la barre latérale ; il est mémorisé dans les préférences de l’app (clé `AppleLanguages`) et s’applique après redémarrage.
+
+- Les clés de traduction sont les textes français eux-mêmes : si une traduction manque, c’est la phrase française qui s’affiche, jamais une clé technique.
+- Traductions : `Resources/<langue>.lproj/Localizable.strings` (textes), `Localizable.stringsdict` (pluriels), `InfoPlist.strings` (textes des demandes d’autorisation macOS).
+- Dates, nombres et tailles suivent la langue affichée et la région de macOS.
+
+**Ajouter un texte :** l’écrire en français dans `Text("…")` ou `String(localized: "…")`, puis ajouter sa traduction dans chaque `Localizable.strings` (et dans les `.stringsdict` s’il contient un nombre).
+
+**Ajouter une langue (ex. espagnol `es`) :**
+1. copier `Resources/en.lproj` en `Resources/es.lproj` et traduire les valeurs (garder `%@` et `%lld` ; ajouter dans les `.stringsdict` les formes de pluriel de la langue : `one`, `few`, `many`, `other`…) ;
+2. ajouter `es` à `CFBundleLocalizations` dans `Info.plist` ;
+3. lancer `./scripts/check-translations.sh`, puis `./build-app.sh`. Le sélecteur de langue la propose automatiquement.
+
+**Vérifier :** `./scripts/check-translations.sh` échoue s’il manque une traduction ou si les variables diffèrent.
+
 ## Organisation du code
 
 - `EpureApp.swift` : rubriques, navigation, alertes
@@ -47,4 +64,6 @@ Règles de sécurité : rien n’est supprimé sans sélection et confirmation ;
 - `scripts/test-mail-rules.swift` : test des règles de classement mail (`swiftc -parse-as-library -o /tmp/t scripts/test-mail-rules.swift Sources/Epure/MailCleaner.swift && /tmp/t`)
 - `HomeView.swift`, `ModuleView.swift`, `PerformanceView.swift` : écrans
 - `FolderAccessOnboarding.swift` : demande d’accès aux dossiers au premier lancement
+- `scripts/check-translations.sh` : contrôle des traductions
+- `Resources/<langue>.lproj` : traductions
 - `scripts/make-icon.swift` : génère `Resources/AppIcon.icns`

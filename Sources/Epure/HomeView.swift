@@ -43,7 +43,7 @@ struct HomeView: View {
                     ScanProgressView(model: model).frame(maxWidth: 360)
                 } else {
                     Button { model.scan(.home) } label: {
-                        Label(model.homeScanned ? "Analyser à nouveau" : "Analyser mon Mac", systemImage: "magnifyingglass")
+                        Label(model.homeScanned ? String(localized: "Analyser à nouveau") : String(localized: "Analyser mon Mac"), systemImage: "magnifyingglass")
                             .padding(.horizontal, 8)
                     }
                     .buttonStyle(.borderedProminent)
@@ -143,21 +143,21 @@ private struct ModuleCard: View {
 
     private var summary: String {
         if model.scanningPage == page || (model.scanningPage == .home && [.junk, .largeFiles, .trash].contains(page)) {
-            return "Analyse en cours…"
+            return String(localized: "Analyse en cours…")
         }
-        guard let found = model.results[page] else { return "Pas encore analysé" }
+        guard let found = model.results[page] else { return String(localized: "Pas encore analysé") }
         if page == .trash && model.trashListingDenied {
-            return found.isEmpty ? "Contenu non visible · tu peux la vider" : "Au moins \(formatBytes(model.totalSize(page))) à vider"
+            return found.isEmpty ? String(localized: "Contenu non visible · tu peux la vider") : String(localized: "Au moins \(formatBytes(model.totalSize(page))) à vider")
         }
         if found.isEmpty { return page.emptyMessage }
         let size = formatBytes(model.totalSize(page))
         return switch page {
-        case .junk: "\(size) à libérer"
-        case .largeFiles: "\(found.count) fichier(s) · \(size)"
-        case .duplicates: "\(found.count) copie(s) · \(size)"
-        case .apps: "\(found.count) apps installées"
-        case .startup: "\(found.count) programme(s) au démarrage"
-        case .trash: "\(size) dans la corbeille"
+        case .junk: String(localized: "\(size) à libérer")
+        case .largeFiles: String(localized: "\(found.count) fichier(s) · \(size)")
+        case .duplicates: String(localized: "\(found.count) copie(s) · \(size)")
+        case .apps: String(localized: "\(found.count) apps installées")
+        case .startup: String(localized: "\(found.count) programme(s) au démarrage")
+        case .trash: String(localized: "\(size) dans la corbeille")
         case .home, .performance, .security, .mail: ""
         }
     }

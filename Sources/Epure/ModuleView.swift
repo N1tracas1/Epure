@@ -69,7 +69,7 @@ struct ModuleView: View {
             .fixedSize()
             Spacer()
             if page != .trash, let found = model.results[page], !found.isEmpty {
-                Button(model.allSelected(page) ? "Tout décocher" : "Tout cocher") { model.toggleAll(page) }
+                Button(model.allSelected(page) ? String(localized: "Tout décocher") : String(localized: "Tout cocher")) { model.toggleAll(page) }
             }
             Button { model.scan(page) } label: {
                 Label("Analyser à nouveau", systemImage: "arrow.clockwise")
@@ -93,7 +93,7 @@ struct ModuleView: View {
         } else if let found = model.results[page] {
             if found.isEmpty && page == .trash && model.trashListingDenied {
                 ContentUnavailableView(
-                    "Contenu non visible",
+                    String(localized: "Contenu non visible"),
                     systemImage: "eye.slash",
                     description: Text("Épure n’a rien mis à la corbeille récemment. Ce qu’elle contient d’autre ne peut pas être affiché, mais tu peux quand même la vider.")
                 )
@@ -118,7 +118,7 @@ struct ModuleView: View {
             ContentUnavailableView {
                 Label(page.title, systemImage: page.icon)
             } description: {
-                Text(model.isScanning ? "Une autre analyse est en cours. Patiente quelques instants." : "Lance l’analyse pour voir ce qui peut être nettoyé.")
+                Text(model.isScanning ? String(localized: "Une autre analyse est en cours. Patiente quelques instants.") : String(localized: "Lance l’analyse pour voir ce qui peut être nettoyé."))
             } actions: {
                 Button("Analyser") { model.scan(page) }
                     .buttonStyle(.borderedProminent)
@@ -152,8 +152,8 @@ struct ModuleView: View {
                 let count = model.results[page]?.count ?? 0
                 let selected = model.selectedItems(page).count
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(model.trashListingDenied ? "\(count) élément(s) mis par Épure" : "\(count) élément(s) dans la corbeille").font(.headline)
-                    Text(selected > 0 ? "\(selected) coché(s) à remettre en place" : count > 0 ? "\(formatBytes(model.totalSize(page))) récupérables\(model.trashListingDenied ? " au moins" : "")" : "Le reste du contenu n’est pas visible")
+                    Text(model.trashListingDenied ? String(localized: "\(count) élément(s) mis par Épure") : String(localized: "\(count) élément(s) dans la corbeille")).font(.headline)
+                    Text(selected > 0 ? String(localized: "\(selected) coché(s) à remettre en place") : count > 0 ? (model.trashListingDenied ? String(localized: "Au moins \(formatBytes(model.totalSize(page))) récupérables") : String(localized: "\(formatBytes(model.totalSize(page))) récupérables")) : String(localized: "Le reste du contenu n’est pas visible"))
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -166,7 +166,7 @@ struct ModuleView: View {
                 Button("Ouvrir dans le Finder") { model.openTrash() }
                     .controlSize(.large)
                 Button(role: .destructive) { model.pending = .emptyTrash } label: {
-                    Label(model.isEmptyingTrash ? "Vidage…" : "Vider la corbeille", systemImage: "trash.slash")
+                    Label(model.isEmptyingTrash ? String(localized: "Vidage…") : String(localized: "Vider la corbeille"), systemImage: "trash.slash")
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(.red)
@@ -175,13 +175,13 @@ struct ModuleView: View {
             } else {
                 let count = model.selectedItems(page).count
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(count == 0 ? "Rien de sélectionné" : "\(count) élément(s) sélectionné(s)").font(.headline)
-                    Text(count == 0 ? "Coche ce que tu veux supprimer" : "\(formatBytes(model.selectedSize(page))) à libérer")
+                    Text(count == 0 ? String(localized: "Rien de sélectionné") : String(localized: "\(count) élément(s) sélectionné(s)")).font(.headline)
+                    Text(count == 0 ? String(localized: "Coche ce que tu veux supprimer") : String(localized: "\(formatBytes(model.selectedSize(page))) à libérer"))
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button { model.pending = .moveToTrash(page) } label: {
-                    Label(page == .apps ? "Désinstaller" : "Mettre à la corbeille", systemImage: "trash")
+                    Label(page == .apps ? String(localized: "Désinstaller") : String(localized: "Mettre à la corbeille"), systemImage: "trash")
                         .padding(.horizontal, 6)
                 }
                 .buttonStyle(.borderedProminent)
@@ -264,7 +264,7 @@ private struct ItemRow: View {
         .contextMenu {
             Button("Afficher dans le Finder") { model.revealInFinder(item.url) }
             if selectable {
-                Button(model.isSelected(item) ? "Décocher" : "Cocher") { model.toggle(item) }
+                Button(model.isSelected(item) ? String(localized: "Décocher") : String(localized: "Cocher")) { model.toggle(item) }
             }
         }
     }

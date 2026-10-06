@@ -20,20 +20,20 @@ final class AppModel: ObservableObject {
 
         var title: String {
             switch self {
-            case .moveToTrash(.apps): "Désinstaller les applications sélectionnées ?"
-            case .moveToTrash: "Mettre la sélection à la corbeille ?"
-            case .cleanJunk: "Nettoyer les fichiers inutiles ?"
-            case .emptyTrash: "Vider la corbeille ?"
-            case .quitApp(_, let name): "Quitter \(name) ?"
+            case .moveToTrash(.apps): String(localized: "Désinstaller les applications sélectionnées ?")
+            case .moveToTrash: String(localized: "Mettre la sélection à la corbeille ?")
+            case .cleanJunk: String(localized: "Nettoyer les fichiers inutiles ?")
+            case .emptyTrash: String(localized: "Vider la corbeille ?")
+            case .quitApp(_, let name): String(localized: "Quitter \(name) ?")
             }
         }
 
         var confirmTitle: String {
             switch self {
-            case .moveToTrash(.apps): "Désinstaller"
-            case .moveToTrash, .cleanJunk: "Mettre à la corbeille"
-            case .emptyTrash: "Vider la corbeille"
-            case .quitApp: "Quitter"
+            case .moveToTrash(.apps): String(localized: "Désinstaller")
+            case .moveToTrash, .cleanJunk: String(localized: "Mettre à la corbeille")
+            case .emptyTrash: String(localized: "Vider la corbeille")
+            case .quitApp: String(localized: "Quitter")
             }
         }
     }
@@ -43,8 +43,8 @@ final class AppModel: ObservableObject {
 
         var title: String {
             switch self {
-            case .emptyTrash: "Vider la corbeille"
-            case .openAutomationSettings: "Ouvrir les Réglages"
+            case .emptyTrash: String(localized: "Vider la corbeille")
+            case .openAutomationSettings: String(localized: "Ouvrir les Réglages")
             }
         }
     }
@@ -113,7 +113,7 @@ final class AppModel: ObservableObject {
         guard !isScanning else { return }
         scanningPage = target
         progressFraction = nil
-        progressMessage = "Préparation…"
+        progressMessage = String(localized: "Préparation…")
         expandedItemIDs.removeAll()
         trashed = trashed.filter { FileManager.default.fileExists(atPath: $0.key) }
         let options = ScanOptions(
@@ -218,12 +218,12 @@ final class AppModel: ObservableObject {
     }
 
     func dateLabel(_ item: ScanItem) -> String {
-        guard let date = item.date else { return item.kind == .apps ? "Jamais ouverte ou date inconnue" : "" }
+        guard let date = item.date else { return item.kind == .apps ? String(localized: "Jamais ouverte ou date inconnue") : "" }
         let text = date.formatted(date: .abbreviated, time: .omitted)
         return switch item.kind {
-        case .apps: "Ouverte le \(text)"
-        case .trash: "Jetée le \(text)"
-        default: "Modifiée le \(text)"
+        case .apps: String(localized: "Ouverte le \(text)")
+        case .trash: String(localized: "Jetée le \(text)")
+        default: String(localized: "Modifiée le \(text)")
         }
     }
 
@@ -264,7 +264,7 @@ final class AppModel: ObservableObject {
             let destination = URL(fileURLWithPath: origin)
             do {
                 guard !manager.fileExists(atPath: destination.path) else {
-                    failures.append("\(item.name) (un élément du même nom existe déjà)")
+                    failures.append(String(localized: "\(item.name) (un élément du même nom existe déjà)"))
                     continue
                 }
                 try manager.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -281,9 +281,9 @@ final class AppModel: ObservableObject {
         for page in [Page.junk, .largeFiles, .duplicates, .apps, .startup] { results[page] = nil }
         homeScanned = false
         if failures.isEmpty {
-            notice = Notice(text: "\(restored) élément(s) remis à leur place.")
+            notice = Notice(text: String(localized: "\(restored) élément(s) remis à leur place."))
         } else {
-            notice = Notice(text: "Impossible de remettre : \(failures.joined(separator: ", ")).", isError: true)
+            notice = Notice(text: String(localized: "Impossible de remettre : \(failures.joined(separator: ", "))."), isError: true)
         }
     }
 
@@ -292,21 +292,21 @@ final class AppModel: ObservableObject {
     func message(for pending: Pending) -> String {
         switch pending {
         case .moveToTrash(let page):
-            var parts = ["\(selectedItems(page).count) élément(s), \(formatBytes(selectedSize(page))). Tu pourras les récupérer dans la corbeille tant qu’elle n’est pas vidée."]
+            var parts = [String(localized: "\(selectedItems(page).count) élément(s), \(formatBytes(selectedSize(page))). Tu pourras les récupérer dans la corbeille tant qu’elle n’est pas vidée.")]
             let relatedCount = selectedItems(page).reduce(0) { $0 + includedRelated($1).count }
-            if relatedCount > 0 { parts.append("\(relatedCount) fichier(s) lié(s) aux apps partent avec elles.") }
-            if page == .startup { parts.append("Ces programmes seront aussi arrêtés tout de suite.") }
+            if relatedCount > 0 { parts.append(String(localized: "\(relatedCount) fichier(s) lié(s) aux apps partent avec elles.")) }
+            if page == .startup { parts.append(String(localized: "Ces programmes seront aussi arrêtés tout de suite.")) }
             return parts.joined(separator: " ")
         case .cleanJunk:
-            return "\(selectedItems(.junk).count) dossier(s) de fichiers temporaires, \(formatBytes(selectedSize(.junk))). Les apps les recréeront si besoin."
+            return String(localized: "\(selectedItems(.junk).count) dossier(s) de fichiers temporaires, \(formatBytes(selectedSize(.junk))). Les apps les recréeront si besoin.")
         case .emptyTrash:
             if trashListingDenied {
-                return "Toute la corbeille sera vidée par le Finder, y compris ce qu’Épure ne peut pas afficher. Cette action est irréversible. La première fois, macOS te demandera d’autoriser Épure à piloter le Finder."
+                return String(localized: "Toute la corbeille sera vidée par le Finder, y compris ce qu’Épure ne peut pas afficher. Cette action est irréversible. La première fois, macOS te demandera d’autoriser Épure à piloter le Finder.")
             }
-            let size = results[.trash] == nil ? "" : " (\(formatBytes(totalSize(.trash))))"
-            return "Tout ce qui est dans la corbeille\(size) sera supprimé définitivement. Cette action est irréversible."
+            let size = results[.trash] == nil ? "" : String(localized: " (\(formatBytes(totalSize(.trash))))")
+            return String(localized: "Tout ce qui est dans la corbeille\(size) sera supprimé définitivement. Cette action est irréversible.")
         case .quitApp(_, let name):
-            return "\(name) va se fermer normalement. S’il y a un document non enregistré, l’app te demandera quoi faire."
+            return String(localized: "\(name) va se fermer normalement. S’il y a un document non enregistré, l’app te demandera quoi faire.")
         }
     }
 
@@ -317,9 +317,9 @@ final class AppModel: ObservableObject {
         case .emptyTrash: emptyTrash()
         case .quitApp(let pid, let name):
             if NSRunningApplication(processIdentifier: pid)?.terminate() == true {
-                notice = Notice(text: "Demande de fermeture envoyée à \(name).")
+                notice = Notice(text: String(localized: "Demande de fermeture envoyée à \(name)."))
             } else {
-                notice = Notice(text: "\(name) n’a pas pu être quittée.", isError: true)
+                notice = Notice(text: String(localized: "\(name) n’a pas pu être quittée."), isError: true)
             }
         }
     }
@@ -355,14 +355,14 @@ final class AppModel: ObservableObject {
             results[.trash] = nil
             let freed = removed.reduce(Int64(0)) { $0 + (sizes[$1.id] ?? 0) }
             if automationDenied {
-                notice = Notice(text: "Certains éléments sont protégés : Épure a besoin du Finder pour les retirer. Active « Finder » pour Épure dans Réglages Système → Confidentialité → Automatisation, puis réessaie.", isError: true, action: .openAutomationSettings)
+                notice = Notice(text: String(localized: "Certains éléments sont protégés : Épure a besoin du Finder pour les retirer. Active « Finder » pour Épure dans Réglages Système → Confidentialité → Automatisation, puis réessaie."), isError: true, action: .openAutomationSettings)
             } else if removed.count < chosen.count {
                 let names = chosen.filter { !removedIDs.contains($0.id) }.map(\.name)
                 let list = names.prefix(3).joined(separator: ", ") + (names.count > 3 ? "…" : "")
                 let reason = errorText.map { " : \($0)" } ?? ""
-                notice = Notice(text: "\(names.count) élément(s) protégés par macOS n’ont pas pu être déplacés (\(list))\(reason)", isError: true)
+                notice = Notice(text: String(localized: "\(names.count) élément(s) protégés par macOS n’ont pas pu être déplacés (\(list))\(reason)"), isError: true)
             } else {
-                notice = Notice(text: "\(formatBytes(freed)) mis à la corbeille. Vide-la pour récupérer l’espace.", action: .emptyTrash)
+                notice = Notice(text: String(localized: "\(formatBytes(freed)) mis à la corbeille. Vide-la pour récupérer l’espace."), action: .emptyTrash)
             }
         }
     }
@@ -454,7 +454,7 @@ final class AppModel: ObservableObject {
             isEmptyingTrash = false
             disk = DiskScanner.diskSpace()
             if outcome.automationDenied {
-                notice = Notice(text: "Épure n’a pas l’autorisation de piloter le Finder pour vider la corbeille. Active « Finder » pour Épure dans Réglages Système → Confidentialité → Automatisation.", isError: true, action: .openAutomationSettings)
+                notice = Notice(text: String(localized: "Épure n’a pas l’autorisation de piloter le Finder pour vider la corbeille. Active « Finder » pour Épure dans Réglages Système → Confidentialité → Automatisation."), isError: true, action: .openAutomationSettings)
                 return
             }
             let manager = FileManager.default
@@ -462,10 +462,10 @@ final class AppModel: ObservableObject {
             results[.trash] = (results[.trash] ?? []).filter { manager.fileExists(atPath: $0.url.path) }
             selections[.trash] = []
             if outcome.failures > 0 {
-                notice = Notice(text: listingDenied ? "Le Finder n’a pas pu vider la corbeille. Essaie depuis le Dock (clic droit sur la corbeille)." : "\(outcome.failures) élément(s) n’ont pas pu être supprimés : ils sont protégés ou en cours d’utilisation.", isError: true)
+                notice = Notice(text: listingDenied ? String(localized: "Le Finder n’a pas pu vider la corbeille. Essaie depuis le Dock (clic droit sur la corbeille).") : String(localized: "\(outcome.failures) élément(s) n’ont pas pu être supprimés : ils sont protégés ou en cours d’utilisation."), isError: true)
             } else {
                 let freed = max(0, (disk?.free ?? 0) - before)
-                notice = Notice(text: freed > 0 ? "Corbeille vidée : \(formatBytes(freed)) récupérés." : "Corbeille vidée.")
+                notice = Notice(text: freed > 0 ? String(localized: "Corbeille vidée : \(formatBytes(freed)) récupérés.") : String(localized: "Corbeille vidée."))
             }
         }
     }

@@ -21,9 +21,9 @@ final class FolderAccessManager: ObservableObject {
     init() {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         permissions = [
-            FolderAccessPermission(id: "desktop", title: "Bureau", path: "\(home)/Desktop", icon: "menubar.dock.rectangle"),
-            FolderAccessPermission(id: "documents", title: "Documents", path: "\(home)/Documents", icon: "doc"),
-            FolderAccessPermission(id: "downloads", title: "Téléchargements", path: "\(home)/Downloads", icon: "arrow.down.circle")
+            FolderAccessPermission(id: "desktop", title: String(localized: "Bureau"), path: "\(home)/Desktop", icon: "menubar.dock.rectangle"),
+            FolderAccessPermission(id: "documents", title: String(localized: "Documents"), path: "\(home)/Documents", icon: "doc"),
+            FolderAccessPermission(id: "downloads", title: String(localized: "Téléchargements"), path: "\(home)/Downloads", icon: "arrow.down.circle")
         ]
         isPresented = !UserDefaults.standard.bool(forKey: Self.completedKey)
     }
@@ -129,7 +129,7 @@ struct FolderAccessOnboarding: View {
                         .buttonStyle(.borderedProminent)
                         .keyboardShortcut(.defaultAction)
                 } else {
-                    Button(manager.isRequesting ? "Demande en cours…" : "Autoriser l’accès") { manager.requestAccess() }
+                    Button(manager.isRequesting ? String(localized: "Demande en cours…") : String(localized: "Autoriser l’accès")) { manager.requestAccess() }
                         .buttonStyle(.borderedProminent)
                         .keyboardShortcut(.defaultAction)
                         .disabled(manager.isRequesting)

@@ -7,8 +7,80 @@ struct EpureApp: App {
         WindowGroup {
             ContentView()
                 .frame(minWidth: 900, minHeight: 600)
+                .environment(\.locale, appLocale)
         }
         .windowToolbarStyle(.unified)
+
+        Settings {
+            LanguageSettings()
+        }
+    }
+}
+
+/// Langue de l’interface. Sans choix explicite, macOS prend la première langue préférée
+/// de l’utilisateur que l’app sait parler, sinon le français (CFBundleDevelopmentRegion).
+/// Un choix explicite est mémorisé dans les préférences de l’app (clé AppleLanguages).
+enum LanguagePreference {
+    private static let key = "AppleLanguages"
+
+    /// Langues disponibles = dossiers .lproj présents dans l’app : en ajouter un suffit.
+    static var available: [String] { Bundle.main.localizations.filter { $0 != "Base" }.sorted() }
+
+    /// Choix mémorisé, ou "" pour « automatique ».
+    static var stored: String {
+        let domain = UserDefaults.standard.persistentDomain(forName: Bundle.main.bundleIdentifier ?? "") ?? [:]
+        guard let first = (domain[key] as? [String])?.first else { return "" }
+        return available.first { first.hasPrefix($0) } ?? ""
+    }
+
+    /// Nom de chaque langue écrit dans cette langue (« English », « Français »), comme le fait macOS.
+    static func name(of code: String) -> String {
+        let locale = Locale(identifier: code)
+        return locale.localizedString(forLanguageCode: code)?.capitalized(with: locale) ?? code
+    }
+
+    static func save(_ code: String) {
+        if code.isEmpty { UserDefaults.standard.removeObject(forKey: key) }
+        else { UserDefaults.standard.set([code], forKey: key) }
+    }
+
+    static func relaunch() {
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.createsNewApplicationInstance = true
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration) { _, _ in
+            DispatchQueue.main.async { NSApp.terminate(nil) }
+        }
+    }
+}
+
+struct LanguageSettings: View {
+    @State private var choice = LanguagePreference.stored
+    @State private var askRelaunch = false
+
+    var body: some View {
+        Form {
+            Picker("Langue de l’interface", selection: $choice) {
+                Text("Automatique (langue de macOS)").tag("")
+                ForEach(LanguagePreference.available, id: \.self) { code in
+                    Text(LanguagePreference.name(of: code)).tag(code)
+                }
+            }
+            .onChange(of: choice) {
+                LanguagePreference.save(choice)
+                askRelaunch = true
+            }
+            Text("La nouvelle langue s’applique au prochain lancement d’Épure.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding(20)
+        .frame(width: 440)
+        .alert("Relancer Épure maintenant ?", isPresented: $askRelaunch) {
+            Button("Relancer") { LanguagePreference.relaunch() }
+            Button("Plus tard", role: .cancel) { }
+        } message: {
+            Text("La nouvelle langue sera utilisée dès que l’app aura redémarré.")
+        }
     }
 }
 
@@ -22,10 +94,10 @@ enum Safety {
 
     var text: String {
         switch self {
-        case .safe: "Sans risque"
-        case .check: "À vérifier avant de supprimer"
-        case .careful: "À manier avec prudence"
-        case .permanent: "Suppression définitive"
+        case .safe: String(localized: "Sans risque")
+        case .check: String(localized: "À vérifier avant de supprimer")
+        case .careful: String(localized: "À manier avec prudence")
+        case .permanent: String(localized: "Suppression définitive")
         }
     }
 
@@ -54,16 +126,16 @@ enum Page: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .home: "Accueil"
-        case .performance: "Performances"
-        case .security: "Sécurité"
-        case .junk: "Fichiers inutiles"
-        case .largeFiles: "Gros fichiers"
-        case .duplicates: "Doublons"
-        case .mail: "Boîte mail"
-        case .apps: "Applications"
-        case .startup: "Démarrage"
-        case .trash: "Corbeille"
+        case .home: String(localized: "Accueil")
+        case .performance: String(localized: "Performances")
+        case .security: String(localized: "Sécurité")
+        case .junk: String(localized: "Fichiers inutiles")
+        case .largeFiles: String(localized: "Gros fichiers")
+        case .duplicates: String(localized: "Doublons")
+        case .mail: String(localized: "Boîte mail")
+        case .apps: String(localized: "Applications")
+        case .startup: String(localized: "Démarrage")
+        case .trash: String(localized: "Corbeille")
         }
     }
 
@@ -84,16 +156,16 @@ enum Page: String, CaseIterable, Identifiable, Sendable {
 
     var explanation: String {
         switch self {
-        case .home: "Vue d’ensemble de ton Mac."
-        case .security: "Vérifie les protections de macOS, les programmes qui se lancent tout seuls et tes fichiers, avec un antivirus."
-        case .performance: "Utilisation du processeur et de la mémoire vive, en direct. Tu vois quelles apps ralentissent ton Mac et tu peux les quitter."
-        case .junk: "Fichiers temporaires que les apps recréent toutes seules quand elles en ont besoin, et vieux journaux d’activité. Les supprimer est sans risque : ceux d’Apple ne sont pas cochés par prudence."
-        case .largeFiles: "Les fichiers les plus lourds de tes dossiers Téléchargements, Documents et Bureau. Vérifie chacun avant de le jeter."
-        case .duplicates: "Fichiers présents en plusieurs exemplaires identiques. Seules les copies sont listées : le fichier le plus ancien est toujours gardé."
-        case .mail: "Repère ce qui encombre ta boîte de réception (newsletters, vieux messages, pièces jointes lourdes…) dans tous les comptes de l’app Mail. Rien ne bouge sans ton accord."
-        case .apps: "Désinstalle une app avec les fichiers qu’elle a laissés sur ton Mac. Les apps d’Apple ne sont pas proposées."
-        case .startup: "Petits programmes lancés à l’ouverture de session. Retirer ceux que tu n’utilises plus peut accélérer le démarrage."
-        case .trash: "Ce que tu as déjà jeté. Vider la corbeille libère l’espace pour de bon."
+        case .home: String(localized: "Vue d’ensemble de ton Mac.")
+        case .security: String(localized: "Vérifie les protections de macOS, les programmes qui se lancent tout seuls et tes fichiers, avec un antivirus.")
+        case .performance: String(localized: "Utilisation du processeur et de la mémoire vive, en direct. Tu vois quelles apps ralentissent ton Mac et tu peux les quitter.")
+        case .junk: String(localized: "Fichiers temporaires que les apps recréent toutes seules quand elles en ont besoin, et vieux journaux d’activité. Les supprimer est sans risque : ceux d’Apple ne sont pas cochés par prudence.")
+        case .largeFiles: String(localized: "Les fichiers les plus lourds de tes dossiers Téléchargements, Documents et Bureau. Vérifie chacun avant de le jeter.")
+        case .duplicates: String(localized: "Fichiers présents en plusieurs exemplaires identiques. Seules les copies sont listées : le fichier le plus ancien est toujours gardé.")
+        case .mail: String(localized: "Repère ce qui encombre ta boîte de réception (newsletters, vieux messages, pièces jointes lourdes…) dans tous les comptes de l’app Mail. Rien ne bouge sans ton accord.")
+        case .apps: String(localized: "Désinstalle une app avec les fichiers qu’elle a laissés sur ton Mac. Les apps d’Apple ne sont pas proposées.")
+        case .startup: String(localized: "Petits programmes lancés à l’ouverture de session. Retirer ceux que tu n’utilises plus peut accélérer le démarrage.")
+        case .trash: String(localized: "Ce que tu as déjà jeté. Vider la corbeille libère l’espace pour de bon.")
         }
     }
 
@@ -109,12 +181,12 @@ enum Page: String, CaseIterable, Identifiable, Sendable {
     var emptyMessage: String {
         switch self {
         case .home, .performance, .security, .mail: ""
-        case .junk: "Aucun fichier inutile trouvé."
-        case .largeFiles: "Aucun fichier ne dépasse la taille choisie."
-        case .duplicates: "Aucun doublon trouvé."
-        case .apps: "Aucune application tierce trouvée."
-        case .startup: "Aucun programme ne se lance à l’ouverture de session."
-        case .trash: "La corbeille est vide."
+        case .junk: String(localized: "Aucun fichier inutile trouvé.")
+        case .largeFiles: String(localized: "Aucun fichier ne dépasse la taille choisie.")
+        case .duplicates: String(localized: "Aucun doublon trouvé.")
+        case .apps: String(localized: "Aucune application tierce trouvée.")
+        case .startup: String(localized: "Aucun programme ne se lance à l’ouverture de session.")
+        case .trash: String(localized: "La corbeille est vide.")
         }
     }
 }
@@ -126,10 +198,23 @@ enum SortOrder: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .size: "Taille"
-        case .name: "Nom"
-        case .date: "Ancienneté"
+        case .size: String(localized: "Taille")
+        case .name: String(localized: "Nom")
+        case .date: String(localized: "Ancienneté")
         }
+    }
+}
+
+/// Langue réellement affichée par l’app + région de l’utilisateur : les dates suivent l’interface,
+/// les formats (ordre jour/mois, séparateurs) suivent les réglages régionaux de macOS.
+let appLocale: Locale = {
+    let language = Bundle.main.preferredLocalizations.first ?? "fr"
+    return Locale(identifier: Locale.current.region.map { "\(language)_\($0.identifier)" } ?? language)
+}()
+
+extension Date {
+    func formatted(date: Date.FormatStyle.DateStyle, time: Date.FormatStyle.TimeStyle) -> String {
+        formatted(Date.FormatStyle(date: date, time: time).locale(appLocale))
     }
 }
 
@@ -211,6 +296,12 @@ private struct Sidebar: View {
                     Text("\(formatBytes(disk.free)) libres sur \(formatBytes(disk.total))")
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                    SettingsLink {
+                        Label("Langue", systemImage: "globe")
+                    }
+                    .buttonStyle(.borderless)
+                    .font(.caption)
+                    .help("Choisir la langue d’Épure")
                 }
                 .padding(12)
             }

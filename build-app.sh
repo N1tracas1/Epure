@@ -17,6 +17,11 @@ swiftc -parse-as-library \
 cp "$PROJECT_ROOT/Info.plist" "$APP_BUNDLE/Contents/Info.plist"
 mkdir -p "$APP_BUNDLE/Contents/Resources"
 cp "$PROJECT_ROOT/Resources/AppIcon.icns" "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
+# Traductions : un dossier <langue>.lproj par langue (voir README, « Langues »).
+for lproj in "$PROJECT_ROOT"/Resources/*.lproj; do
+  rm -rf "$APP_BUNDLE/Contents/Resources/$(basename "$lproj")"
+  cp -R "$lproj" "$APP_BUNDLE/Contents/Resources/"
+done
 xattr -cr "$APP_BUNDLE"
 # Signature stable : sans elle, macOS voit chaque recompilation comme une nouvelle app
 # et redemande toutes les autorisations (dossiers, Finder, accès complet au disque).
