@@ -24,11 +24,12 @@ Le script signe l’app avec le certificat « Apple Development » de Xcode s’
 | Fichiers inutiles | Caches de `~/Library/Caches` et `~/.cache` (avec le vrai nom de l’app) + journaux de plus de 30 jours et 20 Mo. Cochés d’office : caches d’apps tierces fermées. Jamais cochés : caches d’Apple, d’apps ouvertes, et `~/.cache` (modèles Hugging Face, uv… longs à retélécharger). | Sans risque |
 | Gros fichiers | Fichiers au-dessus d’un seuil réglable (100 Mo à 5 Go) dans Téléchargements, Documents et Bureau. | À vérifier |
 | Doublons | Copies identiques (SHA-256) au-dessus d’un seuil réglable ; le plus ancien est gardé. | À vérifier |
+| Boîte mail | Boîte de réception de tous les comptes de l’app Mail : newsletters (en-tête List-Unsubscribe), non lus de plus de 30 jours, messages de 1 Mo ou plus, messages de plus d’un an, doublons possibles. Recherche, tri, puis archiver, mettre à la corbeille de Mail ou ouvrir la page de désinscription — chaque fois après un récapitulatif. Ne lit jamais le contenu, n’envoie jamais de message, ne supprime rien définitivement. | À vérifier |
 | Applications | Apps tierces avec leurs fichiers laissés dans `~/Library`, chacun décochable ; date de dernière ouverture. Apps Apple exclues. Les apps protégées (installeur, App Store) sont retirées via le Finder, qui demande le mot de passe si besoin. | À vérifier |
 | Démarrage | Agents de `~/Library/LaunchAgents` ; arrêtés (`launchctl bootout`) avant d’être retirés. | Prudence |
 | Corbeille | macOS interdit aux apps de lister la corbeille : Épure affiche ce qu’il y a mis lui-même (et peut le remettre à sa place). « Vider la corbeille » passe par le Finder. Avec l’« Accès complet au disque », tout le contenu est visible. | Définitif |
 
-Autorisations macOS : Bureau/Documents/Téléchargements (demandées au premier lancement) ; « Automatisation → Finder » (demandée la première fois qu’Épure vide la corbeille ou retire une app protégée) ; « Accès complet au disque » facultatif.
+Autorisations macOS : Bureau/Documents/Téléchargements (demandées au premier lancement) ; « Automatisation → Finder » (demandée la première fois qu’Épure vide la corbeille ou retire une app protégée) ; « Automatisation → Mail » (demandée à la première analyse de la boîte mail) ; « Accès complet au disque » facultatif.
 
 Règles de sécurité : rien n’est supprimé sans sélection et confirmation ; tout passe par la corbeille, sauf le vidage de la corbeille. Chaque ligne a un bouton « Afficher dans le Finder ». Les seuils et le tri (taille, nom, ancienneté) sont mémorisés.
 
@@ -41,6 +42,9 @@ Règles de sécurité : rien n’est supprimé sans sélection et confirmation ;
 - `SecurityChecks.swift` : protections de macOS et vérification des signatures
 - `ClamAV.swift` : installation, signatures et analyse antivirus
 - `SecurityView.swift` : écran Sécurité
+- `MailCleaner.swift` : analyse et actions sur la boîte mail via l’app Mail (AppleScript), règles de classement
+- `MailView.swift` : écran Boîte mail
+- `scripts/test-mail-rules.swift` : test des règles de classement mail (`swiftc -parse-as-library -o /tmp/t scripts/test-mail-rules.swift Sources/Epure/MailCleaner.swift && /tmp/t`)
 - `HomeView.swift`, `ModuleView.swift`, `PerformanceView.swift` : écrans
 - `FolderAccessOnboarding.swift` : demande d’accès aux dossiers au premier lancement
 - `scripts/make-icon.swift` : génère `Resources/AppIcon.icns`

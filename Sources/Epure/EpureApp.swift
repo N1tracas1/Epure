@@ -48,7 +48,7 @@ enum Safety {
 }
 
 enum Page: String, CaseIterable, Identifiable, Sendable {
-    case home, performance, security, junk, largeFiles, duplicates, apps, startup, trash
+    case home, performance, security, junk, largeFiles, duplicates, mail, apps, startup, trash
 
     var id: String { rawValue }
 
@@ -60,6 +60,7 @@ enum Page: String, CaseIterable, Identifiable, Sendable {
         case .junk: "Fichiers inutiles"
         case .largeFiles: "Gros fichiers"
         case .duplicates: "Doublons"
+        case .mail: "Boîte mail"
         case .apps: "Applications"
         case .startup: "Démarrage"
         case .trash: "Corbeille"
@@ -74,6 +75,7 @@ enum Page: String, CaseIterable, Identifiable, Sendable {
         case .junk: "sparkles"
         case .largeFiles: "archivebox"
         case .duplicates: "doc.on.doc"
+        case .mail: "envelope"
         case .apps: "square.grid.2x2"
         case .startup: "power"
         case .trash: "trash"
@@ -88,6 +90,7 @@ enum Page: String, CaseIterable, Identifiable, Sendable {
         case .junk: "Fichiers temporaires que les apps recréent toutes seules quand elles en ont besoin, et vieux journaux d’activité. Les supprimer est sans risque : ceux d’Apple ne sont pas cochés par prudence."
         case .largeFiles: "Les fichiers les plus lourds de tes dossiers Téléchargements, Documents et Bureau. Vérifie chacun avant de le jeter."
         case .duplicates: "Fichiers présents en plusieurs exemplaires identiques. Seules les copies sont listées : le fichier le plus ancien est toujours gardé."
+        case .mail: "Repère ce qui encombre ta boîte de réception (newsletters, vieux messages, pièces jointes lourdes…) dans tous les comptes de l’app Mail. Rien ne bouge sans ton accord."
         case .apps: "Désinstalle une app avec les fichiers qu’elle a laissés sur ton Mac. Les apps d’Apple ne sont pas proposées."
         case .startup: "Petits programmes lancés à l’ouverture de session. Retirer ceux que tu n’utilises plus peut accélérer le démarrage."
         case .trash: "Ce que tu as déjà jeté. Vider la corbeille libère l’espace pour de bon."
@@ -97,7 +100,7 @@ enum Page: String, CaseIterable, Identifiable, Sendable {
     var safety: Safety {
         switch self {
         case .home, .performance, .security, .junk: .safe
-        case .largeFiles, .duplicates, .apps: .check
+        case .largeFiles, .duplicates, .mail, .apps: .check
         case .startup: .careful
         case .trash: .permanent
         }
@@ -105,7 +108,7 @@ enum Page: String, CaseIterable, Identifiable, Sendable {
 
     var emptyMessage: String {
         switch self {
-        case .home, .performance, .security: ""
+        case .home, .performance, .security, .mail: ""
         case .junk: "Aucun fichier inutile trouvé."
         case .largeFiles: "Aucun fichier ne dépasse la taille choisie."
         case .duplicates: "Aucun doublon trouvé."
@@ -138,6 +141,7 @@ struct ContentView: View {
     @StateObject private var model = AppModel()
     @StateObject private var monitor = SystemMonitor()
     @StateObject private var clamAV = ClamAVManager()
+    @StateObject private var mailCleaner = MailCleaner()
     @StateObject private var folderAccess = FolderAccessManager()
 
     var body: some View {
@@ -150,6 +154,7 @@ struct ContentView: View {
                 case .home: HomeView(model: model, monitor: monitor)
                 case .performance: PerformanceView(monitor: monitor, model: model)
                 case .security: SecurityView(clamAV: clamAV, model: model)
+                case .mail: MailView(cleaner: mailCleaner)
                 default: ModuleView(model: model, page: model.page)
                 }
             }
@@ -188,6 +193,7 @@ private struct Sidebar: View {
                 row(.junk)
                 row(.largeFiles)
                 row(.duplicates)
+                row(.mail)
             }
             Section("Applications") {
                 row(.apps)

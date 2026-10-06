@@ -21,13 +21,13 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.9</string>
+	<string>1.0</string>
 	<key>CFBundleVersion</key>
-	<string>10</string>
+	<string>11</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Épure demande au Finder de vider la corbeille, car macOS ne lui permet pas de la lire directement.</string>
+	<string>Épure pilote le Finder pour vider la corbeille, et l’app Mail pour analyser et ranger ta boîte de réception (sans jamais lire le contenu ni envoyer de message).</string>
 	<key>NSDesktopFolderUsageDescription</key>
 	<string>Épure analyse les gros fichiers présents sur votre Bureau, sans les modifier.</string>
 	<key>NSDocumentsFolderUsageDescription</key>
