@@ -24,7 +24,8 @@ enum LanguagePreference {
     private static let key = "AppleLanguages"
 
     /// Langues disponibles = dossiers .lproj présents dans l’app : en ajouter un suffit.
-    static var available: [String] { Bundle.main.localizations.filter { $0 != "Base" }.sorted() }
+    /// macOS cite chaque langue deux fois (Info.plist + dossier .lproj) : on dédoublonne.
+    static var available: [String] { Set(Bundle.main.localizations).subtracting(["Base"]).sorted() }
 
     /// Choix mémorisé, ou "" pour « automatique ».
     static var stored: String {
