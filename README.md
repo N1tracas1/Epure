@@ -60,12 +60,13 @@ Règles de sécurité : rien n’est supprimé sans sélection et confirmation ;
 - `AppModel.swift` : analyses, sélection, actions
 - `DiskScanner.swift` : scans du disque (en arrière-plan)
 - `SystemMonitor.swift` : mesures processeur / mémoire / processus
+- `SystemTools.swift` : lancement des outils du système (`osascript`, `ps`…) et ouverture des Réglages Système
 - `SecurityChecks.swift` : protections de macOS et vérification des signatures
 - `ClamAV.swift` : installation, signatures et analyse antivirus
 - `SecurityView.swift` : écran Sécurité
 - `MailCleaner.swift` : analyse et actions sur la boîte mail via l’app Mail (AppleScript), règles de classement
 - `MailView.swift` : écran Boîte mail
-- `scripts/test-mail-rules.swift` : test des règles de classement mail (`swiftc -parse-as-library -o /tmp/t scripts/test-mail-rules.swift Sources/Epure/MailCleaner.swift && /tmp/t`)
+- `scripts/test-mail-rules.swift` : test des règles de classement mail (`swiftc -parse-as-library -o /tmp/t scripts/test-mail-rules.swift Sources/Epure/MailCleaner.swift Sources/Epure/SystemTools.swift && /tmp/t`)
 - `HomeView.swift`, `ModuleView.swift`, `PerformanceView.swift` : écrans
 - `FolderAccessOnboarding.swift` : demande d’accès aux dossiers au premier lancement
 - `scripts/run-tests.sh` : lance tous les tests (règles mail, bilan antivirus, fichiers laissés par les apps, tri des téléchargements) et le contrôle des traductions

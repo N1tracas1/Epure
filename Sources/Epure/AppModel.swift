@@ -142,7 +142,7 @@ final class AppModel: ObservableObject {
     // MARK: - Analyse
 
     func scanIfNeeded(_ target: Page) {
-        guard ![.home, .performance, .security, .mail].contains(target), results[target] == nil, !isScanning else { return }
+        guard target.scansDisk, results[target] == nil, !isScanning else { return }
         scan(target)
     }
 
@@ -206,7 +206,7 @@ final class AppModel: ObservableObject {
     }
 
     func badge(for page: Page) -> Text? {
-        guard ![.home, .performance, .security, .mail].contains(page), let found = results[page], !found.isEmpty else { return nil }
+        guard page.scansDisk, let found = results[page], !found.isEmpty else { return nil }
         return page == .apps || page == .startup ? Text("\(found.count)") : Text(formatBytes(totalSize(page)))
     }
 
@@ -278,17 +278,12 @@ final class AppModel: ObservableObject {
         notice = nil
         switch action {
         case .emptyTrash: pending = .emptyTrash
-        case .openAutomationSettings:
-            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") {
-                NSWorkspace.shared.open(url)
-            }
+        case .openAutomationSettings: openSystemSettings("com.apple.preference.security?Privacy_Automation")
         }
     }
 
     func openFullDiskAccessSettings() {
-        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") {
-            NSWorkspace.shared.open(url)
-        }
+        openSystemSettings("com.apple.preference.security?Privacy_AllFiles")
     }
 
     func canRestore(_ item: ScanItem) -> Bool { validTrashed[item.url.path] != nil }
@@ -478,22 +473,13 @@ final class AppModel: ObservableObject {
             return output
         end run
         """
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-        process.arguments = ["-e", script] + urls.map(\.path)
-        let pipe = Pipe()
-        let errors = Pipe()
-        process.standardOutput = pipe
-        process.standardError = errors
-        do { try process.run() } catch { return ([:], false, error.localizedDescription) }
-        let output = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-        let errorOutput = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-        process.waitUntilExit()
-        if process.terminationStatus != 0 {
-            return ([:], errorOutput.contains("-1743"), errorOutput.trimmingCharacters(in: .whitespacesAndNewlines))
+        let result: ToolResult
+        do { result = try runTool("/usr/bin/osascript", ["-e", script] + urls.map(\.path)) } catch { return ([:], false, error.localizedDescription) }
+        if result.status != 0 {
+            return ([:], result.errors.contains("-1743"), result.errors.trimmingCharacters(in: .whitespacesAndNewlines))
         }
         // Une ligne par élément, dans l’ordre des arguments.
-        let lines = output.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        let lines = result.output.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
         var moved: [URL: URL] = [:]
         var denied = false
         var firstError: String?
@@ -511,18 +497,7 @@ final class AppModel: ObservableObject {
 
     /// Décharge un agent utilisateur via launchctl. Renvoie vrai s’il était chargé et a été arrêté.
     nonisolated private static func unloadLaunchAgent(_ plist: URL) -> Bool {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/launchctl")
-        process.arguments = ["bootout", "gui/\(getuid())", plist.path]
-        process.standardOutput = FileHandle.nullDevice
-        process.standardError = FileHandle.nullDevice
-        do {
-            try process.run()
-            process.waitUntilExit()
-            return process.terminationStatus == 0
-        } catch {
-            return false
-        }
+        (try? runTool("/bin/launchctl", ["bootout", "gui/\(getuid())", plist.path]))?.status == 0
     }
 
     private func emptyTrash() {
@@ -567,20 +542,8 @@ final class AppModel: ObservableObject {
 
     /// Demande au Finder de vider la corbeille. Renvoie le code d’erreur AppleScript (0 si réussi, -1743 si non autorisé).
     nonisolated private static func runFinderEmptyTrash() -> Int {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-        process.arguments = ["-e", "tell application \"Finder\" to empty trash"]
-        let errors = Pipe()
-        process.standardOutput = FileHandle.nullDevice
-        process.standardError = errors
-        do {
-            try process.run()
-            process.waitUntilExit()
-        } catch {
-            return -1
-        }
-        guard process.terminationStatus != 0 else { return 0 }
-        let message = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-        return message.contains("-1743") ? -1743 : -1
+        guard let result = try? runTool("/usr/bin/osascript", ["-e", "tell application \"Finder\" to empty trash"]) else { return -1 }
+        if result.status == 0 { return 0 }
+        return result.errors.contains("-1743") ? -1743 : -1
     }
 }

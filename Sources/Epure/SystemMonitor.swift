@@ -220,18 +220,9 @@ final class SystemMonitor: ObservableObject {
     }
 
     nonisolated private static func readProcesses() -> [ProcessUsage] {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/ps")
         // « time » : temps processeur cumulé ; l’usage instantané se déduit de deux mesures.
-        process.arguments = ["-Aeo", "pid=,time=,rss=,comm="]
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
-        do { try process.run() } catch { return [] }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        let output = String(decoding: data, as: UTF8.self)
-        return output.split(separator: "\n").compactMap { line in
+        guard let result = try? runTool("/bin/ps", ["-Aeo", "pid=,time=,rss=,comm="]) else { return [] }
+        return result.output.split(separator: "\n").compactMap { line in
             let fields = line.split(separator: " ", maxSplits: 3, omittingEmptySubsequences: true)
             guard fields.count == 4, let pid = Int32(fields[0]), let cpuTime = cpuSeconds(String(fields[1])),
                   let rss = Int64(fields[2]) else { return nil }

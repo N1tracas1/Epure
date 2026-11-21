@@ -10,7 +10,7 @@ SDK="$(xcrun --sdk macosx --show-sdk-path)"
 mkdir -p "$ROOT/build/ModuleCache"
 compile() { swiftc -parse-as-library -target arm64-apple-macosx14.0 -sdk "$SDK" -module-cache-path "$ROOT/build/ModuleCache" "$@"; }
 
-compile -o "$WORK/mail" "$ROOT/scripts/test-mail-rules.swift" "$ROOT/Sources/Epure/MailCleaner.swift"
+compile -o "$WORK/mail" "$ROOT/scripts/test-mail-rules.swift" "$ROOT/Sources/Epure/MailCleaner.swift" "$ROOT/Sources/Epure/SystemTools.swift"
 "$WORK/mail"
 
 compile -o "$WORK/clam" "$ROOT/scripts/test-clamav-tally.swift" "$ROOT/Sources/Epure/ClamAV.swift"

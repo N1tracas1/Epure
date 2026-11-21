@@ -215,16 +215,9 @@ enum SecurityChecks {
 
     /// Sortie de l’outil, ou nil s’il n’a pas pu répondre (lancement impossible ou réponse vide).
     private static func run(_ path: String, _ arguments: [String]) -> String? {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: path)
-        process.arguments = arguments
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = pipe
-        do { try process.run() } catch { return nil }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        let output = String(decoding: data, as: UTF8.self)
+        // Certains outils (spctl) répondent sur la sortie d’erreur : on lit les deux.
+        guard let result = try? runTool(path, arguments) else { return nil }
+        let output = result.output + result.errors
         return output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : output
     }
 }

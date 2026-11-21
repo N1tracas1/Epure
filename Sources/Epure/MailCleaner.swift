@@ -333,9 +333,7 @@ final class MailCleaner: ObservableObject {
     }
 
     func openAutomationSettings() {
-        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") {
-            NSWorkspace.shared.open(url)
-        }
+        openSystemSettings("com.apple.preference.security?Privacy_Automation")
     }
 
     // MARK: - AppleScript
@@ -467,23 +465,14 @@ final class MailCleaner: ObservableObject {
 
     /// Lance osascript ; -1743 = autorisation « Automatisation → Mail » refusée.
     nonisolated private static func osascript(_ script: String, _ arguments: [String]) -> (output: String, failure: Failure?) {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-        process.arguments = ["-e", script] + arguments
-        let output = Pipe()
-        let errors = Pipe()
-        process.standardOutput = output
-        process.standardError = errors
-        do { try process.run() } catch { return ("", .other(error.localizedDescription)) }
-        // Lire avant d’attendre la fin : une grosse boîte dépasse la capacité du tuyau.
-        let data = output.fileHandleForReading.readDataToEndOfFile()
-        let errorText = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-        process.waitUntilExit()
-        guard process.terminationStatus == 0 else {
+        let result: ToolResult
+        do { result = try runTool("/usr/bin/osascript", ["-e", script] + arguments) } catch { return ("", .other(error.localizedDescription)) }
+        guard result.status == 0 else {
+            let errorText = result.errors
             if errorText.contains("-1743") { return ("", .noPermission) }
             if errorText.contains("-1712") { return ("", .other(String(localized: "Mail a mis trop de temps à répondre (boîte très volumineuse ?). Réessaie, Mail sera peut-être plus rapide la deuxième fois."))) }
             return ("", .other(String(localized: "Mail n’a pas répondu correctement. Vérifie que Mail fonctionne, puis réessaie.")))
         }
-        return (String(decoding: data, as: UTF8.self).trimmingCharacters(in: .newlines), nil)
+        return (result.output.trimmingCharacters(in: .newlines), nil)
     }
 }

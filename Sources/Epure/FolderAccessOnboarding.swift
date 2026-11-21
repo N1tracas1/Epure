@@ -68,8 +68,7 @@ final class FolderAccessManager: ObservableObject {
     }
 
     func openPrivacySettings() {
-        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders") else { return }
-        NSWorkspace.shared.open(url)
+        openSystemSettings("com.apple.preference.security?Privacy_FilesAndFolders")
     }
 }
 

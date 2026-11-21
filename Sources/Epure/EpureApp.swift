@@ -187,6 +187,9 @@ enum Page: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    /// Rubrique qui analyse le disque (les autres ont leur propre écran).
+    var scansDisk: Bool { ![.home, .performance, .security, .mail].contains(self) }
+
     var safety: Safety {
         switch self {
         case .home, .performance, .security, .junk: .safe
