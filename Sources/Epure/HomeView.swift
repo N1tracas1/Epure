@@ -15,7 +15,7 @@ struct HomeView: View {
                     .font(.headline)
                     .padding(.top, 4)
                 LazyVGrid(columns: columns, spacing: 14) {
-                    ForEach([Page.junk, .largeFiles, .downloads, .developer, .duplicates, .apps, .startup, .trash]) { page in
+                    ForEach([Page.junk, .largeFiles, .downloads, .developer, .duplicates, .apps, .orphans, .startup, .trash]) { page in
                         ModuleCard(model: model, page: page)
                     }
                 }
@@ -155,7 +155,7 @@ private struct ModuleCard: View {
         case .junk: String(localized: "\(size) à libérer")
         case .largeFiles: String(localized: "\(found.count) fichier(s) · \(size)")
         case .duplicates: String(localized: "\(found.count) copie(s) · \(size)")
-        case .downloads, .developer: String(localized: "\(size) à vérifier")
+        case .downloads, .developer, .orphans: String(localized: "\(size) à vérifier")
         case .apps: String(localized: "\(found.count) apps installées")
         case .startup: String(localized: "\(found.count) programme(s) au démarrage")
         case .trash: String(localized: "\(size) dans la corbeille")

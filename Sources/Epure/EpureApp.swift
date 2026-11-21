@@ -129,10 +129,10 @@ enum Safety {
 }
 
 enum Page: String, CaseIterable, Identifiable, Sendable {
-    case home, performance, security, junk, largeFiles, duplicates, downloads, developer, mail, apps, startup, trash
+    case home, performance, security, junk, largeFiles, duplicates, downloads, developer, mail, apps, orphans, startup, trash
 
     /// Rubriques remplies par « Analyser mon Mac » sur l’accueil.
-    static let homeScan: [Page] = [.junk, .largeFiles, .downloads, .developer, .trash]
+    static let homeScan: [Page] = [.junk, .largeFiles, .downloads, .developer, .orphans, .trash]
 
     var id: String { rawValue }
 
@@ -148,6 +148,7 @@ enum Page: String, CaseIterable, Identifiable, Sendable {
         case .developer: String(localized: "Développement")
         case .mail: String(localized: "Boîte mail")
         case .apps: String(localized: "Applications")
+        case .orphans: String(localized: "Restes d’apps")
         case .startup: String(localized: "Démarrage")
         case .trash: String(localized: "Corbeille")
         }
@@ -165,6 +166,7 @@ enum Page: String, CaseIterable, Identifiable, Sendable {
         case .developer: "hammer"
         case .mail: "envelope"
         case .apps: "square.grid.2x2"
+        case .orphans: "puzzlepiece.extension"
         case .startup: "power"
         case .trash: "trash"
         }
@@ -182,6 +184,7 @@ enum Page: String, CaseIterable, Identifiable, Sendable {
         case .developer: String(localized: "Fichiers de travail de Xcode, des simulateurs et des gestionnaires de paquets (npm, Gradle, Cargo…), recréés automatiquement. Les archives Xcode et les dossiers node_modules ne sont pas cochés : vérifie avant de les jeter.")
         case .mail: String(localized: "Repère ce qui encombre ta boîte de réception (newsletters, vieux messages, pièces jointes lourdes…) dans tous les comptes de l’app Mail. Rien ne bouge sans ton accord.")
         case .apps: String(localized: "Désinstalle une app avec les fichiers qu’elle a laissés sur ton Mac. Les apps d’Apple ne sont pas proposées.")
+        case .orphans: String(localized: "Réglages et données laissés dans ta bibliothèque par des apps qui ne sont plus sur ton Mac. Rien n’est coché : vérifie chaque app, surtout si tu la ranges sur un disque externe.")
         case .startup: String(localized: "Petits programmes lancés à l’ouverture de session. Retirer ceux que tu n’utilises plus peut accélérer le démarrage.")
         case .trash: String(localized: "Ce que tu as déjà jeté. Vider la corbeille libère l’espace pour de bon.")
         }
@@ -193,7 +196,7 @@ enum Page: String, CaseIterable, Identifiable, Sendable {
     var safety: Safety {
         switch self {
         case .home, .performance, .security, .junk: .safe
-        case .largeFiles, .duplicates, .downloads, .developer, .mail, .apps: .check
+        case .largeFiles, .duplicates, .downloads, .developer, .mail, .apps, .orphans: .check
         case .startup: .careful
         case .trash: .permanent
         }
@@ -208,6 +211,7 @@ enum Page: String, CaseIterable, Identifiable, Sendable {
         case .downloads: String(localized: "Ton dossier Téléchargements est déjà bien rangé.")
         case .developer: String(localized: "Aucun fichier de développement à nettoyer.")
         case .apps: String(localized: "Aucune application tierce trouvée.")
+        case .orphans: String(localized: "Aucun reste d’app supprimée.")
         case .startup: String(localized: "Aucun programme ne se lance à l’ouverture de session.")
         case .trash: String(localized: "La corbeille est vide.")
         }
@@ -307,6 +311,7 @@ private struct Sidebar: View {
             }
             Section("Applications") {
                 row(.apps)
+                row(.orphans)
                 row(.startup)
             }
             Section {

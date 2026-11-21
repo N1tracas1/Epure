@@ -47,5 +47,17 @@ struct TestDiskRules {
             precondition(verdict(partial, used: old) == nil, "téléchargement en cours ou fichier caché : \(partial)")
         }
         print("Téléchargements : tous les tests passent.")
+
+        // Restes d’apps : quels éléments de ~/Library désignent une app tierce, et sous quel nom.
+        precondition(DiskScanner.bundleID(fromLibraryItem: "com.spotify.client.plist") == "com.spotify.client")
+        precondition(DiskScanner.bundleID(fromLibraryItem: "org.mozilla.firefox.savedState") == "org.mozilla.firefox")
+        precondition(DiskScanner.bundleID(fromLibraryItem: "com.exemple.app.binarycookies") == "com.exemple.app")
+        for ignored in ["com.apple.Safari.plist", "group.com.exemple.shared", "Spotify", "Google", ".GlobalPreferences.plist", "com.exemple", "ByHost"] {
+            precondition(DiskScanner.bundleID(fromLibraryItem: ignored) == nil, "ne désigne pas une app tierce : \(ignored)")
+        }
+        precondition(DiskScanner.appName(fromBundleID: "com.spotify.client") == "Spotify")
+        precondition(DiskScanner.appName(fromBundleID: "org.mozilla.firefox") == "Firefox")
+        precondition(DiskScanner.appName(fromBundleID: "com.microsoft.Word") == "Word")
+        print("Restes d’apps : tous les tests passent.")
     }
 }

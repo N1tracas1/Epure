@@ -318,3 +318,11 @@
 "Simulateurs" = "Simulators";
 "Archives Xcode" = "Xcode Archives";
 "Développement" = "Development";
+
+/* v1.4 — Restes d’apps */
+"Restes d’apps" = "App Leftovers";
+"Réglages et données laissés dans ta bibliothèque par des apps qui ne sont plus sur ton Mac. Rien n’est coché : vérifie chaque app, surtout si tu la ranges sur un disque externe." = "Settings and data left in your Library by apps that are no longer on your Mac. Nothing is checked: review each app, especially if you keep it on an external drive.";
+"Aucun reste d’app supprimée." = "No leftovers from deleted apps.";
+"Restes d’apps · %@" = "App leftovers · %@";
+"App introuvable sur ce Mac · %@" = "App not found on this Mac · %@";
+"Même éditeur qu’une app installée, vérifie avant de jeter · %@" = "Same publisher as an installed app, check before deleting · %@";

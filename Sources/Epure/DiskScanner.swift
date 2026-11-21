@@ -120,6 +120,10 @@ enum DiskScanner {
         var userFolders: [URL] {
             ["Downloads", "Documents", "Desktop"].map { home.appendingPathComponent($0, isDirectory: true) }
         }
+
+        var applicationFolders: [URL] {
+            [URL(fileURLWithPath: "/Applications", isDirectory: true), home.appendingPathComponent("Applications", isDirectory: true)]
+        }
     }
 
     private typealias Step = (Context, inout [String]) -> [ScanItem]
@@ -142,13 +146,14 @@ enum DiskScanner {
         let manager = FileManager.default
         let context = Context(home: manager.homeDirectoryForCurrentUser, manager: manager, options: options, progress: progress)
         let steps: [Step] = switch page {
-        case .home: [scanCaches, scanOldLogs, scanLargeFiles, scanPhoneBackups, scanDownloads, scanDeveloper, scanTrash]
+        case .home: [scanCaches, scanOldLogs, scanLargeFiles, scanPhoneBackups, scanDownloads, scanDeveloper, scanOrphans, scanTrash]
         case .junk: [scanCaches, scanOldLogs]
         case .largeFiles: [scanLargeFiles, scanPhoneBackups]
         case .duplicates: [scanDuplicates]
         case .downloads: [scanDownloads]
         case .developer: [scanDeveloper]
         case .apps: [scanApps]
+        case .orphans: [scanOrphans]
         case .startup: [scanStartup]
         case .trash: [scanTrash]
         case .performance, .security, .mail: []
@@ -388,9 +393,8 @@ enum DiskScanner {
     }
 
     private static func scanApps(_ c: Context, _ notes: inout [String]) -> [ScanItem] {
-        let roots = [URL(fileURLWithPath: "/Applications", isDirectory: true), c.home.appendingPathComponent("Applications", isDirectory: true)]
         let library = c.home.appendingPathComponent("Library", isDirectory: true)
-        let bundles = roots.flatMap { root -> [URL] in
+        let bundles = c.applicationFolders.flatMap { root -> [URL] in
             guard let children = try? c.manager.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) else {
                 if c.manager.fileExists(atPath: root.path) { c.issues.unreadableFolders += 1 }
                 return []
@@ -436,6 +440,100 @@ enum DiskScanner {
             guard url.deletingLastPathComponent().path == parent.path, manager.fileExists(atPath: url.path) else { return nil }
             return url
         }
+    }
+
+    /// Dossiers de ~/Library où les apps rangent des données nommées d’après leur identifiant.
+    /// Caches (rubrique Fichiers inutiles) et Containers (protégés par macOS) n’y sont pas.
+    private static let orphanFolders = ["Application Support", "Preferences", "Saved Application State", "HTTPStorages", "WebKit", "Logs"]
+
+    /// Identifiant d’app tiré d’un élément de ~/Library (« com.spotify.client.plist » → « com.spotify.client »),
+    /// ou nil si ce n’est pas un identifiant d’app tierce.
+    static func bundleID(fromLibraryItem name: String) -> String? {
+        var id = name
+        for suffix in [".plist", ".savedState", ".binarycookies"] where id.hasSuffix(suffix) {
+            id = String(id.dropLast(suffix.count))
+        }
+        guard id.range(of: #"^[A-Za-z][A-Za-z0-9-]*(\.[A-Za-z0-9_-]+){2,}$"#, options: .regularExpression) != nil else { return nil }
+        let lower = id.lowercased()
+        return ["com.apple.", "group.", "systemgroup."].contains(where: lower.hasPrefix) ? nil : id
+    }
+
+    /// Nom lisible deviné d’un identifiant : « com.spotify.client » → « Spotify ».
+    static func appName(fromBundleID id: String) -> String {
+        let generic: Set = ["app", "mac", "macos", "osx", "client", "desktop", "helper", "agent"]
+        let parts = id.split(separator: ".").dropFirst().map(String.init)
+        let pick = parts.last { !generic.contains($0.lowercased()) } ?? parts.last ?? id
+        return pick.prefix(1).uppercased() + pick.dropFirst()
+    }
+
+    /// Données d’apps qui ne sont plus installées, regroupées par app.
+    private static func scanOrphans(_ c: Context, _ notes: inout [String]) -> [ScanItem] {
+        let library = c.home.appendingPathComponent("Library", isDirectory: true)
+        var filesByID: [String: [URL]] = [:]
+        for folder in orphanFolders {
+            let root = library.appendingPathComponent(folder, isDirectory: true)
+            guard let names = try? c.manager.contentsOfDirectory(atPath: root.path) else {
+                if c.manager.fileExists(atPath: root.path) { c.issues.unreadableFolders += 1 }
+                continue
+            }
+            for name in names {
+                if let id = bundleID(fromLibraryItem: name) { filesByID[id, default: []].append(root.appendingPathComponent(name)) }
+            }
+        }
+        let cutoff = Date().addingTimeInterval(-30 * 24 * 60 * 60)
+        let vendors = installedVendors(c)
+        var found: [ScanItem] = []
+        for (index, (id, urls)) in filesByID.sorted(by: { $0.key < $1.key }).enumerated() {
+            c.progress.report(Double(index) / Double(filesByID.count), String(localized: "Restes d’apps · \(id)"))
+            guard !isAppPresent(id, running: c.options.runningBundleIDs) else { continue }
+            // Modifié il y a moins de 30 jours : un outil ou un assistant s’en sert encore.
+            let lastUse = urls.compactMap { latestModification($0, c.manager) }.max()
+            guard let lastUse, lastUse < cutoff else { continue }
+            let files = urls.map { RelatedFile(url: $0, size: measure($0, c).bytes) }.sorted { $0.size > $1.size }
+            let total = files.reduce(Int64(0)) { $0 + $1.size }
+            guard total > 0, let main = files.first else { continue }
+            found.append(ScanItem(
+                id: "orphan:" + id, url: main.url, name: appName(fromBundleID: id),
+                // Même éditeur qu’une app installée (Adobe, Microsoft…) : peut-être un de ses outils.
+                detail: vendors.contains(vendor(of: id))
+                    ? String(localized: "Même éditeur qu’une app installée, vérifie avant de jeter · \(id)")
+                    : String(localized: "App introuvable sur ce Mac · \(id)"),
+                size: total, kind: .orphans, date: lastUse, related: Array(files.dropFirst())
+            ))
+        }
+        return found.sorted { $0.size > $1.size }
+    }
+
+    /// L’app (ou celle dont c’est un assistant : « com.x.app.helper » → « com.x.app ») est installée
+    /// n’importe où sur le Mac, ou en cours d’exécution.
+    private static func isAppPresent(_ id: String, running: Set<String>) -> Bool {
+        var parts = id.split(separator: ".")
+        while parts.count >= 3 {
+            let candidate = parts.joined(separator: ".")
+            if running.contains(candidate) || NSWorkspace.shared.urlForApplication(withBundleIdentifier: candidate) != nil { return true }
+            parts.removeLast()
+        }
+        return false
+    }
+
+    /// « com.adobe.Acrobat.Pro » → « com.adobe ».
+    private static func vendor(of id: String) -> String {
+        id.lowercased().split(separator: ".").prefix(2).joined(separator: ".")
+    }
+
+    private static func installedVendors(_ c: Context) -> Set<String> {
+        let apps = c.applicationFolders.flatMap { (try? c.manager.contentsOfDirectory(at: $0, includingPropertiesForKeys: nil)) ?? [] }
+        return Set(apps.compactMap { Bundle(url: $0)?.bundleIdentifier.map(vendor) })
+    }
+
+    /// Date de la dernière modification d’un fichier, ou du plus récent fichier d’un dossier.
+    private static func latestModification(_ url: URL, _ manager: FileManager) -> Date? {
+        var latest = modificationDate(url)
+        guard let enumerator = manager.enumerator(at: url, includingPropertiesForKeys: [.contentModificationDateKey], options: [], errorHandler: { _, _ in true }) else { return latest }
+        for case let file as URL in enumerator {
+            if let date = modificationDate(file), date > (latest ?? .distantPast) { latest = date }
+        }
+        return latest
     }
 
     private static func isSafeComponent(_ text: String) -> Bool {

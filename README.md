@@ -28,6 +28,7 @@ Le script signe l’app avec le certificat « Apple Development » de Xcode s’
 | Développement | DerivedData, DeviceSupport, aperçus SwiftUI et caches des simulateurs de Xcode ; caches npm, pnpm, Gradle, Cargo (cochés) ; archives Xcode et dépôt Maven (non cochés) ; `node_modules` des projets sans modification depuis 30 jours (non cochés, recréés par `npm install`). | À vérifier |
 | Boîte mail | Boîte de réception de tous les comptes de l’app Mail : newsletters (en-tête List-Unsubscribe), non lus de plus de 30 jours, messages de 1 Mo ou plus, messages de plus d’un an, doublons possibles. Recherche, tri, puis archiver, mettre à la corbeille de Mail ou ouvrir la page de désinscription — chaque fois après un récapitulatif. Ne lit jamais le contenu, n’envoie jamais de message, ne supprime rien définitivement. | À vérifier |
 | Applications | Apps tierces avec leurs fichiers laissés dans `~/Library`, chacun décochable ; date de dernière ouverture. Apps Apple exclues. Les apps protégées (installeur, App Store) sont retirées via le Finder, qui demande le mot de passe si besoin. | À vérifier |
+| Restes d’apps | Réglages et données d’apps qui ne sont plus installées (`~/Library` : Application Support, Preferences, Saved Application State, HTTPStorages, WebKit, Logs), regroupés par app. Une app est considérée présente si macOS la connaît n’importe où sur le Mac, si elle tourne, ou si l’app dont c’est un assistant est là ; tout fichier modifié depuis moins de 30 jours écarte l’app. Rien n’est coché ; les restes d’un éditeur dont une autre app est installée sont signalés. Caches et Containers exclus. | À vérifier |
 | Démarrage | Agents de `~/Library/LaunchAgents` ; arrêtés (`launchctl bootout`) avant d’être retirés. | Prudence |
 | Corbeille | macOS interdit aux apps de lister la corbeille : Épure affiche ce qu’il y a mis lui-même (et peut le remettre à sa place). « Vider la corbeille » passe par le Finder. Avec l’« Accès complet au disque », tout le contenu est visible. | Définitif |
 
@@ -69,7 +70,7 @@ Règles de sécurité : rien n’est supprimé sans sélection et confirmation ;
 - `scripts/test-mail-rules.swift` : test des règles de classement mail (`swiftc -parse-as-library -o /tmp/t scripts/test-mail-rules.swift Sources/Epure/MailCleaner.swift Sources/Epure/SystemTools.swift && /tmp/t`)
 - `HomeView.swift`, `ModuleView.swift`, `PerformanceView.swift` : écrans
 - `FolderAccessOnboarding.swift` : demande d’accès aux dossiers au premier lancement
-- `scripts/run-tests.sh` : lance tous les tests (règles mail, bilan antivirus, fichiers laissés par les apps, tri des téléchargements) et le contrôle des traductions
+- `scripts/run-tests.sh` : lance tous les tests (règles mail, bilan antivirus, fichiers laissés par les apps, tri des téléchargements, restes d’apps) et le contrôle des traductions
 - `scripts/check-translations.sh` : contrôle des traductions
 - `Resources/<langue>.lproj` : traductions
 - `scripts/make-icon.swift` : génère `Resources/AppIcon.icns`

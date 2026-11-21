@@ -261,7 +261,7 @@ final class AppModel: ObservableObject {
         return switch item.kind {
         case .apps: String(localized: "Ouverte le \(text)")
         case .trash: String(localized: "Jetée le \(text)")
-        case .downloads: String(localized: "Utilisé le \(text)")
+        case .downloads, .orphans: String(localized: "Utilisé le \(text)")
         default: String(localized: "Modifiée le \(text)")
         }
     }
