@@ -326,3 +326,11 @@
 "Restes d’apps · %@" = "App leftovers · %@";
 "App introuvable sur ce Mac · %@" = "App not found on this Mac · %@";
 "Même éditeur qu’une app installée, vérifie avant de jeter · %@" = "Same publisher as an installed app, check before deleting · %@";
+
+/* v1.5 — Carte du disque */
+"Autres fichiers" = "Other files";
+"Carte du disque" = "Disk Map";
+"Ce qui prend de la place dans ton dossier personnel, dossier par dossier. Clique sur un bloc pour l’ouvrir. Rien n’est supprimé ici : affiche l’élément dans le Finder pour décider." = "What takes up space in your home folder, folder by folder. Click a block to open it. Nothing is deleted here: show the item in the Finder to decide.";
+"Non mesuré (protégé par macOS)" = "Not measured (protected by macOS)";
+"Ton dossier personnel occupe %@. macOS, les apps et le reste du disque : %@." = "Your home folder takes up %@. macOS, apps and the rest of the disk: %@.";
+"Épure mesure chaque dossier de ton dossier personnel. Cela peut prendre une ou deux minutes." = "Épure measures every folder in your home folder. This can take a minute or two.";

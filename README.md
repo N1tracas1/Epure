@@ -21,6 +21,7 @@ Le script signe l’app avec le certificat « Apple Development » de Xcode s’
 | Accueil | Espace disque, résumé processeur/mémoire, bouton « Analyser mon Mac » puis « Nettoyer » pour les fichiers inutiles. | — |
 | Performances | Processeur et mémoire en direct (courbe sur 2 min), pression mémoire, apps les plus gourmandes (processus auxiliaires regroupés sous leur app) avec bouton « Quitter ». | — |
 | Sécurité | État des protections de macOS (XProtect, Gatekeeper, SIP, FileVault, pare-feu) avec lien vers le réglage ; vérification des signatures des programmes au démarrage et des apps ; analyse antivirus à la demande avec ClamAV (installable depuis l’app via Homebrew). | — |
+| Carte du disque | Ce qui occupe le dossier personnel, en blocs proportionnels (disposition « squarified ») et en liste ; on clique pour descendre dans un dossier, le fil d’Ariane permet de remonter. Taille réellement occupée sur le disque (fichiers seulement dans iCloud comptés à 0). Sans l’« Accès complet au disque », `Containers`, `Group Containers` et les données des simulateurs iOS (`CoreSimulator/Devices`) ne sont pas mesurés (macOS demanderait une autorisation). Lecture seule : rien n’est supprimé depuis la carte. | Sans risque |
 | Fichiers inutiles | Caches de `~/Library/Caches` et `~/.cache` (avec le vrai nom de l’app) + journaux de plus de 30 jours et 20 Mo. Cochés d’office : caches d’apps tierces fermées. Jamais cochés : caches d’Apple, d’apps ouvertes, et `~/.cache` (modèles Hugging Face, uv… longs à retélécharger). | Sans risque |
 | Gros fichiers | Fichiers au-dessus d’un seuil réglable (100 Mo à 5 Go) dans Téléchargements, Documents et Bureau, plus les sauvegardes d’iPhone et d’iPad du Finder (visibles avec l’« Accès complet au disque »). | À vérifier |
 | Doublons | Copies identiques (SHA-256) au-dessus d’un seuil réglable ; le plus ancien est gardé. | À vérifier |
@@ -65,12 +66,13 @@ Règles de sécurité : rien n’est supprimé sans sélection et confirmation ;
 - `SecurityChecks.swift` : protections de macOS et vérification des signatures
 - `ClamAV.swift` : installation, signatures et analyse antivirus
 - `SecurityView.swift` : écran Sécurité
+- `DiskMap.swift` : carte du disque (arbre des tailles, disposition en blocs, écran)
 - `MailCleaner.swift` : analyse et actions sur la boîte mail via l’app Mail (AppleScript), règles de classement
 - `MailView.swift` : écran Boîte mail
 - `scripts/test-mail-rules.swift` : test des règles de classement mail (`swiftc -parse-as-library -o /tmp/t scripts/test-mail-rules.swift Sources/Epure/MailCleaner.swift Sources/Epure/SystemTools.swift && /tmp/t`)
 - `HomeView.swift`, `ModuleView.swift`, `PerformanceView.swift` : écrans
 - `FolderAccessOnboarding.swift` : demande d’accès aux dossiers au premier lancement
-- `scripts/run-tests.sh` : lance tous les tests (règles mail, bilan antivirus, fichiers laissés par les apps, tri des téléchargements, restes d’apps) et le contrôle des traductions
+- `scripts/run-tests.sh` : lance tous les tests (règles mail, bilan antivirus, fichiers laissés par les apps, tri des téléchargements, restes d’apps, disposition de la carte du disque) et le contrôle des traductions
 - `scripts/check-translations.sh` : contrôle des traductions
 - `Resources/<langue>.lproj` : traductions
 - `scripts/make-icon.swift` : génère `Resources/AppIcon.icns`

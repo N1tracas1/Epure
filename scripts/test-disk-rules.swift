@@ -59,5 +59,21 @@ struct TestDiskRules {
         precondition(DiskScanner.appName(fromBundleID: "org.mozilla.firefox") == "Firefox")
         precondition(DiskScanner.appName(fromBundleID: "com.microsoft.Word") == "Word")
         print("Restes d’apps : tous les tests passent.")
+
+        // Carte du disque : chaque bloc a la surface de sa part, sans déborder ni chevaucher.
+        let area = CGRect(x: 0, y: 0, width: 600, height: 300)
+        let values: [Double] = [500, 250, 120, 80, 30, 15, 5, 0]
+        let rects = DiskMapBuilder.treemap(values, in: area)
+        let totalValue = values.reduce(0, +)
+        for (value, rect) in zip(values, rects) {
+            let expected = value / totalValue * area.width * area.height
+            precondition(abs(rect.width * rect.height - expected) < 0.5, "surface fausse pour \(value) : \(rect)")
+            precondition(value == 0 || area.insetBy(dx: -0.01, dy: -0.01).contains(rect), "bloc hors du cadre : \(rect)")
+        }
+        for i in rects.indices { for j in rects.indices where i < j {
+            precondition(rects[i].intersection(rects[j]).width * rects[i].intersection(rects[j]).height < 0.5, "blocs \(i) et \(j) se chevauchent")
+        } }
+        precondition(DiskMapBuilder.treemap([], in: area).isEmpty && DiskMapBuilder.treemap([0, 0], in: area) == [.zero, .zero])
+        print("Carte du disque : tous les tests passent.")
     }
 }

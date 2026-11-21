@@ -156,7 +156,7 @@ enum DiskScanner {
         case .orphans: [scanOrphans]
         case .startup: [scanStartup]
         case .trash: [scanTrash]
-        case .performance, .security, .mail: []
+        case .diskMap, .performance, .security, .mail: []
         }
         var items: [ScanItem] = []
         var notes: [String] = []
@@ -174,9 +174,7 @@ enum DiskScanner {
         if issues.cloudOnlyFiles > 0 {
             notes.append(String(localized: "\(issues.cloudOnlyFiles) fichier(s) stocké(s) seulement dans iCloud n’ont pas été comparés, pour ne pas les télécharger."))
         }
-        let trashRoot = context.home.appendingPathComponent(".Trash", isDirectory: true)
-        let denied = (try? manager.contentsOfDirectory(atPath: trashRoot.path)) == nil
-        return DiskScanReport(items: items, notes: notes, trashListingDenied: denied)
+        return DiskScanReport(items: items, notes: notes, trashListingDenied: !hasFullDiskAccess())
     }
 
     private static func scanCaches(_ c: Context, _ notes: inout [String]) -> [ScanItem] {

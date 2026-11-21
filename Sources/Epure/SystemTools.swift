@@ -1,5 +1,11 @@
 import AppKit
 
+/// macOS ne laisse lister la corbeille qu’avec l’« Accès complet au disque » : c’est le test le plus simple.
+func hasFullDiskAccess() -> Bool {
+    let trash = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash")
+    return (try? FileManager.default.contentsOfDirectory(atPath: trash.path)) != nil
+}
+
 /// Ouvre un panneau des Réglages Système, ex. "com.apple.preference.security?Privacy_Automation".
 func openSystemSettings(_ pane: String) {
     if let url = URL(string: "x-apple.systempreferences:\(pane)") { NSWorkspace.shared.open(url) }
