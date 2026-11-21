@@ -22,8 +22,10 @@ Le script signe l’app avec le certificat « Apple Development » de Xcode s’
 | Performances | Processeur et mémoire en direct (courbe sur 2 min), pression mémoire, apps les plus gourmandes (processus auxiliaires regroupés sous leur app) avec bouton « Quitter ». | — |
 | Sécurité | État des protections de macOS (XProtect, Gatekeeper, SIP, FileVault, pare-feu) avec lien vers le réglage ; vérification des signatures des programmes au démarrage et des apps ; analyse antivirus à la demande avec ClamAV (installable depuis l’app via Homebrew). | — |
 | Fichiers inutiles | Caches de `~/Library/Caches` et `~/.cache` (avec le vrai nom de l’app) + journaux de plus de 30 jours et 20 Mo. Cochés d’office : caches d’apps tierces fermées. Jamais cochés : caches d’Apple, d’apps ouvertes, et `~/.cache` (modèles Hugging Face, uv… longs à retélécharger). | Sans risque |
-| Gros fichiers | Fichiers au-dessus d’un seuil réglable (100 Mo à 5 Go) dans Téléchargements, Documents et Bureau. | À vérifier |
+| Gros fichiers | Fichiers au-dessus d’un seuil réglable (100 Mo à 5 Go) dans Téléchargements, Documents et Bureau, plus les sauvegardes d’iPhone et d’iPad du Finder (visibles avec l’« Accès complet au disque »). | À vérifier |
 | Doublons | Copies identiques (SHA-256) au-dessus d’un seuil réglable ; le plus ancien est gardé. | À vérifier |
+| Téléchargements | Éléments de `~/Downloads` : installeurs (`.dmg`, `.pkg`, `.xip`, `.iso` — cochés après 2 jours), archives déjà décompressées à côté (cochées), et tout ce qui n’a pas été rouvert depuis 3 mois (non coché). Les téléchargements en cours (`.download`, `.crdownload`, `.part`) sont ignorés. | À vérifier |
+| Développement | DerivedData, DeviceSupport, aperçus SwiftUI et caches des simulateurs de Xcode ; caches npm, pnpm, Gradle, Cargo (cochés) ; archives Xcode et dépôt Maven (non cochés) ; `node_modules` des projets sans modification depuis 30 jours (non cochés, recréés par `npm install`). | À vérifier |
 | Boîte mail | Boîte de réception de tous les comptes de l’app Mail : newsletters (en-tête List-Unsubscribe), non lus de plus de 30 jours, messages de 1 Mo ou plus, messages de plus d’un an, doublons possibles. Recherche, tri, puis archiver, mettre à la corbeille de Mail ou ouvrir la page de désinscription — chaque fois après un récapitulatif. Ne lit jamais le contenu, n’envoie jamais de message, ne supprime rien définitivement. | À vérifier |
 | Applications | Apps tierces avec leurs fichiers laissés dans `~/Library`, chacun décochable ; date de dernière ouverture. Apps Apple exclues. Les apps protégées (installeur, App Store) sont retirées via le Finder, qui demande le mot de passe si besoin. | À vérifier |
 | Démarrage | Agents de `~/Library/LaunchAgents` ; arrêtés (`launchctl bootout`) avant d’être retirés. | Prudence |
@@ -66,7 +68,7 @@ Règles de sécurité : rien n’est supprimé sans sélection et confirmation ;
 - `scripts/test-mail-rules.swift` : test des règles de classement mail (`swiftc -parse-as-library -o /tmp/t scripts/test-mail-rules.swift Sources/Epure/MailCleaner.swift && /tmp/t`)
 - `HomeView.swift`, `ModuleView.swift`, `PerformanceView.swift` : écrans
 - `FolderAccessOnboarding.swift` : demande d’accès aux dossiers au premier lancement
-- `scripts/run-tests.sh` : lance tous les tests (règles mail, bilan antivirus, fichiers laissés par les apps) et le contrôle des traductions
+- `scripts/run-tests.sh` : lance tous les tests (règles mail, bilan antivirus, fichiers laissés par les apps, tri des téléchargements) et le contrôle des traductions
 - `scripts/check-translations.sh` : contrôle des traductions
 - `Resources/<langue>.lproj` : traductions
 - `scripts/make-icon.swift` : génère `Resources/AppIcon.icns`

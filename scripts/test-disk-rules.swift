@@ -28,5 +28,24 @@ struct TestDiskRules {
             precondition(found.isEmpty, "nom \(name) : \(found)")
         }
         print("Fichiers laissés par les apps : tous les tests passent.")
+
+        // Téléchargements : ce qui est proposé, et coché d’office ou non.
+        let now = Date()
+        let old = now.addingTimeInterval(-100 * 86_400), recent = now.addingTimeInterval(-3_600)
+        func verdict(_ name: String, folder: Bool = false, siblings: Set<String> = [], used: Date?) -> Bool? {
+            DiskScanner.downloadVerdict(name: name, isDirectory: folder, siblings: siblings, lastUsed: used, now: now)?.recommended
+        }
+        precondition(verdict("Firefox.dmg", used: recent) == false, "installeur tout juste téléchargé : proposé, pas coché")
+        precondition(verdict("Firefox.dmg", used: old) == true, "vieil installeur : coché")
+        precondition(verdict("Photos.zip", siblings: ["Photos.zip", "Photos"], used: recent) == true, "archive décompressée : cochée")
+        precondition(verdict("code.tar.gz", siblings: ["code"], used: recent) == true, ".tar.gz décompressé : coché")
+        precondition(verdict("Photos.zip", used: recent) == nil, "archive récente non décompressée : gardée")
+        precondition(verdict("Rapport.pdf", used: old) == false, "vieux fichier : proposé, pas coché")
+        precondition(verdict("Rapport.pdf", used: recent) == nil, "fichier récent : gardé")
+        precondition(verdict("Projet", folder: true, siblings: ["Projet.zip"], used: recent) == nil, "le dossier décompressé reste")
+        for partial in ["film.mp4.download", "gros.iso.crdownload", "x.dmg.part", ".DS_Store"] {
+            precondition(verdict(partial, used: old) == nil, "téléchargement en cours ou fichier caché : \(partial)")
+        }
+        print("Téléchargements : tous les tests passent.")
     }
 }

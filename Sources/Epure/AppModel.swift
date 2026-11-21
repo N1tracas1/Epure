@@ -171,7 +171,7 @@ final class AppModel: ObservableObject {
             let report = await Task.detached(priority: .userInitiated) {
                 DiskScanner.run(target, options: options, progress: progress)
             }.value
-            let pages: [Page] = target == .home ? [.junk, .largeFiles, .trash] : [target]
+            let pages: [Page] = target == .home ? Page.homeScan : [target]
             for page in pages {
                 let found = report.items.filter { $0.kind == page }
                 results[page] = found
@@ -261,6 +261,7 @@ final class AppModel: ObservableObject {
         return switch item.kind {
         case .apps: String(localized: "Ouverte le \(text)")
         case .trash: String(localized: "Jetée le \(text)")
+        case .downloads: String(localized: "Utilisé le \(text)")
         default: String(localized: "Modifiée le \(text)")
         }
     }
@@ -325,7 +326,7 @@ final class AppModel: ObservableObject {
             }
         }
         // Les listes d’où venaient ces éléments ne sont plus à jour.
-        for page in [Page.junk, .largeFiles, .duplicates, .apps, .startup] { results[page] = nil }
+        for page in Page.allCases where page != .trash { results[page] = nil }
         homeScanned = false
         if failures.isEmpty {
             notice = Notice(text: String(localized: "\(restored) élément(s) remis à leur place."))

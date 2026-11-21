@@ -91,7 +91,7 @@ struct ModuleView: View {
 
     @ViewBuilder
     private var content: some View {
-        if model.scanningPage == page || (model.scanningPage == .home && [.junk, .largeFiles, .trash].contains(page)) {
+        if model.scanningPage == page || (model.scanningPage == .home && Page.homeScan.contains(page)) {
             VStack {
                 Spacer()
                 ScanProgressView(model: model).frame(maxWidth: 420)

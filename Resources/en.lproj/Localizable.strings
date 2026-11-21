@@ -285,3 +285,36 @@
 "Sites : %@%@." = "Sites: %@%@.";
 "Une partie du disque n’a pas pu être analysée (voir l’avertissement ci-dessus)." = "Part of the disk couldn’t be scanned (see the warning above).";
 "le message a changé depuis l’analyse" = "the message changed since the scan";
+
+/* v1.3 — Téléchargements, Outils de développement, sauvegardes d’iPhone */
+"%@ à vérifier" = "%@ to review";
+"Aperçus SwiftUI, recréés à l’ouverture" = "SwiftUI previews, rebuilt when opened";
+"Archive déjà décompressée à côté" = "Archive already unzipped next to it";
+"Archives d’apps publiées : servent à lire les rapports de plantage" = "Archives of published apps: used to read crash reports";
+"Aucun fichier de développement à nettoyer." = "No developer files to clean.";
+"Bibliothèques Maven, retéléchargées à la prochaine compilation" = "Maven libraries, downloaded again on the next build";
+"Cache de Cargo, retéléchargé au besoin" = "Cargo cache, downloaded again when needed";
+"Cache de Gradle, retéléchargé au besoin" = "Gradle cache, downloaded again when needed";
+"Cache de npm, retéléchargé au besoin" = "npm cache, downloaded again when needed";
+"Caches des simulateurs, recréés au besoin" = "Simulator caches, rebuilt when needed";
+"Fichiers de compilation de Xcode, recréés à la prochaine compilation" = "Xcode build files, rebuilt on the next build";
+"Fichiers de travail de Xcode, des simulateurs et des gestionnaires de paquets (npm, Gradle, Cargo…), recréés automatiquement. Les archives Xcode et les dossiers node_modules ne sont pas cochés : vérifie avant de les jeter." = "Working files from Xcode, the simulators and package managers (npm, Gradle, Cargo…), rebuilt automatically. Xcode archives and node_modules folders aren’t checked: review them before throwing them away.";
+"Installeur : inutile une fois l’app installée" = "Installer: no longer needed once the app is installed";
+"Installeurs d’apps déjà installées, archives déjà décompressées et fichiers téléchargés que tu n’as pas rouverts depuis plus de 3 mois." = "Installers for apps you already installed, archives you already unzipped, and downloads you haven’t opened in over 3 months.";
+"Les sauvegardes d’iPhone et d’iPad ne sont visibles qu’avec l’« Accès complet au disque »." = "iPhone and iPad backups are only visible with “Full Disk Access”.";
+"Outils de développement · %@" = "Developer Tools · %@";
+"Paquets de pnpm, retéléchargés au besoin" = "pnpm packages, downloaded again when needed";
+"Pas rouvert depuis plus de 3 mois" = "Not opened in over 3 months";
+"Projet inactif, « npm install » recrée ce dossier · %@" = "Inactive project, “npm install” rebuilds this folder · %@";
+"Sauvegarde de %@" = "Backup of %@";
+"Sauvegarde d’iPhone ou d’iPad · garde la plus récente de chaque appareil que tu utilises encore" = "iPhone or iPad backup · keep the latest one for each device you still use";
+"Sauvegardes d’iPhone · %@" = "iPhone backups · %@";
+"Symboles d’appareils, recréés à la prochaine connexion" = "Device symbols, rebuilt the next time it’s connected";
+"Ton dossier Téléchargements est déjà bien rangé." = "Your Downloads folder is already tidy.";
+"Téléchargements · %@" = "Downloads · %@";
+"Utilisé le %@" = "Used on %@";
+"appareil inconnu" = "unknown device";
+"node_modules de %@" = "node_modules of %@";
+"Simulateurs" = "Simulators";
+"Archives Xcode" = "Xcode Archives";
+"Développement" = "Development";

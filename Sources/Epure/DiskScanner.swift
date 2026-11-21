@@ -142,10 +142,12 @@ enum DiskScanner {
         let manager = FileManager.default
         let context = Context(home: manager.homeDirectoryForCurrentUser, manager: manager, options: options, progress: progress)
         let steps: [Step] = switch page {
-        case .home: [scanCaches, scanOldLogs, scanLargeFiles, scanTrash]
+        case .home: [scanCaches, scanOldLogs, scanLargeFiles, scanPhoneBackups, scanDownloads, scanDeveloper, scanTrash]
         case .junk: [scanCaches, scanOldLogs]
-        case .largeFiles: [scanLargeFiles]
+        case .largeFiles: [scanLargeFiles, scanPhoneBackups]
         case .duplicates: [scanDuplicates]
+        case .downloads: [scanDownloads]
+        case .developer: [scanDeveloper]
         case .apps: [scanApps]
         case .startup: [scanStartup]
         case .trash: [scanTrash]
@@ -250,6 +252,139 @@ enum DiskScanner {
         return regularFiles(in: c.userFolders, c).filter { $0.size >= threshold }.map { entry in
             ScanItem(id: entry.url.path, url: entry.url, name: entry.url.lastPathComponent, detail: c.tilde(entry.url.deletingLastPathComponent()), size: entry.size, kind: .largeFiles, date: entry.modified)
         }.sorted { $0.size > $1.size }
+    }
+
+    /// Sauvegardes d’iPhone et d’iPad faites par le Finder : souvent plusieurs Go, parfois d’un appareil revendu.
+    private static func scanPhoneBackups(_ c: Context, _ notes: inout [String]) -> [ScanItem] {
+        let root = c.home.appendingPathComponent("Library/Application Support/MobileSync/Backup", isDirectory: true)
+        guard c.manager.fileExists(atPath: root.path) else { return [] }
+        guard let backups = try? c.manager.contentsOfDirectory(at: root, includingPropertiesForKeys: nil, options: .skipsHiddenFiles) else {
+            notes.append(String(localized: "Les sauvegardes d’iPhone et d’iPad ne sont visibles qu’avec l’« Accès complet au disque »."))
+            return []
+        }
+        return backups.compactMap { folder in
+            c.progress.report(nil, String(localized: "Sauvegardes d’iPhone · \(folder.lastPathComponent)"))
+            let info = NSDictionary(contentsOf: folder.appendingPathComponent("Info.plist"))
+            let device = info?["Device Name"] as? String ?? String(localized: "appareil inconnu")
+            let measured = measure(folder, c)
+            guard measured.bytes > 0 else { return nil }
+            return ScanItem(
+                id: folder.path, url: folder, name: String(localized: "Sauvegarde de \(device)"),
+                detail: String(localized: "Sauvegarde d’iPhone ou d’iPad · garde la plus récente de chaque appareil que tu utilises encore"),
+                size: measured.bytes, kind: .largeFiles,
+                date: info?["Last Backup Date"] as? Date ?? modificationDate(folder)
+            )
+        }
+    }
+
+    /// Pourquoi un élément de Téléchargements peut partir, ou nil s’il faut le garder.
+    /// Règle pure (sans disque) pour pouvoir être testée : voir scripts/test-disk-rules.swift.
+    static func downloadVerdict(name: String, isDirectory: Bool, siblings: Set<String>, lastUsed: Date?, now: Date = Date()) -> (reason: String, recommended: Bool)? {
+        let lower = name.lowercased()
+        // Téléchargements en cours (Safari, Chrome, Firefox) : surtout ne pas y toucher.
+        if name.hasPrefix(".") || ["download", "crdownload", "part"].contains((lower as NSString).pathExtension) { return nil }
+        let day: TimeInterval = 24 * 60 * 60
+        let age = lastUsed.map { now.timeIntervalSince($0) } ?? .infinity
+        if !isDirectory {
+            let ext = (lower as NSString).pathExtension
+            if ["dmg", "pkg", "mpkg", "xip", "iso"].contains(ext) {
+                // Coché d’office après 2 jours : le temps de finir l’installation.
+                return (String(localized: "Installeur : inutile une fois l’app installée"), age > 2 * day)
+            }
+            if ["zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "xz"].contains(ext) {
+                var base = (name as NSString).deletingPathExtension
+                if (base.lowercased() as NSString).pathExtension == "tar" { base = (base as NSString).deletingPathExtension }
+                if siblings.contains(base) {
+                    return (String(localized: "Archive déjà décompressée à côté"), true)
+                }
+            }
+        }
+        if age > 90 * day {
+            return (String(localized: "Pas rouvert depuis plus de 3 mois"), false)
+        }
+        return nil
+    }
+
+    private static func scanDownloads(_ c: Context, _ notes: inout [String]) -> [ScanItem] {
+        let root = c.home.appendingPathComponent("Downloads", isDirectory: true)
+        guard let children = try? c.manager.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey, .isPackageKey, .addedToDirectoryDateKey]) else {
+            if c.manager.fileExists(atPath: root.path) { c.issues.unreadableFolders += 1 }
+            return []
+        }
+        let siblings = Set(children.map(\.lastPathComponent))
+        var found: [ScanItem] = []
+        for (index, url) in children.enumerated() {
+            c.progress.report(Double(index) / Double(children.count), String(localized: "Téléchargements · \(url.lastPathComponent)"))
+            let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey, .addedToDirectoryDateKey])
+            let isFolder = values?.isDirectory == true && values?.isPackage != true
+            let lastUsed = lastUsedDate(url) ?? values?.addedToDirectoryDate ?? modificationDate(url)
+            guard let verdict = downloadVerdict(name: url.lastPathComponent, isDirectory: isFolder, siblings: siblings, lastUsed: lastUsed) else { continue }
+            let measured = measure(url, c)
+            guard measured.bytes > 0 else { continue }
+            found.append(ScanItem(id: url.path, url: url, name: url.lastPathComponent, detail: verdict.reason, size: measured.bytes, kind: .downloads, date: lastUsed, recommended: verdict.recommended))
+        }
+        return found.sorted { $0.size > $1.size }
+    }
+
+    /// Dossiers de travail d’outils de développement : (chemin depuis ~, nom, explication, coché d’office).
+    private static let developerFolders: [(path: String, name: String, reason: String, recommended: Bool)] = [
+        ("Library/Developer/Xcode/DerivedData", "Xcode DerivedData", String(localized: "Fichiers de compilation de Xcode, recréés à la prochaine compilation"), true),
+        ("Library/Developer/Xcode/iOS DeviceSupport", "iOS DeviceSupport", String(localized: "Symboles d’appareils, recréés à la prochaine connexion"), true),
+        ("Library/Developer/Xcode/watchOS DeviceSupport", "watchOS DeviceSupport", String(localized: "Symboles d’appareils, recréés à la prochaine connexion"), true),
+        ("Library/Developer/Xcode/tvOS DeviceSupport", "tvOS DeviceSupport", String(localized: "Symboles d’appareils, recréés à la prochaine connexion"), true),
+        ("Library/Developer/Xcode/visionOS DeviceSupport", "visionOS DeviceSupport", String(localized: "Symboles d’appareils, recréés à la prochaine connexion"), true),
+        ("Library/Developer/Xcode/UserData/Previews", "SwiftUI Previews", String(localized: "Aperçus SwiftUI, recréés à l’ouverture"), true),
+        ("Library/Developer/CoreSimulator/Caches", String(localized: "Simulateurs"), String(localized: "Caches des simulateurs, recréés au besoin"), true),
+        ("Library/Developer/Xcode/Archives", String(localized: "Archives Xcode"), String(localized: "Archives d’apps publiées : servent à lire les rapports de plantage"), false),
+        (".npm/_cacache", "npm", String(localized: "Cache de npm, retéléchargé au besoin"), true),
+        ("Library/pnpm/store", "pnpm", String(localized: "Paquets de pnpm, retéléchargés au besoin"), true),
+        (".gradle/caches", "Gradle", String(localized: "Cache de Gradle, retéléchargé au besoin"), true),
+        (".cargo/registry/cache", "Cargo", String(localized: "Cache de Cargo, retéléchargé au besoin"), true),
+        (".m2/repository", "Maven", String(localized: "Bibliothèques Maven, retéléchargées à la prochaine compilation"), false)
+    ]
+
+    /// Dossiers personnels où l’on ne cherche pas de projets (médias, machines virtuelles, synchronisation).
+    private static let skippedHomeFolders: Set<String> = ["Library", "Applications", "Movies", "Music", "Pictures", "Public", "OneDrive", "Parallels", "VirtualBox VMs", "Applications (Parallels)"]
+
+    private static func scanDeveloper(_ c: Context, _ notes: inout [String]) -> [ScanItem] {
+        var found: [ScanItem] = []
+        for (index, folder) in developerFolders.enumerated() {
+            let url = c.home.appendingPathComponent(folder.path, isDirectory: true)
+            guard c.manager.fileExists(atPath: url.path) else { continue }
+            c.progress.report(Double(index) / Double(developerFolders.count + 1), String(localized: "Outils de développement · \(url.lastPathComponent)"))
+            let measured = measure(url, c)
+            guard measured.bytes > 0 else { continue }
+            found.append(ScanItem(id: url.path, url: url, name: folder.name, detail: "\(folder.reason) · \(c.tilde(url))", size: measured.bytes, kind: .developer, date: modificationDate(url), recommended: folder.recommended))
+        }
+        found += staleNodeModules(c)
+        return found.sorted { $0.size > $1.size }
+    }
+
+    /// Dossiers node_modules de projets sans modification depuis 30 jours (« npm install » les recrée).
+    private static func staleNodeModules(_ c: Context) -> [ScanItem] {
+        let roots = ((try? c.manager.contentsOfDirectory(at: c.home, includingPropertiesForKeys: [.isDirectoryKey], options: .skipsHiddenFiles)) ?? [])
+            .filter { !skippedHomeFolders.contains($0.lastPathComponent) && (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true }
+        let cutoff = Date().addingTimeInterval(-30 * 24 * 60 * 60)
+        var found: [ScanItem] = []
+        for root in roots {
+            // Pas de compteur d’erreurs ici : un dossier illisible ne cache pas un node_modules à nous.
+            guard let enumerator = c.manager.enumerator(at: root, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { continue }
+            for case let url as URL in enumerator {
+                guard enumerator.level <= 6 else { enumerator.skipDescendants(); continue }
+                guard url.lastPathComponent == "node_modules" else { continue }
+                enumerator.skipDescendants()
+                c.progress.report(nil, String(localized: "Outils de développement · \(c.tilde(url.deletingLastPathComponent()))"))
+                let project = url.deletingLastPathComponent()
+                let manifest = project.appendingPathComponent("package.json")
+                guard c.manager.fileExists(atPath: manifest.path) else { continue }
+                let lastWork = [modificationDate(manifest), modificationDate(url)].compactMap { $0 }.max()
+                guard let lastWork, lastWork < cutoff else { continue }
+                let measured = measure(url, c)
+                guard measured.bytes > 0 else { continue }
+                found.append(ScanItem(id: url.path, url: url, name: String(localized: "node_modules de \(project.lastPathComponent)"), detail: String(localized: "Projet inactif, « npm install » recrée ce dossier · \(c.tilde(project))"), size: measured.bytes, kind: .developer, date: lastWork))
+            }
+        }
+        return found
     }
 
     private static func scanApps(_ c: Context, _ notes: inout [String]) -> [ScanItem] {
@@ -396,6 +531,10 @@ enum DiskScanner {
     }
 
     private static func measure(_ url: URL, manager: FileManager) -> SizeMeasurement {
+        // Un fichier isolé (ex. un .plist de préférences) : sa taille suffit, rien à parcourir.
+        if let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey]), values.isDirectory == false {
+            return SizeMeasurement(bytes: Int64(values.fileSize ?? 0), complete: true)
+        }
         var complete = true
         guard let enumerator = manager.enumerator(
             at: url,
@@ -410,10 +549,6 @@ enum DiskScanner {
         while let fileURL = enumerator.nextObject() as? URL {
             guard let values = try? fileURL.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]), values.isRegularFile == true else { continue }
             total += Int64(values.fileSize ?? 0)
-        }
-        // Un fichier isolé (ex. un .plist de préférences) n’a pas de contenu à énumérer.
-        if total == 0, let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize {
-            total = Int64(size)
         }
         return SizeMeasurement(bytes: total, complete: complete)
     }
@@ -448,8 +583,8 @@ enum DiskScanner {
     }
 
     /// Dernière ouverture selon Spotlight ; nil si macOS ne l’a pas enregistrée.
-    private static func lastUsedDate(_ app: URL) -> Date? {
-        guard let item = MDItemCreateWithURL(kCFAllocatorDefault, app as CFURL) else { return nil }
+    private static func lastUsedDate(_ url: URL) -> Date? {
+        guard let item = MDItemCreateWithURL(kCFAllocatorDefault, url as CFURL) else { return nil }
         return MDItemCopyAttribute(item, kMDItemLastUsedDate) as? Date
     }
 
