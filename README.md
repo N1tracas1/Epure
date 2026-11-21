@@ -30,7 +30,7 @@ Le script signe l’app avec le certificat « Apple Development » de Xcode s’
 | Boîte mail | Boîte de réception de tous les comptes de l’app Mail : newsletters (en-tête List-Unsubscribe), non lus de plus de 30 jours, messages de 1 Mo ou plus, messages de plus d’un an, doublons possibles. Recherche, tri, puis archiver, mettre à la corbeille de Mail ou ouvrir la page de désinscription — chaque fois après un récapitulatif. Ne lit jamais le contenu, n’envoie jamais de message, ne supprime rien définitivement. | À vérifier |
 | Applications | Apps tierces avec leurs fichiers laissés dans `~/Library`, chacun décochable ; date de dernière ouverture. Apps Apple exclues. Les apps protégées (installeur, App Store) sont retirées via le Finder, qui demande le mot de passe si besoin. | À vérifier |
 | Restes d’apps | Réglages et données d’apps qui ne sont plus installées (`~/Library` : Application Support, Preferences, Saved Application State, HTTPStorages, WebKit, Logs), regroupés par app. Une app est considérée présente si macOS la connaît n’importe où sur le Mac, si elle tourne, ou si l’app dont c’est un assistant est là ; tout fichier modifié depuis moins de 30 jours écarte l’app. Rien n’est coché ; les restes d’un éditeur dont une autre app est installée sont signalés. Caches et Containers exclus. | À vérifier |
-| Démarrage | Agents de `~/Library/LaunchAgents` ; arrêtés (`launchctl bootout`) avant d’être retirés. | Prudence |
+| Démarrage | Apps ouvertes à la connexion (retirées de la liste via Événements Système, l’app reste installée) et agents de `~/Library/LaunchAgents` (arrêtés avec `launchctl bootout` puis mis à la corbeille). Les éléments de `/Library/LaunchAgents` et `/Library/LaunchDaemons` sont montrés sans y toucher, avec un lien vers les réglages d’ouverture. | Prudence |
 | Corbeille | macOS interdit aux apps de lister la corbeille : Épure affiche ce qu’il y a mis lui-même (et peut le remettre à sa place). « Vider la corbeille » passe par le Finder. Avec l’« Accès complet au disque », tout le contenu est visible. | Définitif |
 
 Autorisations macOS : Bureau/Documents/Téléchargements (demandées au premier lancement) ; « Automatisation → Finder » (demandée la première fois qu’Épure vide la corbeille ou retire une app protégée) ; « Automatisation → Mail » (demandée à la première analyse de la boîte mail) ; « Accès complet au disque » facultatif.
@@ -67,6 +67,7 @@ Règles de sécurité : rien n’est supprimé sans sélection et confirmation ;
 - `ClamAV.swift` : installation, signatures et analyse antivirus
 - `SecurityView.swift` : écran Sécurité
 - `DiskMap.swift` : carte du disque (arbre des tailles, disposition en blocs, écran)
+- `LoginItems.swift` : apps ouvertes à la connexion, lues et retirées via Événements Système
 - `MailCleaner.swift` : analyse et actions sur la boîte mail via l’app Mail (AppleScript), règles de classement
 - `MailView.swift` : écran Boîte mail
 - `scripts/test-mail-rules.swift` : test des règles de classement mail (`swiftc -parse-as-library -o /tmp/t scripts/test-mail-rules.swift Sources/Epure/MailCleaner.swift Sources/Epure/SystemTools.swift && /tmp/t`)

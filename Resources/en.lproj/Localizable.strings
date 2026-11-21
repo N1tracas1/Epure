@@ -65,7 +65,6 @@
 "Ce qui occupe la mémoire" = "What’s using memory";
 "Ce qui sollicite le processeur" = "What’s using the processor";
 "Certains éléments sont protégés : Épure a besoin du Finder pour les retirer. Active « Finder » pour Épure dans Réglages Système → Confidentialité → Automatisation, puis réessaie." = "Some items are protected: Épure needs the Finder to remove them. Turn on “Finder” for Épure in System Settings → Privacy → Automation, then try again.";
-"Ces programmes seront aussi arrêtés tout de suite." = "These programs will also be stopped right away.";
 "Chargement des signatures (quelques secondes)…" = "Loading signatures (a few seconds)…";
 "Chiffre ton disque : en cas de vol, tes données restent illisibles." = "Encrypts your disk: if it’s stolen, your data stays unreadable.";
 "Choisir la langue d’Épure" = "Choose Épure’s language";
@@ -183,7 +182,6 @@
 "Pare-feu" = "Firewall";
 "Pas encore analysé" = "Not scanned yet";
 "Performances" = "Performance";
-"Petits programmes lancés à l’ouverture de session. Retirer ceux que tu n’utilises plus peut accélérer le démarrage." = "Small programs launched when you log in. Removing the ones you no longer use can speed up startup.";
 "Plus anciens" = "Oldest";
 "Plus tard" = "Later";
 "Pour trouver tes gros fichiers et tes doublons, Épure a besoin de regarder dans ces trois dossiers. Il ne modifie rien sans ton accord, et rien ne quitte ton Mac. macOS va te demander de confirmer chaque accès." = "To find your large files and duplicates, Épure needs to look in these three folders. It changes nothing without your OK, and nothing leaves your Mac. macOS will ask you to confirm each access.";
@@ -334,3 +332,21 @@
 "Non mesuré (protégé par macOS)" = "Not measured (protected by macOS)";
 "Ton dossier personnel occupe %@. macOS, les apps et le reste du disque : %@." = "Your home folder takes up %@. macOS, apps and the rest of the disk: %@.";
 "Épure mesure chaque dossier de ton dossier personnel. Cela peut prendre une ou deux minutes." = "Épure measures every folder in your home folder. This can take a minute or two.";
+
+/* v1.6 — Éléments d’ouverture */
+"App introuvable" = "App not found";
+"Apps et petits programmes lancés à l’ouverture de session. Retirer ceux que tu n’utilises plus peut accélérer le démarrage." = "Apps and small programs launched when you log in. Removing the ones you no longer use can speed up startup.";
+"La liste des apps ouvertes à la connexion n’a pas pu être lue." = "The list of apps that open at login could not be read.";
+"Les éléments « pour tous les utilisateurs » ont été installés avec un mot de passe administrateur : Épure les montre sans y toucher. Tu peux les couper dans les Réglages Système." = "Items “for all users” were installed with an administrator password: Épure shows them without touching them. You can turn them off in System Settings.";
+"Ne se lanceront plus à l’ouverture de session" = "Will no longer launch at login";
+"Ouvrir les réglages d’ouverture…" = "Open Login Items settings…";
+"Pour tous les utilisateurs · %@" = "For all users · %@";
+"Pour voir les apps ouvertes à la connexion, autorise Épure à piloter « Événements Système » dans Réglages Système → Confidentialité → Automatisation." = "To see the apps that open at login, allow Épure to control “System Events” in System Settings → Privacy → Automation.";
+"Retirer" = "Remove";
+"Retirer du démarrage" = "Remove from Startup";
+"Retirer la sélection du démarrage ?" = "Remove the selection from startup?";
+"Réglages Système → Général → Ouverture, section « Autoriser en arrière-plan »." = "System Settings → General → Login Items, “Allow in the Background” section.";
+"S’ouvre à la connexion · %@" = "Opens at login · %@";
+"Toujours ouvertes à la connexion : %@. Retire-les dans les Réglages Système." = "Still opening at login: %@. Remove them in System Settings.";
+"Épure n’a pas l’autorisation de piloter « Événements Système ». Active-la dans Réglages Système → Confidentialité → Automatisation, puis réessaie." = "Épure isn’t allowed to control “System Events”. Turn it on in System Settings → Privacy → Automation, then try again.";
+"Épure n’a pas pu vérifier la liste des apps ouvertes à la connexion. Regarde dans les Réglages Système." = "Épure couldn’t check the list of apps that open at login. Have a look in System Settings.";

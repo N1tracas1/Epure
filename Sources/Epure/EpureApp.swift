@@ -188,7 +188,7 @@ enum Page: String, CaseIterable, Identifiable, Sendable {
         case .mail: String(localized: "Repère ce qui encombre ta boîte de réception (newsletters, vieux messages, pièces jointes lourdes…) dans tous les comptes de l’app Mail. Rien ne bouge sans ton accord.")
         case .apps: String(localized: "Désinstalle une app avec les fichiers qu’elle a laissés sur ton Mac. Les apps d’Apple ne sont pas proposées.")
         case .orphans: String(localized: "Réglages et données laissés dans ta bibliothèque par des apps qui ne sont plus sur ton Mac. Rien n’est coché : vérifie chaque app, surtout si tu la ranges sur un disque externe.")
-        case .startup: String(localized: "Petits programmes lancés à l’ouverture de session. Retirer ceux que tu n’utilises plus peut accélérer le démarrage.")
+        case .startup: String(localized: "Apps et petits programmes lancés à l’ouverture de session. Retirer ceux que tu n’utilises plus peut accélérer le démarrage.")
         case .trash: String(localized: "Ce que tu as déjà jeté. Vider la corbeille libère l’espace pour de bon.")
         }
     }

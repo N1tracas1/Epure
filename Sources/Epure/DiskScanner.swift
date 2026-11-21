@@ -24,6 +24,17 @@ struct ScanItem: Identifiable, Sendable {
     var recommended = false
     /// Fichiers liés déplacés avec l’élément principal, sauf ceux décochés.
     var related: [RelatedFile] = []
+    /// Rubrique Démarrage : d’où vient l’élément, donc comment le retirer.
+    var startup: StartupSource? = nil
+}
+
+enum StartupSource: Sendable {
+    /// ~/Library/LaunchAgents : arrêté puis mis à la corbeille.
+    case userAgent
+    /// « Ouvrir à la connexion » : retiré de la liste, l’app reste installée.
+    case loginItem
+    /// /Library/LaunchAgents et LaunchDaemons : installés avec un mot de passe administrateur, montrés sans y toucher.
+    case allUsers
 }
 
 struct DiskScanReport: Sendable {
@@ -592,18 +603,39 @@ enum DiskScanner {
     }
 
     private static func scanStartup(_ c: Context, _ notes: inout [String]) -> [ScanItem] {
-        let root = c.home.appendingPathComponent("Library/LaunchAgents", isDirectory: true)
-        let files: [URL]
-        do {
-            files = try c.manager.contentsOfDirectory(at: root, includingPropertiesForKeys: [.fileSizeKey])
-        } catch {
-            if c.manager.fileExists(atPath: root.path) { c.issues.unreadableFolders += 1 }
-            files = []
+        var items: [ScanItem] = []
+        switch LoginItems.list() {
+        case .success(let entries):
+            items += entries.map { entry in
+                let url = URL(fileURLWithPath: entry.path.isEmpty ? "/Applications/\(entry.name).app" : entry.path)
+                let place = entry.path.isEmpty ? String(localized: "App introuvable") : c.tilde(url)
+                return ScanItem(id: "login:\(entry.name)", url: url, name: entry.name, detail: String(localized: "S’ouvre à la connexion · \(place)"), size: 0, kind: .startup, startup: .loginItem)
+            }
+        case .failure(.noPermission):
+            notes.append(String(localized: "Pour voir les apps ouvertes à la connexion, autorise Épure à piloter « Événements Système » dans Réglages Système → Confidentialité → Automatisation."))
+        case .failure(.other):
+            notes.append(String(localized: "La liste des apps ouvertes à la connexion n’a pas pu être lue."))
         }
-        return files.filter { $0.pathExtension == "plist" }.map { url in
-            let size = ((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
-            return ScanItem(id: url.path, url: url, name: url.deletingPathExtension().lastPathComponent, detail: c.tilde(url), size: Int64(size), kind: .startup, date: modificationDate(url))
+        let folders: [(URL, StartupSource)] = [
+            (c.home.appendingPathComponent("Library/LaunchAgents", isDirectory: true), .userAgent),
+            (URL(fileURLWithPath: "/Library/LaunchAgents", isDirectory: true), .allUsers),
+            (URL(fileURLWithPath: "/Library/LaunchDaemons", isDirectory: true), .allUsers),
+        ]
+        for (root, source) in folders {
+            let files: [URL]
+            do {
+                files = try c.manager.contentsOfDirectory(at: root, includingPropertiesForKeys: [.fileSizeKey])
+            } catch {
+                if c.manager.fileExists(atPath: root.path) { c.issues.unreadableFolders += 1 }
+                continue
+            }
+            items += files.filter { $0.pathExtension == "plist" }.map { url in
+                let size = ((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+                let detail = source == .allUsers ? String(localized: "Pour tous les utilisateurs · \(url.deletingLastPathComponent().path)") : c.tilde(url)
+                return ScanItem(id: url.path, url: url, name: url.deletingPathExtension().lastPathComponent, detail: detail, size: Int64(size), kind: .startup, date: modificationDate(url), startup: source)
+            }
         }
+        return items
     }
 
     private static func scanTrash(_ c: Context, _ notes: inout [String]) -> [ScanItem] {

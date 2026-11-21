@@ -21,6 +21,7 @@ final class AppModel: ObservableObject {
         var title: String {
             switch self {
             case .moveToTrash(.apps): String(localized: "Désinstaller les applications sélectionnées ?")
+            case .moveToTrash(.startup): String(localized: "Retirer la sélection du démarrage ?")
             case .moveToTrash: String(localized: "Mettre la sélection à la corbeille ?")
             case .cleanJunk: String(localized: "Nettoyer les fichiers inutiles ?")
             case .emptyTrash: String(localized: "Vider la corbeille ?")
@@ -31,6 +32,7 @@ final class AppModel: ObservableObject {
         var confirmTitle: String {
             switch self {
             case .moveToTrash(.apps): String(localized: "Désinstaller")
+            case .moveToTrash(.startup): String(localized: "Retirer")
             case .moveToTrash, .cleanJunk: String(localized: "Mettre à la corbeille")
             case .emptyTrash: String(localized: "Vider la corbeille")
             case .quitApp: String(localized: "Quitter")
@@ -39,12 +41,12 @@ final class AppModel: ObservableObject {
     }
 
     enum NoticeAction {
-        case emptyTrash, openAutomationSettings
+        case emptyTrash, openAutomationSettings, openLoginItemsSettings
 
         var title: String {
             switch self {
             case .emptyTrash: String(localized: "Vider la corbeille")
-            case .openAutomationSettings: String(localized: "Ouvrir les Réglages")
+            case .openAutomationSettings, .openLoginItemsSettings: String(localized: "Ouvrir les Réglages")
             }
         }
     }
@@ -189,6 +191,8 @@ final class AppModel: ObservableObject {
 
     func items(for page: Page) -> [ScanItem] {
         let found = results[page] ?? []
+        // Démarrage : ordre de l’analyse, ce qu’on peut retirer d’abord (les tailles n’y veulent rien dire).
+        if page == .startup { return found }
         switch sortOrder {
         case .size:
             let sizes = Dictionary(found.map { ($0.id, effectiveSize($0)) }, uniquingKeysWith: { first, _ in first })
@@ -227,13 +231,18 @@ final class AppModel: ObservableObject {
         selectedItems(page).reduce(0) { $0 + effectiveSize($1) }
     }
 
+    /// Corbeille : seulement ce qu’Épure peut remettre en place. Démarrage : pas ce qui est installé pour tous les utilisateurs.
+    func canSelect(_ item: ScanItem) -> Bool {
+        item.kind == .trash ? canRestore(item) : item.startup != .allUsers
+    }
+
     func allSelected(_ page: Page) -> Bool {
-        let found = results[page] ?? []
-        return !found.isEmpty && selections[page, default: []].count == found.count
+        let selectable = (results[page] ?? []).filter(canSelect)
+        return !selectable.isEmpty && selections[page, default: []].count == selectable.count
     }
 
     func toggleAll(_ page: Page) {
-        selections[page] = allSelected(page) ? [] : Set((results[page] ?? []).map(\.id))
+        selections[page] = allSelected(page) ? [] : Set((results[page] ?? []).filter(canSelect).map(\.id))
     }
 
     func includedRelated(_ item: ScanItem) -> [RelatedFile] {
@@ -279,11 +288,16 @@ final class AppModel: ObservableObject {
         switch action {
         case .emptyTrash: pending = .emptyTrash
         case .openAutomationSettings: openSystemSettings("com.apple.preference.security?Privacy_Automation")
+        case .openLoginItemsSettings: openLoginItemsSettings()
         }
     }
 
     func openFullDiskAccessSettings() {
         openSystemSettings("com.apple.preference.security?Privacy_AllFiles")
+    }
+
+    func openLoginItemsSettings() {
+        openSystemSettings("com.apple.LoginItems-Settings.extension")
     }
 
     func canRestore(_ item: ScanItem) -> Bool { validTrashed[item.url.path] != nil }
@@ -335,11 +349,17 @@ final class AppModel: ObservableObject {
 
     func message(for pending: Pending) -> String {
         switch pending {
+        case .moveToTrash(.startup):
+            let chosen = selectedItems(.startup)
+            let logins = chosen.filter { $0.startup == .loginItem }.count
+            var parts: [String] = []
+            if logins > 0 { parts.append(String(localized: "\(logins) app(s) ne s’ouvriront plus à la connexion. Elles restent installées.")) }
+            if chosen.count > logins { parts.append(String(localized: "\(chosen.count - logins) programme(s) seront arrêtés et mis à la corbeille. Tu pourras les récupérer tant qu’elle n’est pas vidée.")) }
+            return parts.joined(separator: " ")
         case .moveToTrash(let page):
             var parts = [String(localized: "\(selectedItems(page).count) élément(s), \(formatBytes(selectedSize(page))). Tu pourras les récupérer dans la corbeille tant qu’elle n’est pas vidée.")]
             let relatedCount = selectedItems(page).reduce(0) { $0 + includedRelated($1).count }
             if relatedCount > 0 { parts.append(String(localized: "\(relatedCount) fichier(s) lié(s) aux apps partent avec elles.")) }
-            if page == .startup { parts.append(String(localized: "Ces programmes seront aussi arrêtés tout de suite.")) }
             return parts.joined(separator: " ")
         case .cleanJunk:
             return String(localized: "\(selectedItems(.junk).count) dossier(s) de fichiers temporaires, \(formatBytes(selectedSize(.junk))). Les apps les recréeront si besoin.")
@@ -370,12 +390,17 @@ final class AppModel: ObservableObject {
     }
 
     private func moveSelectionToTrash(_ page: Page) {
-        let chosen = selectedItems(page)
-        guard !chosen.isEmpty else { return }
+        let selected = selectedItems(page)
+        guard !selected.isEmpty else { return }
+        // Une app ouverte à la connexion est seulement retirée de la liste, jamais mise à la corbeille.
+        let logins = selected.filter { $0.startup == .loginItem }
+        let chosen = selected.filter { $0.startup != .loginItem }
         let agents = page == .startup ? chosen.map(\.url) : []
         let related = Dictionary(chosen.map { ($0.id, includedRelated($0)) }, uniquingKeysWith: { first, _ in first })
         let urls = chosen.flatMap { [$0.url] + (related[$0.id] ?? []).map(\.url) }
         Task {
+            let loginReport = logins.isEmpty ? nil : await removeLoginItems(logins)
+            guard !chosen.isEmpty else { notice = loginReport; return }
             // Un programme encore chargé continuerait de tourner jusqu’à la fin de session.
             var stillRunning = 0
             if !agents.isEmpty {
@@ -432,7 +457,30 @@ final class AppModel: ObservableObject {
                 let done = removed.isEmpty ? [] : [String(localized: "\(formatBytes(freed)) mis à la corbeille.")]
                 notice = Notice(text: (done + parts).joined(separator: " "), isError: true, action: automationDenied ? .openAutomationSettings : nil)
             }
+            if let loginReport, let trashReport = notice {
+                notice = Notice(text: loginReport.text + " " + trashReport.text, isError: loginReport.isError || trashReport.isError, action: trashReport.action ?? loginReport.action)
+            }
         }
+    }
+
+    private func removeLoginItems(_ items: [ScanItem]) async -> Notice {
+        let names = items.map(\.name)
+        let outcome = await Task.detached(priority: .userInitiated) { LoginItems.remove(names) }.value
+        let remaining: Set<String>
+        switch outcome {
+        case .success(let names): remaining = names
+        case .failure(.noPermission):
+            return Notice(text: String(localized: "Épure n’a pas l’autorisation de piloter « Événements Système ». Active-la dans Réglages Système → Confidentialité → Automatisation, puis réessaie."), isError: true, action: .openAutomationSettings)
+        case .failure(.other):
+            return Notice(text: String(localized: "Épure n’a pas pu vérifier la liste des apps ouvertes à la connexion. Regarde dans les Réglages Système."), isError: true, action: .openLoginItemsSettings)
+        }
+        let removed = Set(items.filter { !remaining.contains($0.name) }.map(\.id))
+        results[.startup]?.removeAll { removed.contains($0.id) }
+        selections[.startup, default: []].subtract(removed)
+        if remaining.isEmpty {
+            return Notice(text: String(localized: "\(removed.count) app(s) ne s’ouvriront plus à la connexion."))
+        }
+        return Notice(text: String(localized: "Toujours ouvertes à la connexion : \(remaining.sorted().joined(separator: ", ")). Retire-les dans les Réglages Système."), isError: true, action: .openLoginItemsSettings)
     }
 
     /// Retire des chemins de toutes les rubriques : un fichier jeté depuis « Gros fichiers »

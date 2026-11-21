@@ -43,7 +43,16 @@ struct ModuleView: View {
                 }
             }
             controls
-            if page == .trash && model.trashListingDenied && model.results[page] != nil { trashAccessNote }
+            if page == .trash && model.trashListingDenied && model.results[page] != nil {
+                infoNote("macOS ne laisse pas les apps lire la corbeille. Épure affiche ce qu’il y a mis lui-même, et peut les remettre à leur place. « Vider la corbeille » vide tout, via le Finder.",
+                         button: "Tout afficher : donner l’accès complet au disque…",
+                         help: "Dans les Réglages, active Épure dans « Accès complet au disque », puis relance l’app.") { model.openFullDiskAccessSettings() }
+            }
+            if page == .startup, model.scanningPage != page, model.results[page]?.contains(where: { $0.startup == .allUsers }) == true {
+                infoNote("Les éléments « pour tous les utilisateurs » ont été installés avec un mot de passe administrateur : Épure les montre sans y toucher. Tu peux les couper dans les Réglages Système.",
+                         button: "Ouvrir les réglages d’ouverture…",
+                         help: "Réglages Système → Général → Ouverture, section « Autoriser en arrière-plan ».") { model.openLoginItemsSettings() }
+            }
             if model.results[page] != nil, model.scanningPage != page {
                 ForEach(model.notes[page] ?? [], id: \.self) { note in
                     Label(note, systemImage: "exclamationmark.triangle.fill")
@@ -71,12 +80,14 @@ struct ModuleView: View {
                 }
                 .fixedSize()
             }
-            Picker("Trier par", selection: $model.sortOrder) {
-                ForEach(SortOrder.allCases) { Text($0.title).tag($0) }
+            if page != .startup {
+                Picker("Trier par", selection: $model.sortOrder) {
+                    ForEach(SortOrder.allCases) { Text($0.title).tag($0) }
+                }
+                .fixedSize()
             }
-            .fixedSize()
             Spacer()
-            if page != .trash, let found = model.results[page], !found.isEmpty {
+            if page != .trash, let found = model.results[page], found.contains(where: model.canSelect) {
                 Button(model.allSelected(page) ? String(localized: "Tout décocher") : String(localized: "Tout cocher")) { model.toggleAll(page) }
             }
             Button { model.scan(page) } label: {
@@ -117,7 +128,7 @@ struct ModuleView: View {
                 ScrollViewReader { proxy in
                     List {
                         ForEach(items) { item in
-                            ItemRow(model: model, item: item, selectable: page != .trash || model.canRestore(item))
+                            ItemRow(model: model, item: item, selectable: model.canSelect(item))
                         }
                     }
                     .listStyle(.inset(alternatesRowBackgrounds: true))
@@ -140,15 +151,14 @@ struct ModuleView: View {
         }
     }
 
-    private var trashAccessNote: some View {
+    private func infoNote(_ text: LocalizedStringKey, button: LocalizedStringKey, help: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "info.circle.fill").foregroundStyle(.blue)
             VStack(alignment: .leading, spacing: 4) {
-                Text("macOS ne laisse pas les apps lire la corbeille. Épure affiche ce qu’il y a mis lui-même, et peut les remettre à leur place. « Vider la corbeille » vide tout, via le Finder.")
-                    .lineLimit(4)
-                Button("Tout afficher : donner l’accès complet au disque…") { model.openFullDiskAccessSettings() }
+                Text(text).lineLimit(4)
+                Button(button, action: action)
                     .buttonStyle(.link)
-                    .help("Dans les Réglages, active Épure dans « Accès complet au disque », puis relance l’app.")
+                    .help(help)
             }
             Spacer(minLength: 0)
         }
@@ -189,12 +199,12 @@ struct ModuleView: View {
                 let count = model.selectedItems(page).count
                 VStack(alignment: .leading, spacing: 2) {
                     Text(count == 0 ? String(localized: "Rien de sélectionné") : String(localized: "\(count) élément(s) sélectionné(s)")).font(.headline)
-                    Text(count == 0 ? String(localized: "Coche ce que tu veux supprimer") : String(localized: "\(formatBytes(model.selectedSize(page))) à libérer"))
+                    Text(count == 0 ? String(localized: "Coche ce que tu veux supprimer") : page == .startup ? String(localized: "Ne se lanceront plus à l’ouverture de session") : String(localized: "\(formatBytes(model.selectedSize(page))) à libérer"))
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button { model.pending = .moveToTrash(page) } label: {
-                    Label(page == .apps ? String(localized: "Désinstaller") : String(localized: "Mettre à la corbeille"), systemImage: "trash")
+                    Label(page == .apps ? String(localized: "Désinstaller") : page == .startup ? String(localized: "Retirer du démarrage") : String(localized: "Mettre à la corbeille"), systemImage: page == .startup ? "minus.circle" : "trash")
                         .padding(.horizontal, 6)
                 }
                 .buttonStyle(.borderedProminent)
@@ -246,9 +256,12 @@ private struct ItemRow: View {
                     .help("Voir les fichiers laissés par cette app et choisir ceux à garder")
                 }
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text(formatBytes(model.effectiveSize(item)))
-                        .font(.body.weight(.semibold))
-                        .monospacedDigit()
+                    // Au démarrage, la taille d’un réglage ne dit rien de ce qu’on gagne.
+                    if item.kind != .startup {
+                        Text(formatBytes(model.effectiveSize(item)))
+                            .font(.body.weight(.semibold))
+                            .monospacedDigit()
+                    }
                     Text(model.dateLabel(item))
                         .font(.caption)
                         .foregroundStyle(.secondary)

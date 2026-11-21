@@ -75,5 +75,15 @@ struct TestDiskRules {
         } }
         precondition(DiskMapBuilder.treemap([], in: area).isEmpty && DiskMapBuilder.treemap([0, 0], in: area) == [.zero, .zero])
         print("Carte du disque : tous les tests passent.")
+
+        // Éléments d’ouverture : lecture de la liste renvoyée par Événements Système.
+        let entries = LoginItems.parse("Notion\t/Applications/Notion.app\nVieille App\tmissing value\n\nSans chemin\n")
+        precondition(entries == [
+            .init(name: "Notion", path: "/Applications/Notion.app"),
+            .init(name: "Vieille App", path: ""),
+            .init(name: "Sans chemin", path: ""),
+        ], "\(entries)")
+        precondition(LoginItems.parse("").isEmpty)
+        print("Éléments d’ouverture : tous les tests passent.")
     }
 }

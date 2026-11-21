@@ -28,7 +28,7 @@
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Épure pilote le Finder pour vider la corbeille, et l’app Mail pour analyser et ranger ta boîte de réception (sans jamais lire le contenu ni envoyer de message).</string>
+	<string>Épure pilote le Finder pour vider la corbeille, Événements Système pour lister et retirer les apps ouvertes à la connexion, et l’app Mail pour analyser et ranger ta boîte de réception (sans jamais lire le contenu ni envoyer de message).</string>
 	<key>NSDesktopFolderUsageDescription</key>
 	<string>Épure analyse les gros fichiers présents sur votre Bureau, sans les modifier.</string>
 	<key>NSDocumentsFolderUsageDescription</key>
