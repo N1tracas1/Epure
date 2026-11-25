@@ -101,7 +101,6 @@
 "Démarrage · %@" = "Startup · %@";
 "Désactivé" = "Off";
 "Désactivée (se réactive depuis le mode de récupération)" = "Off (turn it back on from Recovery mode)";
-"Désinstalle une app avec les fichiers qu’elle a laissés sur ton Mac. Les apps d’Apple ne sont pas proposées." = "Uninstalls an app along with the files it left on your Mac. Apple’s apps aren’t listed.";
 "Désinstaller" = "Uninstall";
 "Désinstaller les applications sélectionnées ?" = "Uninstall the selected applications?";
 "Empêche toute modification des fichiers de macOS, même par un logiciel malveillant." = "Prevents any change to macOS files, even by malware.";
@@ -350,3 +349,15 @@
 "Toujours ouvertes à la connexion : %@. Retire-les dans les Réglages Système." = "Still opening at login: %@. Remove them in System Settings.";
 "Épure n’a pas l’autorisation de piloter « Événements Système ». Active-la dans Réglages Système → Confidentialité → Automatisation, puis réessaie." = "Épure isn’t allowed to control “System Events”. Turn it on in System Settings → Privacy → Automation, then try again.";
 "Épure n’a pas pu vérifier la liste des apps ouvertes à la connexion. Regarde dans les Réglages Système." = "Épure couldn’t check the list of apps that open at login. Have a look in System Settings.";
+
+/* v1.7 — Désinstallateur complet */
+"Apps de macOS, qu’Épure ne désinstalle pas : %@." = "macOS apps, which Épure doesn’t uninstall: %@.";
+"Certains fichiers sont partagés par tous les utilisateurs : macOS te demandera ton mot de passe administrateur." = "Some files are shared by all users: macOS will ask for your administrator password.";
+"Choisir" = "Choose";
+"Choisir une app…" = "Choose an App…";
+"Désinstalle une app avec tout ce qu’elle a laissé : réglages, caches, services en arrière-plan. Glisse une app ici pour la désinstaller, même hors du dossier Applications. Les apps d’Apple ne sont pas proposées." = "Uninstall an app with everything it left behind: settings, caches, background services. Drag an app here to uninstall it, even from outside the Applications folder. Apple apps aren’t offered.";
+"Désinstaller une app rangée ailleurs que dans le dossier Applications" = "Uninstall an app stored outside the Applications folder";
+"Pas désinstallé (encore ouvert) : %@. Quitte l’app puis réessaie." = "Not uninstalled (still open): %@. Quit the app, then try again.";
+"Les apps ouvertes seront d’abord quittées." = "Open apps will be quit first.";
+"Les données protégées de certaines apps (dossiers Containers) ne sont pas proposées. Donne l’« Accès complet au disque » à Épure pour les inclure." = "Some apps’ protected data (Containers folders) isn’t offered. Give Épure Full Disk Access to include it.";
+"Recherche des fichiers de %@…" = "Looking for the files of %@…";

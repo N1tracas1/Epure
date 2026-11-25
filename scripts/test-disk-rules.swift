@@ -1,4 +1,4 @@
-// Test du repérage des fichiers laissés par une app, dans un faux dossier Library temporaire.
+// Tests des règles de l’analyse du disque, sur de fausses apps et un faux dossier Library temporaires.
 // Lancé par scripts/run-tests.sh (compilé avec toutes les sources de l’app).
 import Foundation
 
@@ -8,26 +8,54 @@ struct TestDiskRules {
         let manager = FileManager.default
         let root = manager.temporaryDirectory.appendingPathComponent("epure-test-\(UUID().uuidString)")
         defer { try? manager.removeItem(at: root) }
-        let library = root.appendingPathComponent("Library")
-        for folder in ["Application Support/Exemple", "Caches/com.exemple.app", "Containers", "Logs"] {
-            try manager.createDirectory(at: library.appendingPathComponent(folder), withIntermediateDirectories: true)
+        let library = root.appendingPathComponent("Library"), system = root.appendingPathComponent("SystemLibrary")
+        func make(_ path: URL, _ contents: [String: Any]? = nil) throws {
+            if let contents {
+                try manager.createDirectory(at: path.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try PropertyListSerialization.data(fromPropertyList: contents, format: .xml, options: 0).write(to: path)
+            } else {
+                try manager.createDirectory(at: path, withIntermediateDirectories: true)
+            }
         }
-        try manager.createDirectory(at: root.appendingPathComponent("Documents"), withIntermediateDirectories: true)
+        // Une fausse app avec une extension, et ce qu’elles ont laissé.
+        let app = root.appendingPathComponent("Apps/Exemple.app")
+        try make(app.appendingPathComponent("Contents/Info.plist"), ["CFBundleIdentifier": "com.exemple.app"])
+        try make(app.appendingPathComponent("Contents/PlugIns/Widget.appex/Contents/Info.plist"), ["CFBundleIdentifier": "com.exemple.app.widget"])
+        for folder in ["Application Support/Exemple", "Caches/com.exemple.app", "Containers/com.exemple.app.widget", "Documents"] {
+            try make(library.appendingPathComponent(folder))
+        }
+        try make(library.appendingPathComponent("Preferences/ByHost/com.exemple.app.ABC-123.plist"), [:])
+        try make(library.appendingPathComponent("Preferences/ByHost/com.exemple.app.autre.ABC-123.plist"), [:])
+        try make(library.appendingPathComponent("Cookies/com.exemple.app.binarycookies"), [:])
+        let helper = system.appendingPathComponent("PrivilegedHelperTools/com.exemple.priv")
+        try make(helper, [:])
+        try make(system.appendingPathComponent("LaunchDaemons/com.exemple.maj.plist"), ["Program": app.path + "/Contents/MacOS/maj"])
+        try make(system.appendingPathComponent("LaunchDaemons/com.exemple.app.plist"), ["ProgramArguments": [helper.path, "--run"]])
+        try make(system.appendingPathComponent("LaunchDaemons/com.autre.plist"), ["Program": "/usr/bin/true"])
 
-        // App normale : ses dossiers sont trouvés.
-        let normal = DiskScanner.leftovers(name: "Exemple", bundleID: "com.exemple.app", library: library, manager: manager)
-        precondition(Set(normal.map(\.lastPathComponent)) == ["Exemple", "com.exemple.app"], "\(normal)")
+        func names(_ found: AppFootprint.Found) -> Set<String> { Set(found.files.map(\.lastPathComponent)) }
+        let normal = AppFootprint.find(app: app, library: library, systemLibrary: system, includeProtected: false, sharedGroups: [], manager: manager)
+        precondition(names(normal) == [
+            "Exemple", "com.exemple.app", "com.exemple.app.ABC-123.plist", "com.exemple.app.binarycookies",
+            "com.exemple.maj.plist", "com.exemple.app.plist", "com.exemple.priv",
+        ], "\(names(normal))")
+        precondition(normal.skippedProtected, "le Container de l’extension est signalé, pas proposé")
+        let full = AppFootprint.find(app: app, library: library, systemLibrary: system, includeProtected: true, sharedGroups: [], manager: manager)
+        precondition(names(full).contains("com.exemple.app.widget") && !full.skippedProtected, "avec l’accès complet, le Container est proposé")
 
-        // App piégée : identifiant et nom qui sortent du dossier prévu → rien n’est désigné.
-        for id in ["../../Documents", "..", "com.x/../../Documents", "../Library"] {
-            let found = DiskScanner.leftovers(name: "Piège", bundleID: id, library: library, manager: manager)
-            precondition(found.isEmpty, "identifiant \(id) : \(found)")
+        // App piégée : identifiant ou nom qui sortent du dossier prévu → rien n’est désigné.
+        for (index, id) in ["../../Documents", "..", "com.x/../../Documents", "../Library"].enumerated() {
+            let trap = root.appendingPathComponent("Apps/Piege\(index).app")
+            try make(trap.appendingPathComponent("Contents/Info.plist"), ["CFBundleIdentifier": id])
+            let found = AppFootprint.find(app: trap, library: library, systemLibrary: system, includeProtected: true, sharedGroups: [], manager: manager)
+            precondition(found.files.isEmpty, "identifiant \(id) : \(found.files)")
         }
-        for name in ["..", "../../Documents", "a/b", ".cache"] {
-            let found = DiskScanner.leftovers(name: name, bundleID: nil, library: library, manager: manager)
-            precondition(found.isEmpty, "nom \(name) : \(found)")
+        for name in ["..", "../../Documents", "a/b", ".cache", ""] {
+            precondition(!AppFootprint.isSafeComponent(name), "nom \(name)")
         }
-        print("Fichiers laissés par les apps : tous les tests passent.")
+        precondition(AppFootprint.isByHostFile("com.x.app.0A1B-2C.plist", of: "com.x.app"))
+        precondition(!AppFootprint.isByHostFile("com.x.app.helper.0A1B.plist", of: "com.x.app") && !AppFootprint.isByHostFile("com.x.app.plist", of: "com.x.app"))
+        print("Désinstallation (fichiers laissés par les apps) : tous les tests passent.")
 
         // Téléchargements : ce qui est proposé, et coché d’office ou non.
         let now = Date()

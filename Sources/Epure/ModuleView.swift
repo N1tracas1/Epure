@@ -15,6 +15,20 @@ struct ModuleView: View {
             if let found = model.results[page], model.scanningPage != page, !found.isEmpty || (page == .trash && model.trashListingDenied) { actionBar }
         }
         .onAppear { model.scanIfNeeded(page) }
+        .dropDestination(for: URL.self) { urls, _ in
+            guard page == .apps, urls.contains(where: { $0.pathExtension == "app" }) else { return false }
+            model.addApps(urls)
+            return true
+        }
+    }
+
+    private func chooseApps() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.application]
+        panel.allowsMultipleSelection = true
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        panel.prompt = String(localized: "Choisir")
+        if panel.runModal() == .OK { model.addApps(panel.urls) }
     }
 
     // MARK: - En-tête
@@ -87,6 +101,10 @@ struct ModuleView: View {
                 .fixedSize()
             }
             Spacer()
+            if page == .apps {
+                Button { chooseApps() } label: { Label("Choisir une app…", systemImage: "plus.app") }
+                    .help("Désinstaller une app rangée ailleurs que dans le dossier Applications")
+            }
             if page != .trash, let found = model.results[page], found.contains(where: model.canSelect) {
                 Button(model.allSelected(page) ? String(localized: "Tout décocher") : String(localized: "Tout cocher")) { model.toggleAll(page) }
             }

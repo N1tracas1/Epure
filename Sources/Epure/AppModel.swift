@@ -296,6 +296,32 @@ final class AppModel: ObservableObject {
         openSystemSettings("com.apple.preference.security?Privacy_AllFiles")
     }
 
+    /// Ajoute à la liste des apps glissées ou choisies à la main (même hors de /Applications), cochées et dépliées.
+    func addApps(_ urls: [URL]) {
+        let apps = urls.filter { $0.pathExtension == "app" }
+        guard !apps.isEmpty, !isScanning else { return }
+        scanningPage = .apps
+        progressFraction = nil
+        progressMessage = String(localized: "Recherche des fichiers de \(apps.map { $0.deletingPathExtension().lastPathComponent }.joined(separator: ", "))…")
+        Task {
+            let inspected = await Task.detached(priority: .userInitiated) { apps.map { ($0, DiskScanner.inspectApp($0)) } }.value
+            var list = results[.apps] ?? []
+            var refused: [String] = []
+            for (url, item) in inspected {
+                guard let item else { refused.append(url.deletingPathExtension().lastPathComponent); continue }
+                list.removeAll { $0.id == item.id }
+                list.append(item)
+                selections[.apps, default: []].insert(item.id)
+                if !item.related.isEmpty { expandedItemIDs.insert(item.id) }
+            }
+            results[.apps] = list
+            scanningPage = nil
+            if !refused.isEmpty {
+                notice = Notice(text: String(localized: "Apps de macOS, qu’Épure ne désinstalle pas : \(refused.joined(separator: ", "))."), isError: true)
+            }
+        }
+    }
+
     func openLoginItemsSettings() {
         openSystemSettings("com.apple.LoginItems-Settings.extension")
     }
@@ -360,6 +386,15 @@ final class AppModel: ObservableObject {
             var parts = [String(localized: "\(selectedItems(page).count) élément(s), \(formatBytes(selectedSize(page))). Tu pourras les récupérer dans la corbeille tant qu’elle n’est pas vidée.")]
             let relatedCount = selectedItems(page).reduce(0) { $0 + includedRelated($1).count }
             if relatedCount > 0 { parts.append(String(localized: "\(relatedCount) fichier(s) lié(s) aux apps partent avec elles.")) }
+            if page == .apps {
+                let paths = Set(selectedItems(page).map(\.url.standardizedFileURL.path))
+                if NSWorkspace.shared.runningApplications.contains(where: { $0.bundleURL.map { paths.contains($0.standardizedFileURL.path) } ?? false }) {
+                    parts.append(String(localized: "Les apps ouvertes seront d’abord quittées."))
+                }
+                if selectedItems(page).contains(where: { includedRelated($0).contains { $0.url.path.hasPrefix("/Library/") } }) {
+                    parts.append(String(localized: "Certains fichiers sont partagés par tous les utilisateurs : macOS te demandera ton mot de passe administrateur."))
+                }
+            }
             return parts.joined(separator: " ")
         case .cleanJunk:
             return String(localized: "\(selectedItems(.junk).count) dossier(s) de fichiers temporaires, \(formatBytes(selectedSize(.junk))). Les apps les recréeront si besoin.")
@@ -394,13 +429,26 @@ final class AppModel: ObservableObject {
         guard !selected.isEmpty else { return }
         // Une app ouverte à la connexion est seulement retirée de la liste, jamais mise à la corbeille.
         let logins = selected.filter { $0.startup == .loginItem }
-        let chosen = selected.filter { $0.startup != .loginItem }
-        let agents = page == .startup ? chosen.map(\.url) : []
-        let related = Dictionary(chosen.map { ($0.id, includedRelated($0)) }, uniquingKeysWith: { first, _ in first })
-        let urls = chosen.flatMap { [$0.url] + (related[$0.id] ?? []).map(\.url) }
+        let related = Dictionary(selected.map { ($0.id, includedRelated($0)) }, uniquingKeysWith: { first, _ in first })
         Task {
-            let loginReport = logins.isEmpty ? nil : await removeLoginItems(logins)
-            guard !chosen.isEmpty else { notice = loginReport; return }
+            var reports: [Notice] = []
+            if !logins.isEmpty { reports.append(await removeLoginItems(logins)) }
+            // Une app ouverte ne doit pas partir à la corbeille en plein travail : on la quitte d’abord.
+            let stillOpen = page == .apps ? await quitApps(selected) : []
+            if !stillOpen.isEmpty {
+                let names = selected.filter { stillOpen.contains($0.id) }.map(\.name).joined(separator: ", ")
+                reports.append(Notice(text: String(localized: "Pas désinstallé (encore ouvert) : \(names). Quitte l’app puis réessaie."), isError: true))
+            }
+            let chosen = selected.filter { $0.startup != .loginItem && !stillOpen.contains($0.id) }
+            guard !chosen.isEmpty else { notice = Self.merge(reports); return }
+            let urls = chosen.flatMap { [$0.url] + (related[$0.id] ?? []).map(\.url) }
+            // Programmes en arrière-plan de l’utilisateur : ceux de la rubrique Démarrage, ou livrés avec une app.
+            let userAgents = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/LaunchAgents").path + "/"
+            let agents = page == .startup ? chosen.map(\.url) : urls.filter { $0.path.hasPrefix(userAgents) }
+            if page == .apps {
+                let apps = chosen.map(\.url)
+                await Task.detached(priority: .userInitiated) { Self.removeLoginItems(of: apps) }.value
+            }
             // Un programme encore chargé continuerait de tourner jusqu’à la fin de session.
             var stillRunning = 0
             if !agents.isEmpty {
@@ -457,10 +505,39 @@ final class AppModel: ObservableObject {
                 let done = removed.isEmpty ? [] : [String(localized: "\(formatBytes(freed)) mis à la corbeille.")]
                 notice = Notice(text: (done + parts).joined(separator: " "), isError: true, action: automationDenied ? .openAutomationSettings : nil)
             }
-            if let loginReport, let trashReport = notice {
-                notice = Notice(text: loginReport.text + " " + trashReport.text, isError: loginReport.isError || trashReport.isError, action: trashReport.action ?? loginReport.action)
-            }
+            notice = Self.merge(reports + [notice].compactMap { $0 })
         }
+    }
+
+    private static func merge(_ notices: [Notice]) -> Notice? {
+        guard !notices.isEmpty else { return nil }
+        return Notice(text: notices.map(\.text).joined(separator: " "), isError: notices.contains(where: \.isError), action: notices.compactMap(\.action).last)
+    }
+
+    /// Quitte les apps à désinstaller qui sont ouvertes. Renvoie les identifiants de celles encore ouvertes après 5 secondes
+    /// (document non enregistré, par exemple).
+    private func quitApps(_ items: [ScanItem]) async -> Set<String> {
+        let byPath = Dictionary(items.map { ($0.url.standardizedFileURL.path, $0.id) }, uniquingKeysWith: { first, _ in first })
+        let running = NSWorkspace.shared.runningApplications.filter { app in app.bundleURL.map { byPath[$0.standardizedFileURL.path] != nil } ?? false }
+        guard !running.isEmpty else { return [] }
+        running.forEach { $0.terminate() }
+        let deadline = Date().addingTimeInterval(5)
+        while running.contains(where: { !$0.isTerminated }), Date() < deadline {
+            try? await Task.sleep(for: .milliseconds(250))
+        }
+        return Set(running.filter { !$0.isTerminated }.compactMap { $0.bundleURL.flatMap { byPath[$0.standardizedFileURL.path] } })
+    }
+
+    /// Une app désinstallée ne doit plus figurer dans « Ouvrir à la connexion ». Sans autorisation, on n’insiste pas :
+    /// l’élément restant n’ouvre plus rien et la rubrique Démarrage le montrera.
+    nonisolated private static func removeLoginItems(of apps: [URL]) {
+        guard case .success(let entries) = LoginItems.list() else { return }
+        let paths = apps.map(\.standardizedFileURL.path)
+        let names = entries.filter { entry in
+            let path = URL(fileURLWithPath: entry.path).standardizedFileURL.path
+            return !entry.path.isEmpty && paths.contains { path == $0 || path.hasPrefix($0 + "/") }
+        }.map(\.name)
+        if !names.isEmpty { _ = LoginItems.remove(names) }
     }
 
     private func removeLoginItems(_ items: [ScanItem]) async -> Notice {

@@ -186,7 +186,7 @@ enum Page: String, CaseIterable, Identifiable, Sendable {
         case .downloads: String(localized: "Installeurs d’apps déjà installées, archives déjà décompressées et fichiers téléchargés que tu n’as pas rouverts depuis plus de 3 mois.")
         case .developer: String(localized: "Fichiers de travail de Xcode, des simulateurs et des gestionnaires de paquets (npm, Gradle, Cargo…), recréés automatiquement. Les archives Xcode et les dossiers node_modules ne sont pas cochés : vérifie avant de les jeter.")
         case .mail: String(localized: "Repère ce qui encombre ta boîte de réception (newsletters, vieux messages, pièces jointes lourdes…) dans tous les comptes de l’app Mail. Rien ne bouge sans ton accord.")
-        case .apps: String(localized: "Désinstalle une app avec les fichiers qu’elle a laissés sur ton Mac. Les apps d’Apple ne sont pas proposées.")
+        case .apps: String(localized: "Désinstalle une app avec tout ce qu’elle a laissé : réglages, caches, services en arrière-plan. Glisse une app ici pour la désinstaller, même hors du dossier Applications. Les apps d’Apple ne sont pas proposées.")
         case .orphans: String(localized: "Réglages et données laissés dans ta bibliothèque par des apps qui ne sont plus sur ton Mac. Rien n’est coché : vérifie chaque app, surtout si tu la ranges sur un disque externe.")
         case .startup: String(localized: "Apps et petits programmes lancés à l’ouverture de session. Retirer ceux que tu n’utilises plus peut accélérer le démarrage.")
         case .trash: String(localized: "Ce que tu as déjà jeté. Vider la corbeille libère l’espace pour de bon.")

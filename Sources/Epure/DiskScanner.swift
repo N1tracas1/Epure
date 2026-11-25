@@ -402,53 +402,74 @@ enum DiskScanner {
     }
 
     private static func scanApps(_ c: Context, _ notes: inout [String]) -> [ScanItem] {
-        let library = c.home.appendingPathComponent("Library", isDirectory: true)
-        let bundles = c.applicationFolders.flatMap { root -> [URL] in
-            guard let children = try? c.manager.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) else {
-                if c.manager.fileExists(atPath: root.path) { c.issues.unreadableFolders += 1 }
-                return []
-            }
-            return children.filter { $0.pathExtension == "app" }
+        let installed = installedApps(c)
+        let apps = installed.filter { !isAppleApp($0) }
+        let shared = sharedGroups(installed, c.manager)
+        let includeProtected = hasFullDiskAccess()
+        var skippedProtected = false
+        let found = apps.enumerated().map { index, app in
+            c.progress.report(Double(index) / Double(apps.count), String(localized: "Applications · \(app.deletingPathExtension().lastPathComponent)"))
+            return appItem(app, c, sharedGroups: shared, includeProtected: includeProtected, skippedProtected: &skippedProtected)
         }
-        var found: [ScanItem] = []
-        for (index, app) in bundles.enumerated() {
-            let name = app.deletingPathExtension().lastPathComponent
-            c.progress.report(Double(index) / Double(bundles.count), String(localized: "Applications · \(name)"))
-            let bundleID = Bundle(url: app)?.bundleIdentifier
-            // Les apps Apple sont protégées par macOS : on ne les propose pas. On vérifie la signature,
-            // pas seulement l’identifiant déclaré, qu’une autre app pourrait imiter pour se cacher.
-            if let bundleID, bundleID.hasPrefix("com.apple."), isSignedByApple(app) { continue }
-            let related = leftovers(name: name, bundleID: bundleID, library: library, manager: c.manager)
-                .map { RelatedFile(url: $0, size: measure($0, c).bytes) }
-                .sorted { $0.size > $1.size }
-            let appSize = measure(app, c).bytes
-            let total = related.reduce(appSize) { $0 + $1.size }
-            found.append(ScanItem(id: app.path, url: app, name: name, detail: c.tilde(app), size: total, kind: .apps, date: lastUsedDate(app), related: related))
+        if skippedProtected {
+            notes.append(String(localized: "Les données protégées de certaines apps (dossiers Containers) ne sont pas proposées. Donne l’« Accès complet au disque » à Épure pour les inclure."))
         }
         return found.sorted { $0.size > $1.size }
     }
 
-    /// Emplacements standard où une app laisse ses données. Correspondance exacte uniquement.
-    /// Le nom et l’identifiant viennent de l’app elle-même : on refuse tout ce qui pourrait sortir du dossier
-    /// prévu (« .. », « / »), sinon une app piégée pourrait désigner ~/Documents comme « fichier lié ».
-    static func leftovers(name: String, bundleID: String?, library: URL, manager: FileManager) -> [URL] {
-        var candidates: [(folder: String, item: String)] = []
-        if isSafeComponent(name) {
-            candidates += [("Application Support", name), ("Logs", name)]
+    /// Une app choisie à la main (glissée ou via « Choisir une app… »). Nil pour une app de macOS.
+    static func inspectApp(_ app: URL) -> ScanItem? {
+        guard app.pathExtension == "app", !isAppleApp(app) else { return nil }
+        let manager = FileManager.default
+        let c = Context(home: manager.homeDirectoryForCurrentUser, manager: manager, options: ScanOptions(), progress: ScanProgress { _, _ in })
+        let others = installedApps(c).filter { $0.standardizedFileURL != app.standardizedFileURL }
+        var skipped = false
+        return appItem(app, c, sharedGroups: sharedGroups(others + [app], manager), includeProtected: hasFullDiskAccess(), skippedProtected: &skipped)
+    }
+
+    private static func appItem(_ app: URL, _ c: Context, sharedGroups: Set<String>, includeProtected: Bool, skippedProtected: inout Bool) -> ScanItem {
+        let footprint = AppFootprint.find(
+            app: app, library: c.home.appendingPathComponent("Library", isDirectory: true),
+            systemLibrary: URL(fileURLWithPath: "/Library", isDirectory: true),
+            includeProtected: includeProtected, sharedGroups: sharedGroups, manager: c.manager
+        )
+        skippedProtected = skippedProtected || footprint.skippedProtected
+        let related = footprint.files.map { RelatedFile(url: $0, size: measure($0, c).bytes) }.sorted { $0.size > $1.size }
+        let total = related.reduce(measure(app, c).bytes) { $0 + $1.size }
+        return ScanItem(id: app.path, url: app, name: app.deletingPathExtension().lastPathComponent, detail: c.tilde(app), size: total, kind: .apps, date: lastUsedDate(app), related: related)
+    }
+
+    /// Apps de /Applications et ~/Applications, y compris celles rangées dans un dossier (« Microsoft Office/… »).
+    private static func installedApps(_ c: Context) -> [URL] {
+        c.applicationFolders.flatMap { root -> [URL] in
+            guard let children = try? c.manager.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey]) else {
+                if c.manager.fileExists(atPath: root.path) { c.issues.unreadableFolders += 1 }
+                return []
+            }
+            return children.flatMap { child -> [URL] in
+                if child.pathExtension == "app" { return [child] }
+                guard (try? child.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else { return [] }
+                return ((try? c.manager.contentsOfDirectory(at: child, includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == "app" }
+            }
         }
-        if let id = bundleID, id.range(of: #"^[A-Za-z0-9][A-Za-z0-9._-]*$"#, options: .regularExpression) != nil, !id.contains("..") {
-            candidates += [
-                ("Application Support", id), ("Caches", id), ("Preferences", "\(id).plist"),
-                ("Containers", id), ("Saved Application State", "\(id).savedState"),
-                ("HTTPStorages", id), ("WebKit", id), ("Logs", id)
-            ]
-        }
-        return candidates.compactMap { candidate -> URL? in
-            let parent = library.appendingPathComponent(candidate.folder, isDirectory: true).standardizedFileURL
-            let url = parent.appendingPathComponent(candidate.item).standardizedFileURL
-            guard url.deletingLastPathComponent().path == parent.path, manager.fileExists(atPath: url.path) else { return nil }
-            return url
-        }
+    }
+
+    /// Groupes d’apps déclarés par plusieurs apps : leur dossier partagé sert encore aux autres.
+    private static func sharedGroups(_ apps: [URL], _ manager: FileManager) -> Set<String> {
+        var counts: [String: Int] = [:]
+        for app in apps { for group in AppFootprint.groups(of: app, manager: manager) { counts[group, default: 0] += 1 } }
+        return Set(counts.filter { $0.value > 1 }.keys)
+    }
+
+    /// Les apps Apple sont protégées par macOS : on ne les propose pas. On vérifie la signature,
+    /// pas seulement l’identifiant déclaré, qu’une autre app pourrait imiter pour se cacher.
+    private static func isAppleApp(_ app: URL) -> Bool {
+        guard let id = Bundle(url: app)?.bundleIdentifier, id.hasPrefix("com.apple.") else { return false }
+        var code: SecStaticCode?
+        var requirement: SecRequirement?
+        guard SecStaticCodeCreateWithPath(app as CFURL, [], &code) == errSecSuccess, let code,
+              SecRequirementCreateWithString("anchor apple" as CFString, [], &requirement) == errSecSuccess else { return false }
+        return SecStaticCodeCheckValidity(code, SecCSFlags(rawValue: kSecCSDoNotValidateResources), requirement) == errSecSuccess
     }
 
     /// Dossiers de ~/Library où les apps rangent des données nommées d’après leur identifiant.
@@ -531,8 +552,7 @@ enum DiskScanner {
     }
 
     private static func installedVendors(_ c: Context) -> Set<String> {
-        let apps = c.applicationFolders.flatMap { (try? c.manager.contentsOfDirectory(at: $0, includingPropertiesForKeys: nil)) ?? [] }
-        return Set(apps.compactMap { Bundle(url: $0)?.bundleIdentifier.map(vendor) })
+        Set(installedApps(c).compactMap { Bundle(url: $0)?.bundleIdentifier.map(vendor) })
     }
 
     /// Date de la dernière modification d’un fichier, ou du plus récent fichier d’un dossier.
@@ -543,18 +563,6 @@ enum DiskScanner {
             if let date = modificationDate(file), date > (latest ?? .distantPast) { latest = date }
         }
         return latest
-    }
-
-    private static func isSafeComponent(_ text: String) -> Bool {
-        !text.isEmpty && !text.hasPrefix(".") && !text.contains("/") && !text.contains("..")
-    }
-
-    private static func isSignedByApple(_ app: URL) -> Bool {
-        var code: SecStaticCode?
-        var requirement: SecRequirement?
-        guard SecStaticCodeCreateWithPath(app as CFURL, [], &code) == errSecSuccess, let code,
-              SecRequirementCreateWithString("anchor apple" as CFString, [], &requirement) == errSecSuccess else { return false }
-        return SecStaticCodeCheckValidity(code, SecCSFlags(rawValue: kSecCSDoNotValidateResources), requirement) == errSecSuccess
     }
 
     private static func scanDuplicates(_ c: Context, _ notes: inout [String]) -> [ScanItem] {
