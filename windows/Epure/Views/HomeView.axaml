@@ -1,0 +1,89 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Epure.ViewModels"
+             xmlns:v="using:Epure.Views"
+             xmlns:l="using:Epure.Views"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             x:Class="Epure.Views.HomeView"
+             x:DataType="vm:HomeViewModel">
+  <ScrollViewer>
+    <StackPanel Spacing="22" Margin="28" MaxWidth="820">
+      <!-- Disque et analyse -->
+      <Border Classes="card" Padding="24">
+        <Grid ColumnDefinitions="Auto,*">
+          <Panel Width="130" Height="130" Margin="0,0,28,0" VerticalAlignment="Center">
+            <v:DiskRing Fraction="{Binding UsedFraction}" Alert="{Binding DiskAlmostFull}" />
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+              <TextBlock Text="{Binding UsedPercent}" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center" />
+              <TextBlock Text="{l:T 'utilisé'}" Classes="caption secondary" HorizontalAlignment="Center" />
+            </StackPanel>
+          </Panel>
+          <StackPanel Grid.Column="1" Spacing="10" VerticalAlignment="Center">
+            <TextBlock Text="{l:T 'Ton PC'}" FontSize="30" FontWeight="Bold" />
+            <TextBlock Text="{Binding DiskText}" FontSize="17" Classes="secondary" />
+            <Button Classes="link" Command="{Binding OpenPerformance}" ToolTip.Tip="{l:T 'Voir les performances en détail'}">
+              <StackPanel Orientation="Horizontal" Spacing="14">
+                <StackPanel Orientation="Horizontal" Spacing="5">
+                  <ic:SymbolIcon Symbol="DeveloperBoard" FontSize="15" />
+                  <TextBlock Text="{Binding Main.Performance.CpuChip}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="5">
+                  <ic:SymbolIcon Symbol="Ram" FontSize="15" />
+                  <TextBlock Text="{Binding Main.Performance.MemoryChip}" />
+                </StackPanel>
+                <ic:SymbolIcon Symbol="ChevronRight" FontSize="12" />
+              </StackPanel>
+            </Button>
+            <Panel IsVisible="{Binding ShowProgress}" MaxWidth="360" HorizontalAlignment="Left">
+              <v:ScanProgressView DataContext="{Binding Main}" />
+            </Panel>
+            <Button Classes="accent" IsVisible="{Binding ShowScanButton}" IsEnabled="{Binding CanScan}" Command="{Binding Scan}" Padding="18,9" Margin="0,4,0,0">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <ic:SymbolIcon Symbol="Search" FontSize="16" />
+                <TextBlock Text="{Binding ScanText}" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <!-- Suggestion -->
+      <Border IsVisible="{Binding ShowSuggestion}" Background="{DynamicResource AccentSoft}" BorderBrush="{DynamicResource Accent}" BorderThickness="1" CornerRadius="14" Padding="20">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <ic:SymbolIcon Symbol="Sparkle" FontSize="30" Foreground="{DynamicResource Accent}" Margin="0,0,16,0" VerticalAlignment="Center" />
+          <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+            <TextBlock Text="{Binding SuggestionTitle}" FontSize="17" FontWeight="Bold" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding SuggestionText}" Classes="secondary" TextWrapping="Wrap" />
+          </StackPanel>
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10" IsVisible="{Binding HasJunk}" VerticalAlignment="Center">
+            <Button Content="{l:T 'Voir le détail'}" Command="{Binding ShowJunk}" />
+            <Button Content="{l:T 'Nettoyer'}" Classes="accent" Command="{Binding CleanJunk}" Padding="16,8" />
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <TextBlock Text="{l:T 'Tout ce qu’Épure peut vérifier'}" Classes="headline" />
+      <ItemsControl ItemsSource="{Binding Cards}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:ModuleViewModel">
+            <Button Classes="tile" Command="{Binding Open}" Margin="0,0,14,14" Padding="16" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" CornerRadius="12">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <Border Width="42" Height="42" CornerRadius="10" Background="{Binding Safety, Converter={x:Static v:Converters.SafetySoftBrush}}" Margin="0,0,14,0">
+                  <ic:SymbolIcon Symbol="{Binding Page, Converter={x:Static v:Converters.Icon}}" FontSize="20" Foreground="{Binding Safety, Converter={x:Static v:Converters.SafetyBrush}}" />
+                </Border>
+                <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Title}" Classes="headline" />
+                  <TextBlock Text="{Binding Summary}" Classes="secondary" TextWrapping="Wrap" />
+                </StackPanel>
+                <ic:SymbolIcon Grid.Column="2" Symbol="ChevronRight" FontSize="14" Opacity="0.5" VerticalAlignment="Center" />
+              </Grid>
+            </Button>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

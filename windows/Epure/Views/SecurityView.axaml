@@ -1,0 +1,135 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Epure.ViewModels"
+             xmlns:v="using:Epure.Views"
+             xmlns:l="using:Epure.Views"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             x:Class="Epure.Views.SecurityView"
+             x:DataType="vm:SecurityViewModel">
+  <ScrollViewer>
+    <StackPanel Spacing="18" Margin="24,18,24,24">
+      <StackPanel Spacing="6">
+        <TextBlock Text="{l:T 'Sécurité'}" Classes="title" />
+        <TextBlock Text="{l:T 'Vérifie les protections de Windows et les programmes qui se lancent tout seuls, et analyse tes fichiers avec Microsoft Defender.'}" Classes="secondary" TextWrapping="Wrap" />
+      </StackPanel>
+
+      <!-- Protections -->
+      <Border Classes="card">
+        <StackPanel Spacing="12">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="{l:T 'Protections de Windows'}" Classes="headline" />
+            <TextBlock Grid.Column="1" Text="{Binding ProtectionsSummary}" FontWeight="SemiBold" Foreground="{Binding AllOn, Converter={x:Static v:Converters.GoodBrush}}" />
+          </Grid>
+          <ProgressBar IsVisible="{Binding LoadingProtections}" IsIndeterminate="True" />
+          <ItemsControl ItemsSource="{Binding Protections}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ProtectionRow">
+                <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,6">
+                  <Panel Width="22" Margin="0,0,12,0" VerticalAlignment="Center">
+                    <ic:SymbolIcon IsVisible="{Binding IsOn}" Symbol="CheckmarkCircle" FontSize="20" Foreground="{DynamicResource Accent}" />
+                    <ic:SymbolIcon IsVisible="{Binding IsOff}" Symbol="ErrorCircle" FontSize="20" Foreground="{DynamicResource Warning}" />
+                    <ic:SymbolIcon IsVisible="{Binding IsUnknown}" Symbol="QuestionCircle" FontSize="20" Opacity="0.5" />
+                  </Panel>
+                  <StackPanel Grid.Column="1" Spacing="2">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <TextBlock Text="{Binding Title}" FontWeight="Medium" />
+                      <TextBlock Text="{Binding Detail}" Classes="caption secondary" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding Explanation}" Classes="caption secondary" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <Button Grid.Column="2" IsVisible="{Binding CanOpen}" Content="{l:T 'Activer…'}" Command="{Binding Open}" VerticalAlignment="Center" Margin="8,0,0,0"
+                          ToolTip.Tip="{l:T 'Ouvre le bon réglage de Windows : c’est toi qui actives la protection.'}" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <!-- Programmes au démarrage -->
+      <Border Classes="card">
+        <StackPanel Spacing="12">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2">
+              <TextBlock Text="{l:T 'Programmes au démarrage'}" Classes="headline" />
+              <TextBlock Text="{l:T 'Vérifie l’origine de ce qui se lance tout seul à l’ouverture de session : c’est là que s’installent la plupart des logiciels malveillants.'}" Classes="caption secondary" TextWrapping="Wrap" />
+            </StackPanel>
+            <Button Grid.Column="1" Command="{Binding RunAudit}" IsEnabled="{Binding !IsAuditing}" VerticalAlignment="Top" Margin="8,0,0,0">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <ic:SymbolIcon Symbol="ArrowClockwise" FontSize="14" />
+                <TextBlock Text="{l:T 'Vérifier à nouveau'}" />
+              </StackPanel>
+            </Button>
+          </Grid>
+          <StackPanel IsVisible="{Binding IsAuditing}" Spacing="4">
+            <ProgressBar Value="{Binding AuditProgress}" Maximum="100" />
+            <TextBlock Text="{Binding AuditMessage}" Classes="caption secondary" TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+          <StackPanel IsVisible="{Binding HasAudit}" Orientation="Horizontal" Spacing="8">
+            <ic:SymbolIcon IsVisible="{Binding AuditClean}" Symbol="CheckmarkCircle" FontSize="18" Foreground="{DynamicResource Accent}" />
+            <ic:SymbolIcon IsVisible="{Binding HasFindings}" Symbol="Warning" FontSize="18" Foreground="{Binding AuditDanger, Converter={x:Static v:Converters.DangerBrush}}" />
+            <TextBlock Text="{Binding AuditSummary}" TextWrapping="Wrap" />
+          </StackPanel>
+          <TextBlock IsVisible="{Binding HasUnverifiable}" Text="{Binding UnverifiableText}" Classes="caption secondary" TextWrapping="Wrap" />
+          <ItemsControl ItemsSource="{Binding Findings}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:FindingRow">
+                <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,4">
+                  <ic:SymbolIcon Symbol="Warning" FontSize="18" Margin="0,0,10,0" VerticalAlignment="Top"
+                                 Foreground="{Binding Danger, Converter={x:Static v:Converters.DangerBrush}}" />
+                  <StackPanel Grid.Column="1" Spacing="2">
+                    <TextBlock Text="{Binding Name}" FontWeight="Medium" />
+                    <TextBlock Text="{Binding Reason}" Classes="caption" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Location}" Classes="caption secondary" TextTrimming="PathSegmentEllipsis" />
+                  </StackPanel>
+                  <Button Grid.Column="2" Classes="icon" IsVisible="{Binding CanReveal}" Command="{Binding Reveal}" ToolTip.Tip="{l:T 'Afficher dans l’Explorateur'}">
+                    <ic:SymbolIcon Symbol="FolderOpen" FontSize="16" />
+                  </Button>
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <StackPanel IsVisible="{Binding HasFindings}" Spacing="4">
+            <TextBlock Text="{l:T '« À surveiller » ne veut pas dire dangereux : si tu reconnais le programme, tout va bien. Les programmes au démarrage se désactivent depuis la rubrique Démarrage.'}" Classes="caption secondary" TextWrapping="Wrap" />
+            <Button Classes="link" Content="{l:T 'Ouvrir la rubrique Démarrage'}" Command="{Binding OpenStartup}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <!-- Microsoft Defender -->
+      <Border Classes="card">
+        <StackPanel Spacing="12">
+          <StackPanel Spacing="2">
+            <TextBlock Text="{l:T 'Analyse antivirus'}" Classes="headline" />
+            <TextBlock Text="{l:T 'Recherche les virus connus avec Microsoft Defender, l’antivirus intégré à Windows. Ce qu’il trouve est mis en quarantaine : tu peux le récupérer depuis Sécurité Windows.'}" Classes="caption secondary" TextWrapping="Wrap" />
+          </StackPanel>
+          <WrapPanel IsVisible="{Binding CanStartDefender}">
+            <Button Classes="accent" Command="{Binding ScanQuick}" Margin="0,0,10,8" ToolTip.Tip="{l:T 'Les endroits où les virus se cachent le plus souvent : quelques minutes.'}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <ic:SymbolIcon Symbol="Search" FontSize="15" />
+                <TextBlock Text="{l:T 'Analyse rapide'}" />
+              </StackPanel>
+            </Button>
+            <Button Content="{l:T 'Téléchargements'}" Command="{Binding ScanDownloads}" Margin="0,0,10,8" />
+            <Button Content="{l:T 'Documents'}" Command="{Binding ScanDocuments}" Margin="0,0,10,8" />
+            <Button x:Name="ChooseFolder" Content="{l:T 'Choisir un dossier…'}" Margin="0,0,10,8" />
+          </WrapPanel>
+          <StackPanel IsVisible="{Binding IsDefenderScanning}" Spacing="6">
+            <ProgressBar IsIndeterminate="True" />
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="{Binding DefenderStatus}" Classes="caption secondary" TextWrapping="Wrap" VerticalAlignment="Center" />
+              <Button Grid.Column="1" Content="{l:T 'Arrêter'}" Command="{Binding CancelDefender}" />
+            </Grid>
+          </StackPanel>
+          <StackPanel IsVisible="{Binding HasDefenderResult}" Orientation="Horizontal" Spacing="8">
+            <ic:SymbolIcon IsVisible="{Binding DefenderClean}" Symbol="CheckmarkCircle" FontSize="18" Foreground="{DynamicResource Accent}" />
+            <ic:SymbolIcon IsVisible="{Binding DefenderThreats}" Symbol="Bug" FontSize="18" Foreground="{DynamicResource Danger}" />
+            <ic:SymbolIcon IsVisible="{Binding DefenderFailed}" Symbol="Warning" FontSize="18" Foreground="{DynamicResource Warning}" />
+            <TextBlock Text="{Binding DefenderResultText}" TextWrapping="Wrap" VerticalAlignment="Center" MaxWidth="620" />
+            <Button IsVisible="{Binding DefenderThreats}" Content="{l:T 'Voir dans Sécurité Windows'}" Command="{Binding OpenThreats}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

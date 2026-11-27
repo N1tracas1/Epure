@@ -1,0 +1,123 @@
+using System.Text;
+
+namespace Epure.Core;
+
+/// Données de démonstration pour l’aperçu sur Mac (faux arbre Windows) : rien de réel n’est lu ni touché.
+public static class Preview
+{
+    public const string Sid = "S-1-5-21-preview";
+
+    public static List<InstalledApp> Apps(WinEnv env) =>
+    [
+        new() { Key = @"HKCU\Spotify", Name = "Spotify", Publisher = "Spotify AB", Version = "1.2.52", InstallLocation = Path.Combine(env.Roaming, "Spotify"),
+            UninstallCommand = Path.Combine(env.Roaming, "Spotify", "Spotify.exe") + " /uninstall", EstimatedBytes = 310 * Mo, InstallDate = DateTime.Today.AddDays(-400) },
+        new() { Key = @"HKLM64\VLC media player", Name = "VLC media player", Publisher = "VideoLAN", Version = "3.0.21", InstallLocation = Path.Combine(env.ProgramFiles[0], "VideoLAN", "VLC"),
+            UninstallCommand = $"\"{Path.Combine(env.ProgramFiles[0], "VideoLAN", "VLC", "uninstall.exe")}\"", EstimatedBytes = 170 * Mo, InstallDate = DateTime.Today.AddDays(-90) },
+        new() { Key = @"HKLM32\ZoomUMX", Name = "Zoom Workplace", Publisher = "Zoom Video Communications, Inc.", Version = "6.3.0",
+            UninstallCommand = $"\"{Path.Combine(env.Roaming, "Zoom", "uninstall", "Installer.exe")}\" /uninstall", EstimatedBytes = 420 * Mo, InstallDate = DateTime.Today.AddDays(-30) },
+        new() { Key = @"HKLM64\Notepad++", Name = "Notepad++ (64-bit x64)", Publisher = "Notepad++ Team", Version = "8.7",
+            UninstallCommand = $"\"{Path.Combine(env.ProgramFiles[0], "Notepad++", "uninstall.exe")}\"", EstimatedBytes = 15 * Mo, InstallDate = DateTime.Today.AddDays(-700) },
+    ];
+
+    public static List<StartupEntry> Startup(WinEnv env) =>
+    [
+        new("Spotify", "\"" + Path.Combine(env.Roaming, "Spotify", "Spotify.exe") + "\" /minimized", Path.Combine(env.Roaming, "Spotify", "Spotify.exe"), StartupSource.UserRun, true, "Run", "Spotify"),
+        new("Discord", Path.Combine(env.Local, "Discord", "Update.exe") + " --processStart Discord.exe", Path.Combine(env.Local, "Discord", "Update.exe"), StartupSource.UserRun, false, "Run", "Discord"),
+        new("OneDrive", "\"" + Path.Combine(env.Local, "Microsoft", "OneDrive", "OneDrive.exe") + "\" /background", Path.Combine(env.Local, "Microsoft", "OneDrive", "OneDrive.exe"), StartupSource.UserRun, true, "Run", "OneDrive"),
+        new("OldGameUpdater", Path.Combine(env.Local, "OldGame", "updater.exe"), Path.Combine(env.Local, "OldGame", "updater.exe"), StartupSource.UserRun, true, "Run", "OldGameUpdater"),
+        new("svchost32", Path.Combine(env.Temp, "svchost32.exe"), Path.Combine(env.Temp, "svchost32.exe"), StartupSource.UserFolder, true, "StartupFolder", "svchost32.lnk"),
+        new("SecurityHealth", Path.Combine(env.WindowsDir, "System32", "SecurityHealthSystray.exe"), Path.Combine(env.WindowsDir, "System32", "SecurityHealthSystray.exe"), StartupSource.AllUsers, true, "Run", "SecurityHealth"),
+    ];
+
+    /// Antivirus actif et à jour, chiffrement désactivé : une protection à activer.
+    public static List<Protection> Protections() => Security.Build(
+        new Security.SystemState([new("Microsoft Defender Antivirus", 0x061100)], [], 2, DateTime.Today.AddDays(-9)),
+        true, (true, true), true, DateTime.Now);
+
+    const long Mo = 1_048_576;
+
+    /// Crée le faux arbre de démonstration la première fois. Fichiers creux : ils n’occupent presque rien sur le disque.
+    public static void Seed(WinEnv env)
+    {
+        if (Directory.Exists(env.Home)) return;
+        var now = DateTime.UtcNow;
+        void Make(string path, long size, int daysOld, byte[]? content = null)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            using (var stream = File.Create(path))
+            {
+                if (content is not null) stream.Write(content);
+                else stream.SetLength(size);
+            }
+            File.SetLastWriteTimeUtc(path, now.AddDays(-daysOld));
+            File.SetLastAccessTimeUtc(path, now.AddDays(-daysOld));
+        }
+        string At(string root, string relative) => Path.Combine(root, Scanner.Native(relative));
+
+        // Fichiers inutiles
+        Make(At(env.Temp, @"setup_log_4821.tmp"), 42 * Mo, 3);
+        Make(At(env.Temp, @"chrome_installer\unpack.bin"), 120 * Mo, 6);
+        Make(At(env.Local, @"CrashDumps\Discord.exe.8812.dmp"), 85 * Mo, 20);
+        Make(At(env.Local, @"D3DSCache\4f1a\shader.idx"), 64 * Mo, 2);
+        Make(At(env.Local, @"Google\Chrome\User Data\Default\Cache\Cache_Data\data_1"), 310 * Mo, 1);
+        Make(At(env.Local, @"Google\Chrome\User Data\Default\Code Cache\js\index"), 48 * Mo, 1);
+        Make(At(env.Roaming, @"discord\Cache\Cache_Data\data_2"), 130 * Mo, 2);
+        Make(At(env.Roaming, @"Zoom\logs\zoom_memlog.log"), 36 * Mo, 75);
+
+        // Gros fichiers, doublons, téléchargements
+        Make(At(env.Videos, @"Vacances 2024.mp4"), 1_850 * Mo, 200);
+        Make(At(env.Documents, @"Sauvegarde téléphone.zip"), 720 * Mo, 400);
+        var report = new byte[11 * Mo];
+        new Random(1).NextBytes(report);
+        Make(At(env.Documents, @"Rapport annuel.pdf"), 0, 120, report);
+        Make(At(env.Desktop, @"Rapport annuel (copie).pdf"), 0, 60, report);
+        Make(At(env.Downloads, @"VLC-3.0.21-win64.exe"), 42 * Mo, 90);
+        Make(At(env.Downloads, @"ChromeSetup.exe"), 2 * Mo, 5);
+        Make(At(env.Downloads, @"Photos mariage.zip"), 540 * Mo, 40);
+        Make(At(env.Downloads, @"Photos mariage\IMG_0001.jpg"), 6 * Mo, 40);
+        Make(At(env.Downloads, @"Facture EDF mars.pdf"), 1 * Mo, 240);
+
+        // Développement
+        Make(At(env.Local, @"npm-cache\_cacache\content-v2\sha512\aa"), 460 * Mo, 10);
+        Make(At(env.Home, @".gradle\caches\modules-2\files.bin"), 930 * Mo, 15);
+        Make(At(env.Home, @"Projets\vieux-site\package.json"), 0, 200, Encoding.UTF8.GetBytes("{}"));
+        Make(At(env.Home, @"Projets\vieux-site\node_modules\react\index.js"), 210 * Mo, 200);
+
+        // Apps installées, leurs restes, apps disparues
+        Make(At(env.Roaming, @"Spotify\Spotify.exe"), 30 * Mo, 30);
+        Make(At(env.Local, @"Spotify\Storage\cache.bnk"), 650 * Mo, 3);
+        Make(At(env.Roaming, @"Zoom\data\zoomus.enc.db"), 20 * Mo, 30);
+        Make(At(env.ProgramFiles[0], @"VideoLAN\VLC\vlc.exe"), 1 * Mo, 90);
+        Make(At(env.Local, @"Discord\Update.exe"), 2 * Mo, 30);
+        Make(At(env.Local, @"Microsoft\OneDrive\OneDrive.exe"), 40 * Mo, 30);
+        Make(At(env.Roaming, @"Skype\main.db"), 180 * Mo, 500);
+        Make(At(env.Local, @"Ubisoft Game Launcher\cache\assets.bin"), 260 * Mo, 300);
+        Make(At(env.Temp, @"svchost32.exe"), 1 * Mo, 12);
+        Make(At(env.WindowsDir, @"System32\SecurityHealthSystray.exe"), 1 * Mo, 300);
+
+        // Corbeille : un document jeté il y a deux jours
+        var bin = Path.Combine(env.Drives[0], "$Recycle.Bin", Sid);
+        var original = Path.Combine(env.Documents, "Brouillon lettre.docx");
+        Make(Path.Combine(bin, "$RK3J9QF.docx"), 2 * Mo, 2);
+        var info = new List<byte>();
+        info.AddRange(BitConverter.GetBytes(2L));
+        info.AddRange(BitConverter.GetBytes(2 * Mo));
+        info.AddRange(BitConverter.GetBytes(now.AddDays(-2).ToFileTimeUtc()));
+        info.AddRange(BitConverter.GetBytes(original.Length + 1));
+        info.AddRange(Encoding.Unicode.GetBytes(original + "\0"));
+        Make(Path.Combine(bin, "$IK3J9QF.docx"), 0, 2, [.. info]);
+
+        // Les dossiers prennent la date de leur contenu le plus récent, comme s’ils avaient vieilli avec lui.
+        DateTime Age(string folder)
+        {
+            var latest = DateTime.MinValue;
+            foreach (var child in Directory.EnumerateDirectories(folder)) latest = Max(latest, Age(child));
+            foreach (var file in Directory.EnumerateFiles(folder)) latest = Max(latest, File.GetLastWriteTimeUtc(file));
+            if (latest > DateTime.MinValue) Directory.SetLastWriteTimeUtc(folder, latest);
+            return latest;
+        }
+        Age(Path.GetDirectoryName(env.Drives[0])!);
+    }
+
+    static DateTime Max(DateTime a, DateTime b) => a > b ? a : b;
+}

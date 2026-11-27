@@ -1,0 +1,78 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="using:Epure.Views"
+             x:Class="Epure.App"
+             RequestedThemeVariant="Default">
+  <Application.Resources>
+    <SolidColorBrush x:Key="Accent" Color="{x:Static v:Palette.Accent}" />
+    <SolidColorBrush x:Key="AccentSoft" Color="{x:Static v:Palette.Accent}" Opacity="0.12" />
+    <SolidColorBrush x:Key="Warning" Color="{x:Static v:Palette.Warning}" />
+    <SolidColorBrush x:Key="WarningSoft" Color="{x:Static v:Palette.Warning}" Opacity="0.12" />
+    <SolidColorBrush x:Key="Danger" Color="{x:Static v:Palette.Danger}" />
+    <SolidColorBrush x:Key="DangerSoft" Color="{x:Static v:Palette.Danger}" Opacity="0.12" />
+    <SolidColorBrush x:Key="InfoSoft" Color="#2F7FD8" Opacity="0.10" />
+    <SolidColorBrush x:Key="Info" Color="#2F7FD8" />
+    <SolidColorBrush x:Key="Subtle" Color="#808080" Opacity="0.10" />
+    <SolidColorBrush x:Key="Line" Color="#808080" Opacity="0.22" />
+  </Application.Resources>
+
+  <Application.Styles>
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Light" Accent="{x:Static v:Palette.Accent}" />
+        <ColorPaletteResources x:Key="Dark" Accent="{x:Static v:Palette.Accent}" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
+
+    <!-- Segoe UI est la police de Windows ; Arial sert à l’aperçu sur Mac, où Helvetica perd les accents des majuscules. -->
+    <Style Selector=":is(TopLevel)">
+      <Setter Property="FontFamily" Value="Segoe UI, Arial" />
+    </Style>
+    <Style Selector="TextBlock.title">
+      <Setter Property="FontSize" Value="24" />
+      <Setter Property="FontWeight" Value="Bold" />
+    </Style>
+    <Style Selector="TextBlock.headline">
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.secondary">
+      <Setter Property="Opacity" Value="0.65" />
+    </Style>
+    <Style Selector="TextBlock.caption">
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="{DynamicResource Subtle}" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="18" />
+    </Style>
+    <Style Selector="Button.danger">
+      <Setter Property="Background" Value="{DynamicResource Danger}" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="Button.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#C02E2E" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="Button.danger:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#A82626" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="Button.link">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Foreground" Value="{DynamicResource Info}" />
+    </Style>
+    <Style Selector="Button.link:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.tile">
+      <Setter Property="Background" Value="{DynamicResource Subtle}" />
+    </Style>
+    <Style Selector="Button.icon">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Padding" Value="6" />
+    </Style>
+  </Application.Styles>
+</Application>

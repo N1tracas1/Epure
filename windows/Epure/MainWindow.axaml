@@ -1,0 +1,100 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Epure.ViewModels"
+        xmlns:v="using:Epure.Views"
+        xmlns:l="using:Epure.Views"
+        xmlns:ic="using:FluentIcons.Avalonia"
+        x:Class="Epure.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Title="Épure"
+        Icon="/Assets/epure.ico"
+        Width="1180" Height="780" MinWidth="900" MinHeight="600"
+        WindowStartupLocation="CenterScreen">
+
+
+  <Grid>
+    <Grid ColumnDefinitions="232,*">
+      <!-- Barre latérale -->
+      <Border Background="{DynamicResource Subtle}">
+        <DockPanel Margin="10,14,10,12">
+          <StackPanel DockPanel.Dock="Bottom" Spacing="6" Margin="6,8,6,0">
+            <TextBlock Text="{l:T 'Langue'}" Classes="caption secondary" />
+            <ComboBox ItemsSource="{Binding LanguageOptions}" SelectedIndex="{Binding LanguageIndex}" HorizontalAlignment="Stretch" />
+          </StackPanel>
+          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="10" Margin="8,0,0,14">
+            <Image Source="/Assets/epure.png" Width="30" Height="30" />
+            <TextBlock Text="Épure" FontSize="20" FontWeight="Bold" VerticalAlignment="Center" />
+          </StackPanel>
+          <ListBox ItemsSource="{Binding Navigation}" SelectedItem="{Binding SelectedNav}" Background="Transparent">
+            <ListBox.Styles>
+              <Style Selector="ListBoxItem" x:DataType="vm:NavItem">
+                <Setter Property="IsEnabled" Value="{Binding IsPage}" />
+                <Setter Property="Padding" Value="10,6" />
+                <Setter Property="CornerRadius" Value="6" />
+                <Setter Property="MinHeight" Value="0" />
+              </Style>
+            </ListBox.Styles>
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:NavItem">
+                <Panel>
+                  <TextBlock IsVisible="{Binding IsHeader}" Text="{Binding Title}" Classes="caption secondary" FontWeight="SemiBold" Margin="0,10,0,0" />
+                  <Grid IsVisible="{Binding IsPage}" ColumnDefinitions="Auto,*,Auto">
+                    <ic:SymbolIcon Symbol="{Binding Icon}" FontSize="18" Margin="0,0,10,0" />
+                    <TextBlock Grid.Column="1" Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="2" IsVisible="{Binding HasBadge}" Text="{Binding Badge}" Classes="caption secondary" VerticalAlignment="Center" Margin="6,0,0,0" />
+                  </Grid>
+                </Panel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </DockPanel>
+      </Border>
+
+      <!-- Contenu -->
+      <DockPanel Grid.Column="1">
+        <Border DockPanel.Dock="Top" IsVisible="{Binding HasNotice}" Margin="16,12,16,0" Padding="14,10" CornerRadius="10"
+                Background="{DynamicResource InfoSoft}">
+          <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+            <ic:SymbolIcon Symbol="Info" FontSize="18" Margin="0,0,10,0" Foreground="{DynamicResource Info}" IsVisible="{Binding !Notice.IsError}" />
+            <ic:SymbolIcon Symbol="Warning" FontSize="18" Margin="0,0,10,0" Foreground="{DynamicResource Warning}" IsVisible="{Binding Notice.IsError}" />
+            <TextBlock Grid.Column="1" Text="{Binding Notice.Text}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            <Button Grid.Column="2" IsVisible="{Binding Notice.HasAction}" Content="{Binding Notice.ActionText}" Command="{Binding NoticeAction}" Margin="10,0,0,0" />
+            <Button Grid.Column="3" Classes="icon" Command="{Binding DismissNotice}" Margin="6,0,0,0" ToolTip.Tip="{l:T 'Fermer'}">
+              <ic:SymbolIcon Symbol="Dismiss" FontSize="14" />
+            </Button>
+          </Grid>
+        </Border>
+        <ContentControl Content="{Binding Content}">
+          <ContentControl.ContentTemplate><v:PageViews /></ContentControl.ContentTemplate>
+        </ContentControl>
+      </DockPanel>
+    </Grid>
+
+    <!-- Confirmation -->
+    <Border IsVisible="{Binding HasPending}" Background="#66000000">
+      <Border Classes="card" Background="{DynamicResource SystemControlBackgroundAltHighBrush}" MaxWidth="480" Padding="24"
+              HorizontalAlignment="Center" VerticalAlignment="Center" BoxShadow="0 8 32 0 #40000000">
+        <StackPanel Spacing="14">
+          <TextBlock Text="{Binding Pending.Title}" Classes="headline" FontSize="17" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding Pending.Message}" TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
+            <Button Content="{l:T 'Annuler'}" Command="{Binding CancelPending}" IsCancel="True" />
+            <Button Content="{Binding Pending.ConfirmText}" Command="{Binding Confirm}" Classes.accent="{Binding !Pending.Destructive}" Classes.danger="{Binding Pending.Destructive}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Border>
+
+    <!-- Désinstallation en cours -->
+    <Border IsVisible="{Binding IsUninstalling}" Background="#66000000">
+      <Border Classes="card" Background="{DynamicResource SystemControlBackgroundAltHighBrush}" MaxWidth="460" Padding="24"
+              HorizontalAlignment="Center" VerticalAlignment="Center">
+        <StackPanel Spacing="14">
+          <TextBlock Text="{Binding UninstallingText}" TextWrapping="Wrap" />
+          <ProgressBar IsIndeterminate="True" />
+          <Button Content="{l:T 'Arrêter d’attendre'}" Command="{Binding CancelUninstall}" HorizontalAlignment="Right" />
+        </StackPanel>
+      </Border>
+    </Border>
+  </Grid>
+</Window>

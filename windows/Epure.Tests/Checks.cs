@@ -1,0 +1,263 @@
+using System.Runtime.CompilerServices;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Epure.Core;
+using Page = Epure.Core.Page;
+
+namespace Epure.Tests;
+
+/// Tests sans framework : chaque vérification ratée est affichée, le code de sortie compte les échecs.
+static partial class Checks
+{
+    static int failures;
+
+    static void Is(bool condition, string what)
+    {
+        if (condition) return;
+        failures++;
+        Console.WriteLine($"  ÉCHEC : {what}");
+    }
+
+    static void Equal<T>(T expected, T actual, string what) => Is(EqualityComparer<T>.Default.Equals(expected, actual), $"{what} : attendu « {expected} », obtenu « {actual} »");
+
+    public static int Run()
+    {
+        L.Init("fr");
+        var tests = new (string Name, Action Test)[]
+        {
+            ("Traductions", Translations),
+            ("Téléchargements", Downloads),
+            ("Noms d’apps", AppNames),
+            ("Restes d’apps", Orphans),
+            ("Dossiers laissés par une app", Leftovers),
+            ("Lignes de commande", CommandLines),
+            ("Démarrage", StartupValues),
+            ("Corbeille", RecycleBinInfo),
+            ("Doublons entre rubriques", Overlap),
+            ("Carte du disque", DiskMapLayout),
+            ("Sécurité", SecurityRules),
+            ("Sauvegardes d’iPhone", BackupInfo),
+        };
+        foreach (var (name, test) in tests)
+        {
+            var before = failures;
+            try { test(); }
+            catch (Exception e) { failures++; Console.WriteLine($"  ÉCHEC : exception {e}"); }
+            Console.WriteLine($"{(failures == before ? "ok " : "!! ")} {name}");
+        }
+        Console.WriteLine(failures == 0 ? "Tout est bon." : $"{failures} échec(s).");
+        return failures;
+    }
+
+    static string SourceFolder([CallerFilePath] string self = "") => Path.Combine(Path.GetDirectoryName(self)!, "..", "Epure");
+
+    // MARK: Traductions
+
+    [GeneratedRegex("""L\.[TF]\(\s*"((?:[^"\\]|\\.)*)"|L\.P\([^,]+,\s*"((?:[^"\\]|\\.)*)"\s*,\s*"((?:[^"\\]|\\.)*)"|\{l:T '([^']*)'\}""")]
+    private static partial Regex Literal();
+
+    [GeneratedRegex(@"\{\d+")]
+    private static partial Regex Placeholder();
+
+    /// Chaque texte français de l’interface a sa traduction anglaise, avec les mêmes valeurs {0}… ; aucune traduction orpheline.
+    static void Translations()
+    {
+        var root = SourceFolder();
+        var keys = new HashSet<string>();
+        foreach (var file in Directory.EnumerateFiles(root, "*.*", SearchOption.AllDirectories)
+                     .Where(f => (f.EndsWith(".cs") || f.EndsWith(".axaml")) && !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")))
+            foreach (Match m in Literal().Matches(File.ReadAllText(file)))
+                foreach (var g in m.Groups.Cast<Group>().Skip(1).Where(g => g.Success))
+                    keys.Add(Regex.Unescape(g.Value));
+        keys.UnionWith(Scanner.WindowsCaches.Select(c => c.Name));
+        keys.UnionWith(Scanner.DeveloperFolders.Select(f => f.Reason));
+
+        var english = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(Path.Combine(root, "Resources", "en.json")))!;
+        var missing = keys.Where(k => !english.ContainsKey(k)).Order().ToList();
+        Is(missing.Count == 0, $"{missing.Count} texte(s) sans traduction :\n    " + string.Join("\n    ", missing));
+        var unused = english.Keys.Where(k => !keys.Contains(k)).Order().ToList();
+        Is(unused.Count == 0, $"{unused.Count} traduction(s) inutilisée(s) :\n    " + string.Join("\n    ", unused));
+        foreach (var (fr, en) in english)
+        {
+            var a = Placeholder().Matches(fr).Select(m => m.Value).Order();
+            var b = Placeholder().Matches(en).Select(m => m.Value).Order();
+            Is(a.SequenceEqual(b), $"valeurs différentes dans « {fr} » → « {en} »");
+        }
+    }
+
+    // MARK: Règles d’analyse
+
+    static void Downloads()
+    {
+        var now = new DateTime(2026, 6, 1);
+        var none = new HashSet<string>();
+        Equal(null, Scanner.DownloadVerdict("film.mp4.crdownload", false, none, now.AddYears(-1), now), "téléchargement en cours gardé");
+        Equal(null, Scanner.DownloadVerdict("desktop.ini", false, none, now.AddYears(-1), now), "desktop.ini gardé");
+        Equal(true, Scanner.DownloadVerdict("ChromeSetup.exe", false, none, now.AddDays(-3), now)?.Recommended, "installeur de 3 jours coché");
+        Equal(false, Scanner.DownloadVerdict("ChromeSetup.exe", false, none, now.AddHours(-2), now)?.Recommended, "installeur tout juste téléchargé pas coché");
+        Equal(null, Scanner.DownloadVerdict("putty.exe", false, none, now.AddDays(-10), now), "app portable récente gardée");
+        Equal(true, Scanner.DownloadVerdict("photos.zip", false, new HashSet<string> { "photos" }, now, now)?.Recommended, "archive décompressée cochée");
+        Equal(true, Scanner.DownloadVerdict("src.tar.gz", false, new HashSet<string> { "src" }, now, now)?.Recommended, "archive .tar.gz décompressée");
+        Equal(false, Scanner.DownloadVerdict("vieux.pdf", false, none, now.AddDays(-100), now)?.Recommended, "vieux fichier proposé sans être coché");
+        Equal(null, Scanner.DownloadVerdict("récent.pdf", false, none, now.AddDays(-10), now), "fichier récent gardé");
+    }
+
+    static void AppNames()
+    {
+        Equal("7-Zip", Apps.CleanName("7-Zip 24.08 (x64)"), "version et architecture retirées");
+        Equal("Mozilla Firefox", Apps.CleanName("Mozilla Firefox (x64 fr)"), "parenthèses retirées");
+        Equal("VLC media player", Apps.CleanName("VLC media player"), "nom simple intact");
+        Equal("Notepad++", Apps.CleanName("Notepad++ v8.7"), "version « v8.7 » retirée");
+    }
+
+    static void Orphans()
+    {
+        var spotify = new InstalledApp { Key = "k", Name = "Spotify", Publisher = "Spotify AB", UninstallCommand = @"C:\Users\Moi\AppData\Roaming\Spotify\Spotify.exe /uninstall" };
+        var tokens = Apps.Tokens([spotify], ["discord"]);
+        Is(!Apps.IsOrphanFolder("Spotify", tokens), "dossier d’une app installée gardé");
+        Is(!Apps.IsOrphanFolder("discord", tokens), "dossier d’un programme ouvert gardé");
+        Is(!Apps.IsOrphanFolder("Microsoft", tokens), "dossier de Windows gardé");
+        Is(!Apps.IsOrphanFolder("{3F2504E0-4F89}", tokens), "dossier à identifiant gardé");
+        Is(!Apps.IsOrphanFolder(".config", tokens), "dossier caché gardé");
+        Is(Apps.IsOrphanFolder("Skype", tokens), "dossier d’une app disparue proposé");
+    }
+
+    static void Leftovers()
+    {
+        var root = Directory.CreateTempSubdirectory("epure-tests-").FullName;
+        var env = WinEnv.Fake(root);
+        try
+        {
+            var install = Path.Combine(env.ProgramFiles[0], "VideoLAN", "VLC");
+            var vlc = new InstalledApp { Key = "k1", Name = "VLC media player", Publisher = "VideoLAN", InstallLocation = install, UninstallCommand = "x" };
+            foreach (var folder in new[] { install, Path.Combine(env.Roaming, "vlc"), Path.Combine(env.Local, "Shared") }) Directory.CreateDirectory(folder);
+            var found = Apps.Leftovers(vlc, env, []);
+            Is(found.Contains(install), "dossier d’installation proposé");
+            Is(!found.Any(f => f.EndsWith("Shared")), "dossier sans rapport ignoré");
+
+            Equal(install, Apps.SafeInstallLocation(vlc, env, []), "dossier au nom de l’app accepté");
+            var plugin = new InstalledApp { Key = "k2", Name = "VLC plugin", InstallLocation = Path.Combine(install, "plugins"), UninstallCommand = "x" };
+            Equal(null, Apps.SafeInstallLocation(vlc, env, [plugin]), "dossier contenant une autre app refusé");
+            var outside = vlc with { InstallLocation = env.Documents };
+            Equal(null, Apps.SafeInstallLocation(outside, env, []), "dossier hors de Program Files refusé");
+            Equal(null, Apps.SafeInstallLocation(vlc with { InstallLocation = Path.Combine(env.ProgramFiles[0], "bin") }, env, []), "nom trop générique refusé");
+            Equal(null, Apps.SafeInstallLocation(vlc with { InstallLocation = Path.Combine(env.ProgramFiles[0], "Lecteur") }, env, []), "dossier sans le nom de l’app refusé");
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    static void CommandLines()
+    {
+        Equal((@"C:\Program Files\App\u.exe", "/S"), CommandLine.Split(@"""C:\Program Files\App\u.exe"" /S"), "chemin entre guillemets");
+        Equal((@"C:\Program Files\App\u.exe", "/S /x"), CommandLine.Split(@"C:\Program Files\App\u.exe /S /x"), "chemin avec espaces sans guillemets");
+        Equal(("MsiExec.exe", "/X{1234}"), CommandLine.Split("MsiExec.exe /X{1234}"), "MsiExec");
+        Equal(("rundll32", "shell32.dll,Control_RunDLL"), CommandLine.Split("rundll32 shell32.dll,Control_RunDLL"), "sans extension");
+    }
+
+    static void StartupValues()
+    {
+        Is(Startup.IsEnabled(null), "absent = activé");
+        Is(Startup.IsEnabled([2, 0, 0, 0]), "02 = activé");
+        Is(!Startup.IsEnabled([3, 0, 0, 0]), "03 = désactivé");
+        var now = new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc);
+        Is(Startup.IsEnabled(Startup.ApprovalValue(true, now)), "valeur « activé » relue activée");
+        var off = Startup.ApprovalValue(false, now);
+        Is(!Startup.IsEnabled(off) && off.Length == 12 && BitConverter.ToInt64(off, 4) == now.ToFileTimeUtc(), "valeur « désactivé » avec sa date");
+
+        // Raccourci minimal : en-tête, puis bloc LinkInfo avec un chemin local.
+        var path = Encoding.Latin1.GetBytes(@"C:\Apps\Outil.exe" + "\0");
+        var link = new byte[0x4C + 0x1C + path.Length + 1];
+        BitConverter.GetBytes(0x4C).CopyTo(link, 0);
+        BitConverter.GetBytes(0x2).CopyTo(link, 0x14);
+        var info = 0x4C;
+        BitConverter.GetBytes(0x1C + path.Length + 1).CopyTo(link, info);
+        BitConverter.GetBytes(0x1C).CopyTo(link, info + 4);
+        BitConverter.GetBytes(0x1).CopyTo(link, info + 8);
+        BitConverter.GetBytes(0x1C).CopyTo(link, info + 0x10);
+        BitConverter.GetBytes(0x1C + path.Length).CopyTo(link, info + 0x18);
+        path.CopyTo(link, info + 0x1C);
+        Equal(@"C:\Apps\Outil.exe", Startup.ParseShortcut(link), "cible du raccourci");
+        Equal(null, Startup.ParseShortcut(new byte[10]), "fichier trop court");
+    }
+
+    static void RecycleBinInfo()
+    {
+        const string original = @"C:\Users\Moi\Documents\lettre.docx";
+        var deleted = new DateTime(2026, 5, 2, 10, 0, 0, DateTimeKind.Utc);
+        var data = new byte[28 + (original.Length + 1) * 2];
+        BitConverter.GetBytes(2L).CopyTo(data, 0);
+        BitConverter.GetBytes(1234L).CopyTo(data, 8);
+        BitConverter.GetBytes(deleted.ToFileTimeUtc()).CopyTo(data, 16);
+        BitConverter.GetBytes(original.Length + 1).CopyTo(data, 24);
+        Encoding.Unicode.GetBytes(original).CopyTo(data, 28);
+        var item = RecycleBin.ParseInfo(data, "$I1", "$R1");
+        Equal(original, item?.OriginalPath, "chemin d’origine (version 2)");
+        Equal(1234L, item?.Size, "taille");
+        Equal(deleted, item?.Deleted, "date de suppression");
+        BitConverter.GetBytes(9L).CopyTo(data, 0);
+        Equal(null, RecycleBin.ParseInfo(data, "$I1", "$R1"), "version inconnue ignorée");
+    }
+
+    static void Overlap()
+    {
+        var orphan = Path.Combine("AppData", "Local", "Ubisoft");
+        ScanItem Item(string path, Page kind) => new() { Id = path, Path = path, Name = path, Detail = "", Size = 1, Kind = kind };
+        var items = Scanner.WithoutOrphanContents([Item(orphan, Page.Orphans), Item(orphan, Page.Junk), Item(Path.Combine(orphan, "cache"), Page.LargeFiles), Item(orphan + "Connect", Page.Junk)]);
+        Equal(2, items.Count, "contenu d’un reste d’app compté une seule fois");
+        Is(items.Any(i => i.Path == orphan + "Connect"), "dossier voisin au nom proche gardé");
+    }
+
+    static void DiskMapLayout()
+    {
+        var rect = new Box(0, 0, 300, 200);
+        double[] values = [50, 25, 15, 10];
+        var boxes = DiskMap.Treemap(values, rect);
+        Equal(values.Length, boxes.Length, "un bloc par valeur");
+        for (var i = 0; i < values.Length; i++)
+        {
+            var b = boxes[i];
+            Is(Math.Abs(b.Width * b.Height - values[i] / 100 * 300 * 200) < 1e-6, $"aire du bloc {i} proportionnelle");
+            Is(b.X >= -1e-9 && b.Y >= -1e-9 && b.X + b.Width <= 300 + 1e-6 && b.Y + b.Height <= 200 + 1e-6, $"bloc {i} dans le cadre");
+        }
+    }
+
+    static void SecurityRules()
+    {
+        var state = Security.ParseState("""{"av":{"name":"Microsoft Defender Antivirus","state":397568},"fw":[],"bitlocker":1,"hotfix":"2026-05-20"}""");
+        Equal(1, state.Antivirus?.Count, "antivirus seul lu comme une liste");
+        Is(state.Antivirus![0].Enabled && state.Antivirus[0].UpToDate, "Defender actif et à jour (0x061100)");
+        Equal(1, state.BitLocker, "BitLocker");
+        var list = Security.Build(state, true, (true, true), true, new DateTime(2026, 6, 1));
+        Is(list.All(p => p.IsOn == true), "tout est activé");
+        var late = Security.Build(state, false, (true, false), false, new DateTime(2026, 9, 1));
+        Equal(false, late.Single(p => p.Id == "update").IsOn, "plus de deux mois sans mise à jour");
+        Equal(false, late.Single(p => p.Id == "firewall").IsOn, "pare-feu coupé");
+        Equal(false, late.Single(p => p.Id == "uac").IsOn, "UAC sans confirmation");
+        Equal(null, Security.Build(Security.ParseState("pas du json"), null, null, true, DateTime.Now).Single(p => p.Id == "antivirus").IsOn, "état illisible = inconnu");
+
+        Is(Security.IsHiddenCommand("powershell.exe -WindowStyle Hidden -enc SQBFAFgA"), "PowerShell encodé repéré");
+        Is(Security.IsHiddenCommand(@"""pwsh.exe"" -EncodedCommand SQBFAFgA"), "pwsh -EncodedCommand repéré");
+        Is(!Security.IsHiddenCommand("powershell.exe -ExecutionPolicy Bypass -File script.ps1"), "-ExecutionPolicy n’est pas une commande encodée");
+        Is(!Security.IsHiddenCommand("cmd.exe /e:on /c start.bat"), "cmd /e:on ignoré");
+
+        var env = WinEnv.Fake(Path.Combine(Path.GetTempPath(), "epure-faux"));
+        Is(Security.IsSuspiciousPath(Path.Combine(env.Temp, "x.exe"), env), "programme dans Temp suspect");
+        Is(Security.IsSuspiciousPath(Path.Combine(env.Downloads, "x.exe"), env), "programme dans Téléchargements suspect");
+        Is(!Security.IsSuspiciousPath(Path.Combine(env.ProgramFiles[0], "App", "x.exe"), env), "Program Files normal");
+        Is(!Security.IsSuspiciousPath(env.Temp + "2" + Path.DirectorySeparatorChar + "x.exe", env), "dossier voisin au nom proche normal");
+    }
+
+    static void BackupInfo()
+    {
+        var plist = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(plist, "<plist><dict><key>Device Name</key>\n<string>iPhone de L&#233;a</string><key>Last Backup Date</key><date>2026-04-03T08:00:00Z</date></dict></plist>");
+            var (device, date) = Scanner.ReadBackupInfo(plist);
+            Equal("iPhone de Léa", device, "nom de l’appareil");
+            Equal(new DateTime(2026, 4, 3, 8, 0, 0, DateTimeKind.Utc), date?.ToUniversalTime(), "date de sauvegarde");
+        }
+        finally { File.Delete(plist); }
+    }
+}

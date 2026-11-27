@@ -1,0 +1,452 @@
+using System.Diagnostics;
+using Avalonia.Threading;
+using Epure.Core;
+using FluentIcons.Common;
+
+namespace Epure.ViewModels;
+
+/// Entrée de la barre latérale : un titre de section ou une rubrique.
+public sealed class NavItem(MainViewModel main, Page? page, string? header = null) : Observable
+{
+    public Page? Page { get; } = page;
+    public bool IsPage => Page is not null;
+    public bool IsHeader => Page is null;
+    public string Title => header ?? Page!.Value.Title();
+    public Symbol Icon => Page is { } p ? MainViewModel.IconOf(p) : Symbol.Home;
+    public string? Badge => Page is { } p && main.Modules.TryGetValue(p, out var module) ? module.Badge : null;
+    public bool HasBadge => Badge is not null;
+}
+
+public sealed class MainViewModel : Observable
+{
+    public WinEnv Env { get; } = WinEnv.Current;
+    public Settings Settings { get; }
+    public Dictionary<Page, ModuleViewModel> Modules { get; }
+    public PerformanceViewModel Performance { get; }
+    public SecurityViewModel Security { get; }
+    public DiskMapViewModel DiskMap { get; }
+    public HomeViewModel Home { get; }
+    public List<NavItem> Navigation { get; }
+
+    public MainViewModel(Settings settings)
+    {
+        Settings = settings;
+        Modules = Enum.GetValues<Page>().Where(p => p.ScansDisk()).ToDictionary(p => p, p => new ModuleViewModel(p, this));
+        Performance = new PerformanceViewModel(this);
+        Security = new SecurityViewModel(this);
+        DiskMap = new DiskMapViewModel(this);
+        Home = new HomeViewModel(this);
+        NavItem Section(string title) => new(this, null, title);
+        NavItem Item(Page page) => new(this, page);
+        Navigation =
+        [
+            Section(L.T("Mon PC")), Item(Page.Home), Item(Page.DiskMap), Item(Page.Performance), Item(Page.Security),
+            Section(L.T("Faire de la place")), Item(Page.Junk), Item(Page.LargeFiles), Item(Page.Duplicates), Item(Page.Downloads), Item(Page.Developer),
+            Section(L.T("Applications")), Item(Page.Apps), Item(Page.Orphans), Item(Page.Startup),
+            Section(L.T("Corbeille")), Item(Page.Trash),
+        ];
+        selectedNav = Navigation[1];
+        disk = Env.DiskSpace();
+    }
+
+    public static Symbol IconOf(Page page) => page switch
+    {
+        Page.Home => Symbol.Home,
+        Page.DiskMap => Symbol.Grid,
+        Page.Performance => Symbol.Gauge,
+        Page.Security => Symbol.ShieldCheckmark,
+        Page.Junk => Symbol.BroomSparkle,
+        Page.LargeFiles => Symbol.Archive,
+        Page.Duplicates => Symbol.DocumentCopy,
+        Page.Downloads => Symbol.ArrowDownload,
+        Page.Developer => Symbol.Wrench,
+        Page.Apps => Symbol.Apps,
+        Page.Orphans => Symbol.PuzzlePiece,
+        Page.Startup => Symbol.Power,
+        _ => Symbol.Delete,
+    };
+
+    // MARK: Navigation
+
+    NavItem selectedNav;
+    public NavItem SelectedNav
+    {
+        get => selectedNav;
+        set
+        {
+            if (value is not { Page: { } page } || !Set(ref selectedNav, value)) return;
+            Raise(nameof(CurrentPage));
+            Raise(nameof(Content));
+            Performance.WantsProcesses = page == Page.Performance;
+            if (page.ScansDisk() && !Modules[page].HasResults && !IsBusy) _ = Scan(page);
+            if (page == Page.Security) Security.LoadIfNeeded();
+        }
+    }
+
+    public Page CurrentPage => selectedNav.Page ?? Page.Home;
+
+    public void Go(Page page) => SelectedNav = Navigation.First(n => n.Page == page);
+
+    /// Vue affichée à droite : chaque type a son gabarit dans la fenêtre.
+    public object Content => CurrentPage switch
+    {
+        Page.Home => Home,
+        Page.DiskMap => DiskMap,
+        Page.Performance => Performance,
+        Page.Security => Security,
+        var page => Modules[page],
+    };
+
+    void RefreshBadges()
+    {
+        foreach (var item in Navigation) item.RaiseAll();
+    }
+
+    // MARK: Analyse
+
+    Page? scanningPage;
+    public Page? ScanningPage { get => scanningPage; private set { if (Set(ref scanningPage, value)) RaiseBusy(); } }
+    public bool IsScanning => scanningPage is not null;
+
+    double? progressFraction;
+    public double ProgressValue => (progressFraction ?? 0) * 100;
+    public bool ProgressIndeterminate => progressFraction is null;
+    string progressMessage = "";
+    public string ProgressMessage { get => progressMessage; private set => Set(ref progressMessage, value); }
+    public string ProgressTitle => progressFraction is { } f ? L.F("Analyse en cours… {0} %", (int)(f * 100)) : L.T("Analyse en cours…");
+
+    public async Task Scan(Page target)
+    {
+        if (IsBusy) return;
+        ScanningPage = target;
+        progressFraction = null;
+        ProgressMessage = L.T("Préparation…");
+        RaiseProgress();
+        var options = new ScanOptions
+        {
+            LargeFileMegabytes = Settings.LargeFileMegabytes,
+            DuplicateMegabytes = Settings.DuplicateMegabytes,
+            RunningProcesses = RunningProcesses(),
+        };
+        var progress = new ScanProgress((fraction, message) => Dispatcher.UIThread.Post(() =>
+        {
+            if (!IsScanning) return;
+            progressFraction = fraction;
+            ProgressMessage = message;
+            RaiseProgress();
+        }));
+        var report = await Task.Run(() => Scanner.Run(target, Env, options, progress));
+        foreach (var page in target == Page.Home ? Pages.HomeScan : [target])
+            Modules[page].SetResults([.. report.Items.Where(i => i.Kind == page)], report.Notes);
+        if (target == Page.Home) Home.Scanned = true;
+        Disk = Env.DiskSpace();
+        ScanningPage = null;
+    }
+
+    void RaiseProgress()
+    {
+        Raise(nameof(ProgressValue));
+        Raise(nameof(ProgressIndeterminate));
+        Raise(nameof(ProgressTitle));
+    }
+
+    static HashSet<string> RunningProcesses()
+    {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var process in Process.GetProcesses())
+        {
+            using (process) names.Add(process.ProcessName.ToLowerInvariant());
+        }
+        return names;
+    }
+
+    DiskSpace? disk;
+    public DiskSpace? Disk { get => disk; private set { if (Set(ref disk, value)) Home.RaiseAll(); } }
+
+    // MARK: Occupation (analyse, corbeille, désinstallation)
+
+    bool working;
+    public bool IsBusy => IsScanning || working || IsUninstalling;
+
+    void RaiseBusy()
+    {
+        Raise(nameof(IsScanning));
+        Raise(nameof(IsBusy));
+        foreach (var module in Modules.Values) module.RaiseAll();
+        Home.RaiseAll();
+        RefreshBadges();
+    }
+
+    async Task Work(Func<Task> action)
+    {
+        working = true;
+        RaiseBusy();
+        try { await action(); }
+        finally
+        {
+            working = false;
+            RaiseBusy();
+        }
+    }
+
+    // MARK: Confirmation et bandeau
+
+    Confirmation? pending;
+    public Confirmation? Pending { get => pending; set { if (Set(ref pending, value)) Raise(nameof(HasPending)); } }
+    public bool HasPending => pending is not null;
+
+    public async Task Confirm()
+    {
+        if (pending is not { } confirmation) return;
+        Pending = null;
+        await confirmation.Action();
+    }
+
+    public void CancelPending() => Pending = null;
+
+    Notice? notice;
+    public Notice? Notice { get => notice; set { if (Set(ref notice, value)) Raise(nameof(HasNotice)); } }
+    public bool HasNotice => notice is not null;
+    public void DismissNotice() => Notice = null;
+
+    public void NoticeAction()
+    {
+        var action = notice?.Action;
+        Notice = null;
+        action?.Invoke();
+    }
+
+    Notice PreviewNotice => new(L.T("Aperçu : rien n’a été modifié sur cet ordinateur. Épure n’agit que sous Windows."));
+
+    // MARK: Mise à la corbeille
+
+    public void RequestTrash(Page page)
+    {
+        var module = Modules[page];
+        var selected = module.Selected;
+        if (selected.Count == 0) return;
+        if (page == Page.Apps) { RequestUninstall(module); return; }
+        var size = Format.Bytes(module.SelectedSize);
+        var message = page == Page.Junk
+            ? L.P(selected.Count, "{0} dossier de fichiers temporaires, {1}. Les apps le recréeront si besoin.", "{0} dossiers de fichiers temporaires, {1}. Les apps les recréeront si besoin.", size)
+            : L.P(selected.Count, "{0} élément, {1}. Tu pourras le récupérer dans la corbeille tant qu’elle n’est pas vidée.", "{0} éléments, {1}. Tu pourras les récupérer dans la corbeille tant qu’elle n’est pas vidée.", size);
+        var title = page == Page.Junk ? L.T("Nettoyer les fichiers inutiles ?") : L.T("Mettre la sélection à la corbeille ?");
+        Pending = new Confirmation(title, message, L.T("Mettre à la corbeille"), false, () => Work(() => MoveToTrash(module)));
+    }
+
+    async Task MoveToTrash(ModuleViewModel module)
+    {
+        if (!Env.CanModify) { Notice = PreviewNotice; return; }
+        var selected = module.Selected;
+        var paths = selected.SelectMany(i => i.Item.TrashPaths).ToList();
+        var moved = await Task.Run(() => Shell.Recycle(paths));
+        // Un élément est parti si tout ce qu’il désignait a quitté sa place (le contenu d’un cache peut être en partie verrouillé).
+        var gone = selected.Where(i => i.Item.TrashPaths.All(p => moved.Contains(p) || !Shell.Exists(p))).ToList();
+        var freed = gone.Sum(i => i.EffectiveSize);
+        Forget(moved);
+        var failed = selected.Except(gone).Select(i => i.Name).ToList();
+        var parts = new List<string>();
+        if (gone.Count > 0) parts.Add(L.F("{0} mis à la corbeille.", Format.Bytes(freed)));
+        if (failed.Count > 0)
+            parts.Add(L.P(failed.Count, "{0} élément n’a pas pu être déplacé (ouvert dans une app ou protégé par Windows) : {1}.", "{0} éléments n’ont pas pu être déplacés (ouverts dans une app ou protégés par Windows) : {1}.", Names(failed)));
+        Notice = failed.Count == 0
+            ? new Notice(L.F("{0} mis à la corbeille. Vide-la pour récupérer l’espace.", Format.Bytes(freed)), false, L.T("Vider la corbeille"), RequestEmptyTrash)
+            : new Notice(string.Join(" ", parts), true);
+    }
+
+    static string Names(List<string> names) => string.Join(", ", names.Take(3)) + (names.Count > 3 ? "…" : "");
+
+    /// Retire de toutes les rubriques ce qui vient de partir ; la corbeille sera relue.
+    void Forget(IReadOnlySet<string> moved)
+    {
+        if (moved.Count == 0) return;
+        foreach (var (page, module) in Modules)
+        {
+            if (page == Page.Trash) module.SetResults(null, []);
+            else module.Remove(i => i.Item.TrashPaths.Any(moved.Contains));
+        }
+        Disk = Env.DiskSpace();
+        RefreshBadges();
+    }
+
+    // MARK: Désinstallation
+
+    CancellationTokenSource? uninstallCancel;
+    string uninstallingName = "";
+    public bool IsUninstalling => uninstallCancel is not null;
+    public string UninstallingText => L.F("Désinstallation de {0}… Suis les étapes du désinstalleur.", uninstallingName);
+    public void CancelUninstall() => uninstallCancel?.Cancel();
+
+    void RequestUninstall(ModuleViewModel module)
+    {
+        var selected = module.Selected;
+        var related = selected.Sum(i => i.Related.Count(r => r.IsIncluded));
+        var message = L.P(selected.Count, "Le désinstalleur de l’app va s’ouvrir : suis ses étapes. Windows peut demander l’accord d’un administrateur.",
+            "Le désinstalleur de chaque app va s’ouvrir, l’un après l’autre : suis leurs étapes. Windows peut demander l’accord d’un administrateur.");
+        if (related > 0) message += " " + L.P(related, "Ensuite, le fichier lié que tu as laissé coché part à la corbeille.", "Ensuite, les {0} fichiers liés que tu as laissés cochés partent à la corbeille.");
+        var title = L.P(selected.Count, "Désinstaller {1} ?", "Désinstaller ces {0} applications ?", selected[0].Name);
+        Pending = new Confirmation(title, message, L.T("Désinstaller"), true, () => Uninstall(module, selected));
+    }
+
+    async Task Uninstall(ModuleViewModel module, List<ItemViewModel> selected)
+    {
+        if (!Env.CanModify) { Notice = PreviewNotice; return; }
+        var removed = new List<ItemViewModel>();
+        var remaining = new List<string>();
+        long freed = 0;
+        var leftovers = 0;
+        foreach (var item in selected)
+        {
+            if (item.Item.App is not { } app) continue;
+            uninstallCancel = new CancellationTokenSource();
+            uninstallingName = item.Name;
+            Raise(nameof(UninstallingText));
+            RaiseBusy();
+            var cancelled = false;
+            try
+            {
+                var done = await Apps.Uninstall(app, Env, uninstallCancel.Token);
+                cancelled = uninstallCancel.IsCancellationRequested;
+                if (!done) { remaining.Add(item.Name); if (cancelled) break; continue; }
+            }
+            finally
+            {
+                uninstallCancel.Dispose();
+                uninstallCancel = null;
+                RaiseBusy();
+            }
+            removed.Add(item);
+            // L’app est partie : ses restes cochés vont à la corbeille (rien ne part si elle est encore là).
+            var files = item.Related.Where(r => r.IsIncluded).Select(r => r.File).Where(f => Shell.Exists(f.Path)).ToList();
+            var moved = await Task.Run(() => Shell.Recycle(files.Select(f => f.Path)));
+            leftovers += moved.Count;
+            freed += files.Where(f => moved.Contains(f.Path)).Sum(f => f.Size);
+        }
+        module.Remove(removed.Contains);
+        Disk = Env.DiskSpace();
+        Modules[Page.Trash].SetResults(null, []);
+        RefreshBadges();
+
+        var parts = new List<string>();
+        if (removed.Count > 0) parts.Add(L.P(removed.Count, "{0} app désinstallée.", "{0} apps désinstallées."));
+        if (leftovers > 0) parts.Add(L.F("{0} de restes mis à la corbeille.", Format.Bytes(freed)));
+        if (remaining.Count > 0) parts.Add(L.F("Toujours installé : {0}. Le désinstalleur a été fermé, a échoué ou n’a pas fini (relance l’analyse quand il aura terminé).", Names(remaining)));
+        Notice = new Notice(string.Join(" ", parts), remaining.Count > 0);
+    }
+
+    // MARK: Corbeille
+
+    public void RequestEmptyTrash()
+    {
+        var size = Modules[Page.Trash].HasResults ? L.F(" ({0})", Format.Bytes(Modules[Page.Trash].TotalSize)) : "";
+        Pending = new Confirmation(L.T("Vider la corbeille ?"),
+            L.F("Tout ce qui est dans la corbeille{0} sera supprimé définitivement, sur tous les disques. Cette action est irréversible.", size),
+            L.T("Vider la corbeille"), true, () => Work(EmptyTrash));
+    }
+
+    async Task EmptyTrash()
+    {
+        if (!Env.CanModify) { Notice = PreviewNotice; return; }
+        var before = Env.DiskSpace()?.Free ?? 0;
+        var ok = await Task.Run(RecycleBin.Empty);
+        Disk = Env.DiskSpace();
+        Modules[Page.Trash].SetResults(ok ? [] : null, []);
+        RefreshBadges();
+        var freed = Math.Max(0, (Disk?.Free ?? 0) - before);
+        Notice = ok ? new Notice(freed > 0 ? L.F("Corbeille vidée : {0} libérés.", Format.Bytes(freed)) : L.T("Corbeille vidée."))
+            : new Notice(L.T("Windows n’a pas pu vider la corbeille. Un fichier est peut-être en cours d’utilisation."), true);
+    }
+
+    public void RestoreSelection()
+    {
+        if (!Env.CanModify) { Notice = PreviewNotice; return; }
+        var module = Modules[Page.Trash];
+        var restored = new List<ItemViewModel>();
+        var failures = new List<string>();
+        foreach (var item in module.Selected)
+        {
+            if (item.Item.Recycled is not { } recycled) continue;
+            if (RecycleBin.Restore(recycled) is { } error) failures.Add($"{item.Name} ({error})");
+            else restored.Add(item);
+        }
+        module.Remove(restored.Contains);
+        // Ce qui revient peut réapparaître dans les autres rubriques : elles seront relues.
+        foreach (var (page, other) in Modules) if (page != Page.Trash) other.SetResults(null, []);
+        Home.Scanned = false;
+        RefreshBadges();
+        var done = restored.Count > 0 ? L.P(restored.Count, "{0} élément remis à sa place.", "{0} éléments remis à leur place.") : "";
+        Notice = failures.Count == 0 ? new Notice(done) : new Notice((done + " " + L.F("Impossible de remettre : {0}.", string.Join(", ", failures))).Trim(), true);
+    }
+
+    public void OpenRecycleBin() => Shell.Open("shell:RecycleBinFolder");
+
+    // MARK: Démarrage
+
+    /// Active ou désactive un programme. Renvoie faux (et prévient) si Windows a refusé.
+    public bool SetStartup(ItemViewModel item, bool enabled)
+    {
+        if (item.Item.Startup is not { } entry) return false;
+        if (!Env.CanModify) { Notice = PreviewNotice; return true; }
+        if (Startup.SetEnabled(entry, enabled))
+        {
+            Notice = new Notice(enabled ? L.F("{0} se lancera de nouveau à l’ouverture de session.", item.Name) : L.F("{0} ne se lancera plus à l’ouverture de session. Il reste installé.", item.Name));
+            return true;
+        }
+        Notice = new Notice(L.F("Windows n’a pas laissé modifier {0}.", item.Name), true);
+        return false;
+    }
+
+    // MARK: Fermer une app (Performances)
+
+    public void RequestQuit(AppUsage usage)
+    {
+        if (usage.QuitId is not { } id) return;
+        Pending = new Confirmation(L.F("Quitter {0} ?", usage.Name),
+            L.F("{0} va se fermer normalement. S’il y a un document non enregistré, l’app te demandera quoi faire.", usage.Name),
+            L.T("Quitter"), false, () =>
+            {
+                Notice = !Env.CanModify ? PreviewNotice
+                    : SystemMonitor.Quit(id) ? new Notice(L.F("Demande de fermeture envoyée à {0}.", usage.Name))
+                    : new Notice(L.F("{0} n’a pas pu être quittée.", usage.Name), true);
+                return Task.CompletedTask;
+            });
+    }
+
+    // MARK: Langue
+
+    public List<string> LanguageOptions { get; } = [L.T("Automatique"), .. L.Available.Select(L.NameOf)];
+
+    public int LanguageIndex
+    {
+        get => Array.IndexOf(L.Available, Settings.Language) + 1;
+        set
+        {
+            var choice = value <= 0 ? "" : L.Available[value - 1];
+            if (choice == Settings.Language) return;
+            Settings.Language = choice;
+            Settings.Save();
+            Raise(nameof(LanguageIndex));
+            Notice = new Notice(L.T("La nouvelle langue s’applique au prochain lancement d’Épure."));
+        }
+    }
+
+    // MARK: Tri
+
+    public List<string> SortOptions { get; } = [.. Enum.GetValues<SortOrder>().Select(o => o.Title())];
+    public SortOrder Sort => Settings.Sort;
+
+    public int SortIndex
+    {
+        get => (int)Settings.Sort;
+        set
+        {
+            if (value < 0 || value == (int)Settings.Sort) return;
+            Settings.Sort = (SortOrder)value;
+            Settings.Save();
+            Raise(nameof(SortIndex));
+            foreach (var module in Modules.Values) module.RaiseAll();
+        }
+    }
+
+    public void RaiseHome() => Home.RaiseAll();
+}

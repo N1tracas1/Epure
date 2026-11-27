@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- Multiplateforme pour pouvoir lancer l’interface sur un Mac pendant le développement ;
+         tout ce qui touche au système est réservé à Windows (OperatingSystem.IsWindows()). -->
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Epure</RootNamespace>
+    <AssemblyName>Epure</AssemblyName>
+    <Product>Épure</Product>
+    <Version>1.0.0</Version>
+    <ApplicationIcon>Assets/epure.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.1.6" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.1.6" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.6" />
+    <PackageReference Include="FluentIcons.Avalonia" Version="2.1.345" />
+  </ItemGroup>
+  <ItemGroup>
+    <AvaloniaResource Include="Assets/**" />
+    <EmbeddedResource Include="Resources/en.json" LogicalName="en.json" />
+    <InternalsVisibleTo Include="Epure.Tests" />
+  </ItemGroup>
+</Project>

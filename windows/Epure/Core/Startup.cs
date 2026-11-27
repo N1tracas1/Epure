@@ -1,0 +1,147 @@
+using System.Runtime.Versioning;
+using System.Text;
+using Microsoft.Win32;
+
+namespace Epure.Core;
+
+public enum StartupSource
+{
+    /// Clé Run de l’utilisateur : désactivable sans droits d’administrateur.
+    UserRun,
+    /// Raccourci du dossier Démarrage de l’utilisateur.
+    UserFolder,
+    /// Installé pour tous les utilisateurs (HKLM, dossier Démarrage commun) : montré sans y toucher.
+    AllUsers,
+}
+
+/// Programme lancé à l’ouverture de session.
+/// `ApprovedKey` et `ValueName` désignent son interrupteur dans StartupApproved, celui du Gestionnaire des tâches.
+public sealed record StartupEntry(string Name, string Command, string? Target, StartupSource Source, bool Enabled, string ApprovedKey, string ValueName);
+
+public static class Startup
+{
+    const string RunPath = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run";
+    const string ApprovedPath = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved";
+
+    public static List<ScanItem> Scan(WinEnv env, List<string> notes)
+    {
+        return [.. Entries(env)
+            .OrderBy(e => e.Source == StartupSource.AllUsers).ThenBy(e => !e.Enabled).ThenBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Select(e => Item(e, env))];
+    }
+
+    public static List<StartupEntry> Entries(WinEnv env) =>
+        env.IsFake || !OperatingSystem.IsWindows() ? Preview.Startup(env) : Read(env);
+
+    static ScanItem Item(StartupEntry entry, WinEnv env)
+    {
+        var place = entry.Target is { } target ? env.Tilde(target) : entry.Command;
+        var detail = entry.Target is { } t && !Shell.Exists(t) ? L.F("Programme introuvable (reste d’une app désinstallée) · {0}", place)
+            : entry.Source == StartupSource.AllUsers ? L.F("Pour tous les utilisateurs · {0}", place)
+            : entry.Enabled ? L.F("S’ouvre à la connexion · {0}", place)
+            : L.F("Désactivé · {0}", place);
+        return new ScanItem
+        {
+            Id = $"startup:{entry.Source}:{entry.ApprovedKey}:{entry.ValueName}", Path = entry.Target ?? "", Name = entry.Name,
+            Detail = detail, Kind = Page.Startup, Startup = entry,
+        };
+    }
+
+    [SupportedOSPlatform("windows")]
+    static List<StartupEntry> Read(WinEnv env)
+    {
+        var entries = new List<StartupEntry>();
+        void FromRun(RegistryHive hive, RegistryView view, StartupSource source, string approvedKey)
+        {
+            using var root = RegistryKey.OpenBaseKey(hive, view);
+            using var run = root.OpenSubKey(RunPath);
+            using var approved = root.OpenSubKey($@"{ApprovedPath}\{approvedKey}");
+            foreach (var name in run?.GetValueNames() ?? [])
+            {
+                if (run!.GetValue(name) is not string command || command.Length == 0) continue;
+                entries.Add(new StartupEntry(name, command, Target(command), source, IsEnabled(approved?.GetValue(name) as byte[]), approvedKey, name));
+            }
+        }
+        FromRun(RegistryHive.CurrentUser, RegistryView.Default, StartupSource.UserRun, "Run");
+        FromRun(RegistryHive.LocalMachine, RegistryView.Registry64, StartupSource.AllUsers, "Run");
+        if (Environment.Is64BitOperatingSystem) FromRun(RegistryHive.LocalMachine, RegistryView.Registry32, StartupSource.AllUsers, "Run32");
+
+        var folders = new[]
+        {
+            (Path.Combine(env.Roaming, @"Microsoft\Windows\Start Menu\Programs\Startup"), StartupSource.UserFolder, RegistryHive.CurrentUser),
+            (Path.Combine(env.ProgramData, @"Microsoft\Windows\Start Menu\Programs\StartUp"), StartupSource.AllUsers, RegistryHive.LocalMachine),
+        };
+        foreach (var (folder, source, hive) in folders)
+        {
+            if (!Directory.Exists(folder)) continue;
+            using var root = RegistryKey.OpenBaseKey(hive, RegistryView.Default);
+            using var approved = root.OpenSubKey($@"{ApprovedPath}\StartupFolder");
+            foreach (var file in Directory.EnumerateFiles(folder).Where(f => !Path.GetFileName(f).Equals("desktop.ini", StringComparison.OrdinalIgnoreCase)))
+            {
+                var name = Path.GetFileName(file);
+                var target = file.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) ? ShortcutTarget(file) : file;
+                entries.Add(new StartupEntry(Path.GetFileNameWithoutExtension(file), file, target, source, IsEnabled(approved?.GetValue(name) as byte[]), "StartupFolder", name));
+            }
+        }
+        return entries;
+    }
+
+    /// Active ou désactive un programme de l’utilisateur, comme le Gestionnaire des tâches.
+    /// Rien n’est supprimé : il reste dans la liste et se réactive d’un clic.
+    public static bool SetEnabled(StartupEntry entry, bool enabled)
+    {
+        if (entry.Source == StartupSource.AllUsers || !WinEnv.Current.CanModify || !OperatingSystem.IsWindows()) return false;
+        try
+        {
+            using var key = Registry.CurrentUser.CreateSubKey($@"{ApprovedPath}\{entry.ApprovedKey}");
+            key.SetValue(entry.ValueName, ApprovalValue(enabled, DateTime.UtcNow), RegistryValueKind.Binary);
+            return IsEnabled(key.GetValue(entry.ValueName) as byte[]) == enabled;
+        }
+        catch (Exception e) when (e is UnauthorizedAccessException or IOException or System.Security.SecurityException) { return false; }
+    }
+
+    /// Interrupteur de StartupApproved : premier octet pair = activé (absent = activé).
+    public static bool IsEnabled(byte[]? value) => value is not { Length: > 0 } || (value[0] & 1) == 0;
+
+    /// 12 octets : 02 (activé) ou 03 (désactivé), puis la date de désactivation.
+    public static byte[] ApprovalValue(bool enabled, DateTime now)
+    {
+        var value = new byte[12];
+        value[0] = enabled ? (byte)2 : (byte)3;
+        if (!enabled) BitConverter.GetBytes(now.ToFileTimeUtc()).CopyTo(value, 4);
+        return value;
+    }
+
+    /// Programme lancé par une ligne de commande de la clé Run (variables d’environnement développées).
+    public static string? Target(string command)
+    {
+        var file = CommandLine.Split(Environment.ExpandEnvironmentVariables(command)).File;
+        return file.Length > 0 && Path.IsPathRooted(file) ? file : null;
+    }
+
+    static string? ShortcutTarget(string shortcut)
+    {
+        try { return ParseShortcut(File.ReadAllBytes(shortcut)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    /// Cible d’un raccourci .lnk (format MS-SHLLINK : bloc LinkInfo, chemin local).
+    public static string? ParseShortcut(byte[] data)
+    {
+        if (data.Length < 0x4C || BitConverter.ToInt32(data, 0) != 0x4C) return null;
+        var flags = BitConverter.ToInt32(data, 0x14);
+        var offset = 0x4C;
+        if ((flags & 0x1) != 0) offset += 2 + BitConverter.ToUInt16(data, offset); // liste d’identifiants du Shell
+        if ((flags & 0x2) == 0 || offset + 0x1C > data.Length) return null;
+        var info = offset;
+        var headerSize = BitConverter.ToInt32(data, info + 4);
+        var infoFlags = BitConverter.ToInt32(data, info + 8);
+        if ((infoFlags & 0x1) == 0) return null; // cible sur un partage réseau : pas de chemin local
+        string Ansi(int at) { var end = Array.IndexOf(data, (byte)0, at); return Encoding.Latin1.GetString(data, at, (end < 0 ? data.Length : end) - at); }
+        string Unicode(int at) { var end = at; while (end + 1 < data.Length && (data[end] | data[end + 1]) != 0) end += 2; return Encoding.Unicode.GetString(data, at, end - at); }
+        var path = headerSize >= 0x24 && BitConverter.ToInt32(data, info + 0x1C) is var unicode && unicode > 0
+            ? Unicode(info + unicode) : Ansi(info + BitConverter.ToInt32(data, info + 0x10));
+        var suffix = Ansi(info + BitConverter.ToInt32(data, info + 0x18));
+        return path.Length == 0 ? null : path + suffix;
+    }
+}

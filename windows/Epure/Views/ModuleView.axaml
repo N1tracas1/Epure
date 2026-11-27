@@ -1,0 +1,174 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Epure.ViewModels"
+             xmlns:v="using:Epure.Views"
+             xmlns:l="using:Epure.Views"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             x:Class="Epure.Views.ModuleView"
+             x:DataType="vm:ModuleViewModel">
+  <DockPanel>
+    <!-- En-tête -->
+    <StackPanel DockPanel.Dock="Top" Spacing="14" Margin="24,18,24,14">
+      <Grid ColumnDefinitions="Auto,*">
+        <Border Width="46" Height="46" CornerRadius="11" Margin="0,0,14,0" VerticalAlignment="Top"
+                Background="{Binding Safety, Converter={x:Static v:Converters.SafetySoftBrush}}">
+          <ic:SymbolIcon Symbol="{Binding Page, Converter={x:Static v:Converters.Icon}}" FontSize="22"
+                         Foreground="{Binding Safety, Converter={x:Static v:Converters.SafetyBrush}}" />
+        </Border>
+        <StackPanel Grid.Column="1" Spacing="6">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <TextBlock Text="{Binding Title}" Classes="title" />
+            <Border CornerRadius="10" Padding="8,3" VerticalAlignment="Center" Background="{Binding Safety, Converter={x:Static v:Converters.SafetySoftBrush}}">
+              <TextBlock Text="{Binding SafetyText}" Classes="caption" FontWeight="SemiBold" Foreground="{Binding Safety, Converter={x:Static v:Converters.SafetyBrush}}" />
+            </Border>
+          </StackPanel>
+          <TextBlock Text="{Binding Explanation}" Classes="secondary" TextWrapping="Wrap" MaxLines="4" />
+        </StackPanel>
+      </Grid>
+
+      <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" IsEnabled="{Binding CanScan}">
+        <ComboBox IsVisible="{Binding ShowThreshold}" ItemsSource="{Binding ThresholdOptions}" SelectedIndex="{Binding ThresholdIndex}" Margin="0,0,12,0" />
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" IsVisible="{Binding ShowSort}">
+          <TextBlock Text="{l:T 'Trier par'}" VerticalAlignment="Center" />
+          <ComboBox ItemsSource="{Binding Main.SortOptions}" SelectedIndex="{Binding Main.SortIndex}" />
+        </StackPanel>
+        <Button Grid.Column="3" IsVisible="{Binding CanToggleAll}" Content="{Binding ToggleAllText}" Command="{Binding ToggleAll}" Margin="0,0,10,0" />
+        <Button Grid.Column="4" Command="{Binding Scan}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <ic:SymbolIcon Symbol="ArrowClockwise" FontSize="14" />
+            <TextBlock Text="{l:T 'Analyser à nouveau'}" />
+          </StackPanel>
+        </Button>
+      </Grid>
+
+      <Border IsVisible="{Binding HasInfo}" Background="{DynamicResource InfoSoft}" CornerRadius="10" Padding="12">
+        <Grid ColumnDefinitions="Auto,*">
+          <ic:SymbolIcon Symbol="Info" Foreground="{DynamicResource Info}" FontSize="16" Margin="0,0,10,0" VerticalAlignment="Top" />
+          <StackPanel Grid.Column="1" Spacing="4">
+            <TextBlock Text="{Binding InfoText}" TextWrapping="Wrap" />
+            <Button Classes="link" Content="{Binding InfoButton}" Command="{Binding OpenInfo}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <ItemsControl ItemsSource="{Binding Notes}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="x:String">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <ic:SymbolIcon Symbol="Warning" Foreground="{DynamicResource Warning}" FontSize="15" />
+              <TextBlock Text="{Binding}" Foreground="{DynamicResource Warning}" TextWrapping="Wrap" />
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+
+    <!-- Barre d’action -->
+    <Border DockPanel.Dock="Bottom" IsVisible="{Binding ShowActionBar}" Background="{DynamicResource Subtle}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="24,14">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Spacing="2" VerticalAlignment="Center">
+          <TextBlock Text="{Binding SelectionTitle}" Classes="headline" />
+          <TextBlock Text="{Binding SelectionText}" Classes="secondary" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10">
+          <Button IsVisible="{Binding IsTrash}" IsEnabled="{Binding CanRestore}" Command="{Binding Main.RestoreSelection}" Padding="14,8">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <ic:SymbolIcon Symbol="ArrowUndo" FontSize="15" />
+              <TextBlock Text="{l:T 'Remettre à leur place'}" />
+            </StackPanel>
+          </Button>
+          <Button IsVisible="{Binding IsTrash}" Content="{l:T 'Ouvrir la corbeille'}" Command="{Binding Main.OpenRecycleBin}" Padding="14,8" />
+          <Button IsVisible="{Binding IsTrash}" Classes="danger" IsEnabled="{Binding !Main.IsBusy}" Command="{Binding Main.RequestEmptyTrash}" Padding="14,8">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <ic:SymbolIcon Symbol="DeleteDismiss" FontSize="15" Foreground="White" />
+              <TextBlock Text="{l:T 'Vider la corbeille'}" />
+            </StackPanel>
+          </Button>
+          <Button IsVisible="{Binding !IsTrash}" Classes="accent" IsEnabled="{Binding CanAct}" Command="{Binding Act}" Padding="18,8">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <ic:SymbolIcon Symbol="Delete" FontSize="15" />
+              <TextBlock Text="{Binding ActionText}" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- Contenu -->
+    <Panel>
+      <Panel IsVisible="{Binding IsScanning}" MaxWidth="420" VerticalAlignment="Center">
+        <v:ScanProgressView DataContext="{Binding Main}" />
+      </Panel>
+
+      <StackPanel IsVisible="{Binding ShowEmpty}" Spacing="8" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="440">
+        <ic:SymbolIcon Symbol="CheckmarkCircle" FontSize="44" Foreground="{DynamicResource Accent}" HorizontalAlignment="Center" />
+        <TextBlock Text="{Binding EmptyTitle}" Classes="headline" HorizontalAlignment="Center" />
+        <TextBlock Text="{Binding EmptyText}" Classes="secondary" TextWrapping="Wrap" TextAlignment="Center" />
+      </StackPanel>
+
+      <StackPanel IsVisible="{Binding ShowPlaceholder}" Spacing="10" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="440">
+        <ic:SymbolIcon Symbol="{Binding Page, Converter={x:Static v:Converters.Icon}}" FontSize="44" Opacity="0.5" HorizontalAlignment="Center" />
+        <TextBlock Text="{Binding Title}" Classes="headline" HorizontalAlignment="Center" />
+        <TextBlock Text="{Binding PlaceholderText}" Classes="secondary" TextWrapping="Wrap" TextAlignment="Center" />
+        <Button Classes="accent" Content="{l:T 'Analyser'}" Command="{Binding Scan}" IsEnabled="{Binding CanScan}" HorizontalAlignment="Center" Padding="18,8" />
+      </StackPanel>
+
+      <ScrollViewer IsVisible="{Binding ShowList}">
+        <ItemsControl ItemsSource="{Binding Items}" Margin="16,0,16,12">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ItemViewModel">
+              <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="8,8">
+                <StackPanel Spacing="8">
+                  <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto">
+                    <CheckBox IsVisible="{Binding CanSelect}" IsChecked="{Binding IsSelected}" Margin="0,0,6,0" MinWidth="0" />
+                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Name}" FontWeight="Medium" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding Detail}" Classes="caption secondary" TextTrimming="PathSegmentEllipsis" ToolTip.Tip="{Binding Detail}" />
+                    </StackPanel>
+                    <Button Grid.Column="2" IsVisible="{Binding HasRelated}" Classes="icon" Command="{Binding ToggleExpanded}" Margin="8,0" ToolTip.Tip="{l:T 'Voir les fichiers laissés par cette app et choisir ceux à garder'}">
+                      <StackPanel Orientation="Horizontal" Spacing="4">
+                        <TextBlock Text="{Binding RelatedLabel}" Classes="caption" />
+                        <ic:SymbolIcon Symbol="ChevronDown" FontSize="12" />
+                      </StackPanel>
+                    </Button>
+                    <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsStartup}" Margin="8,0">
+                      <TextBlock Text="{Binding StartupText}" Classes="caption secondary" VerticalAlignment="Center" />
+                      <ToggleSwitch IsChecked="{Binding StartupEnabled}" IsEnabled="{Binding CanToggleStartup}" OnContent="" OffContent="" MinWidth="0" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="4" Spacing="2" MinWidth="110" VerticalAlignment="Center">
+                      <TextBlock IsVisible="{Binding ShowSize}" Text="{Binding SizeText}" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                      <TextBlock Text="{Binding DateText}" Classes="caption secondary" HorizontalAlignment="Right" />
+                    </StackPanel>
+                    <Button Grid.Column="5" Classes="icon" IsVisible="{Binding CanReveal}" Command="{Binding Reveal}" Margin="6,0,0,0" ToolTip.Tip="{l:T 'Afficher dans l’Explorateur'}">
+                      <ic:SymbolIcon Symbol="FolderOpen" FontSize="16" />
+                    </Button>
+                  </Grid>
+                  <StackPanel IsVisible="{Binding IsExpanded}" Spacing="6" Margin="34,0,0,0">
+                    <TextBlock Text="{l:T 'Décoche un fichier pour le garder.'}" Classes="caption secondary" />
+                    <ItemsControl ItemsSource="{Binding Related}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:RelatedViewModel">
+                          <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                            <CheckBox IsChecked="{Binding IsIncluded}" MinWidth="0" />
+                            <TextBlock Grid.Column="1" Text="{Binding PathText}" Classes="caption" VerticalAlignment="Center" TextTrimming="PathSegmentEllipsis" />
+                            <TextBlock Grid.Column="2" Text="{Binding SizeText}" Classes="caption secondary" VerticalAlignment="Center" Margin="8,0" />
+                            <Button Grid.Column="3" Classes="icon" Command="{Binding Reveal}" ToolTip.Tip="{l:T 'Afficher dans l’Explorateur'}">
+                              <ic:SymbolIcon Symbol="FolderOpen" FontSize="14" />
+                            </Button>
+                          </Grid>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Panel>
+  </DockPanel>
+</UserControl>

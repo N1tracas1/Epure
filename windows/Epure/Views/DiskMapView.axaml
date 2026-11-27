@@ -1,0 +1,80 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Epure.ViewModels"
+             xmlns:v="using:Epure.Views"
+             xmlns:l="using:Epure.Views"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             x:Class="Epure.Views.DiskMapView"
+             x:DataType="vm:DiskMapViewModel">
+  <DockPanel>
+    <StackPanel DockPanel.Dock="Top" Spacing="10" Margin="24,18,24,12">
+      <TextBlock Text="{l:T 'Carte du disque'}" Classes="title" />
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Text="{l:T 'Ce qui prend de la place dans ton dossier personnel, dossier par dossier. Clique sur un bloc pour l’ouvrir. Rien n’est supprimé ici : affiche l’élément dans l’Explorateur pour décider.'}" Classes="secondary" TextWrapping="Wrap" />
+        <Button Grid.Column="1" Command="{Binding Scan}" IsEnabled="{Binding CanRescan}" Margin="12,0,0,0" VerticalAlignment="Top">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <ic:SymbolIcon Symbol="ArrowClockwise" FontSize="14" />
+            <TextBlock Text="{l:T 'Analyser à nouveau'}" />
+          </StackPanel>
+        </Button>
+      </Grid>
+      <TextBlock IsVisible="{Binding HasMap}" Text="{Binding SummaryText}" TextWrapping="Wrap" />
+      <ItemsControl IsVisible="{Binding HasMap}" ItemsSource="{Binding Crumbs}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:Crumb">
+            <StackPanel Orientation="Horizontal">
+              <ic:SymbolIcon IsVisible="{Binding ShowSeparator}" Symbol="ChevronRight" FontSize="11" Opacity="0.5" Margin="6,0" />
+              <Button Classes="link" Content="{Binding Name}" Command="{Binding Go}" IsEnabled="{Binding CanGo}" />
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+
+    <Panel>
+      <StackPanel IsVisible="{Binding IsScanning}" Spacing="10" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="520">
+        <ProgressBar IsIndeterminate="True" Width="300" />
+        <TextBlock Text="{Binding ProgressText}" Classes="secondary" TextTrimming="PathSegmentEllipsis" HorizontalAlignment="Center" />
+      </StackPanel>
+
+      <StackPanel IsVisible="{Binding ShowPlaceholder}" Spacing="10" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="440">
+        <ic:SymbolIcon Symbol="Grid" FontSize="44" Opacity="0.5" HorizontalAlignment="Center" />
+        <TextBlock Text="{l:T 'Épure mesure chaque dossier de ton dossier personnel. Cela peut prendre une ou deux minutes.'}" Classes="secondary" TextWrapping="Wrap" TextAlignment="Center" />
+        <Button Classes="accent" Content="{l:T 'Analyser'}" Command="{Binding Scan}" HorizontalAlignment="Center" Padding="18,8" />
+      </StackPanel>
+
+      <DockPanel IsVisible="{Binding HasMap}">
+        <v:Treemap x:Name="Map" DockPanel.Dock="Top" Height="300" Margin="24,0,24,14" Blocks="{Binding Blocks}" Cursor="Hand" />
+        <ScrollViewer>
+          <ItemsControl ItemsSource="{Binding Rows}" Margin="16,0,16,12">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:DiskRow">
+                <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="8,6">
+                  <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+                    <StackPanel Spacing="4" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                      <ProgressBar Value="{Binding Fraction}" Maximum="100" MinWidth="0" Height="4" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Text="{Binding SizeText}" MinWidth="110" TextAlignment="Right" VerticalAlignment="Center" Margin="12,0" />
+                    <Button Grid.Column="2" Classes="icon" Command="{Binding Reveal}" ToolTip.Tip="{l:T 'Afficher dans l’Explorateur'}">
+                      <ic:SymbolIcon Symbol="FolderOpen" FontSize="16" />
+                    </Button>
+                    <Button Grid.Column="3" Classes="icon" Command="{Binding Open}" IsEnabled="{Binding CanOpen}" ToolTip.Tip="{l:T 'Ouvrir'}">
+                      <ic:SymbolIcon Symbol="ChevronRight" FontSize="14" />
+                    </Button>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </DockPanel>
+    </Panel>
+  </DockPanel>
+</UserControl>

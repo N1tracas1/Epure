@@ -1,0 +1,287 @@
+using System.Globalization;
+using Epure.Core;
+
+namespace Epure.ViewModels;
+
+/// Une rubrique qui analyse le disque (fichiers inutiles, apps, corbeille…) : résultats, sélection, actions.
+public sealed class ModuleViewModel(Page page, MainViewModel main) : Observable
+{
+    public Page Page { get; } = page;
+    public MainViewModel Main { get; } = main;
+
+    List<ItemViewModel>? results;
+    List<string> notes = [];
+
+    public string Title => Page.Title();
+    public string Explanation => Page.Explanation();
+    public Safety Safety => Page.Safety();
+    public string SafetyText => Safety.Text();
+
+    public bool HasResults => results is not null;
+
+    public void Open() => Main.Go(Page);
+    public Task Scan() => Main.Scan(Page);
+    public bool CanScan => !Main.IsBusy;
+    public void Act() => Main.RequestTrash(Page);
+    public long TotalSize => results?.Sum(i => i.Item.Size) ?? 0;
+    public int Count => results?.Count ?? 0;
+    public IReadOnlyList<string> Notes => HasResults && !IsScanning ? notes : [];
+
+    /// Analyse de cette rubrique en cours (ou de l’accueil, qui la remplit).
+    public bool IsScanning => Main.ScanningPage == Page || (Main.ScanningPage == Page.Home && Pages.HomeScan.Contains(Page));
+    public bool ShowList => !IsScanning && results is { Count: > 0 };
+    public bool ShowEmpty => !IsScanning && results is { Count: 0 };
+    public bool ShowPlaceholder => !IsScanning && results is null;
+    public bool ShowActionBar => ShowList && Page != Page.Startup;
+
+    public string EmptyTitle => notes.Count == 0 ? L.T("Rien à nettoyer ici") : L.T("Rien trouvé dans ce qu’Épure a pu lire");
+    public string EmptyText => notes.Count == 0 ? Page.EmptyMessage() : L.T("Une partie du disque n’a pas pu être analysée (voir l’avertissement ci-dessus).");
+    public string PlaceholderText => Main.IsScanning ? L.T("Une autre analyse est en cours. Patiente quelques instants.") : L.T("Lance l’analyse pour voir ce qui peut être nettoyé.");
+
+    /// Liste triée selon le choix de l’utilisateur ; le démarrage garde son ordre (les tiens d’abord).
+    public List<ItemViewModel> Items
+    {
+        get
+        {
+            if (results is null) return [];
+            if (Page == Page.Startup) return results;
+            return Main.Sort switch
+            {
+                SortOrder.Name => [.. results.OrderBy(i => i.Item.Name, StringComparer.Create(L.Culture, CompareOptions.IgnoreCase | CompareOptions.NumericOrdering))],
+                SortOrder.Date => [.. results.OrderBy(i => i.Item.Date ?? DateTime.MaxValue)],
+                _ => [.. results.OrderByDescending(i => i.EffectiveSize)],
+            };
+        }
+    }
+
+    public void SetResults(List<ScanItem>? items, List<string> newNotes)
+    {
+        results = items?.Select(i => new ItemViewModel(i, this)).ToList();
+        notes = newNotes;
+        RaiseAll();
+    }
+
+    /// Retire les éléments partis à la corbeille (ou désinstallés).
+    public void Remove(Func<ItemViewModel, bool> gone)
+    {
+        if (results is null || results.RemoveAll(i => gone(i)) == 0) return;
+        RaiseAll();
+    }
+
+    // MARK: Sélection
+
+    public List<ItemViewModel> Selected => results?.Where(i => i.IsSelected).ToList() ?? [];
+    public long SelectedSize => Selected.Sum(i => i.EffectiveSize);
+    public bool CanAct => Selected.Count > 0 && !Main.IsBusy;
+
+    public string SelectionTitle => Page == Page.Trash
+        ? L.P(Count, "{0} élément dans la corbeille", "{0} éléments dans la corbeille")
+        : Selected.Count == 0 ? L.T("Rien de sélectionné") : L.P(Selected.Count, "{0} élément sélectionné", "{0} éléments sélectionnés");
+
+    public string SelectionText => Page switch
+    {
+        Page.Trash when Selected.Count > 0 => L.P(Selected.Count, "{0} coché à remettre en place", "{0} cochés à remettre en place"),
+        Page.Trash => L.F("{0} récupérables", Format.Bytes(TotalSize)),
+        _ when Selected.Count == 0 => L.T("Coche ce que tu veux supprimer"),
+        _ => L.F("{0} à libérer", Format.Bytes(SelectedSize)),
+    };
+
+    public string ActionText => Page == Page.Apps ? L.T("Désinstaller") : L.T("Mettre à la corbeille");
+    public bool IsTrash => Page == Page.Trash;
+    public bool CanRestore => Page == Page.Trash && Selected.Count > 0 && !Main.IsBusy;
+
+    public bool CanToggleAll => Page is not (Page.Trash or Page.Startup) && results is { Count: > 0 };
+    public string ToggleAllText => results is { Count: > 0 } r && r.All(i => i.IsSelected) ? L.T("Tout décocher") : L.T("Tout cocher");
+
+    public void ToggleAll()
+    {
+        if (results is null) return;
+        var select = !results.All(i => i.IsSelected);
+        foreach (var item in results) item.SetSelected(select);
+        SelectionChanged();
+    }
+
+    public void SelectionChanged()
+    {
+        foreach (var name in new[] { nameof(Selected), nameof(SelectedSize), nameof(CanAct), nameof(SelectionTitle), nameof(SelectionText), nameof(CanRestore), nameof(ToggleAllText) }) Raise(name);
+        if (Page == Page.Junk) Main.RaiseHome();
+    }
+
+    // MARK: Réglages de la rubrique
+
+    public bool ShowThreshold => Page is Page.LargeFiles or Page.Duplicates;
+    int[] Presets => Page == Page.LargeFiles ? Settings.LargeFilePresets : Settings.DuplicatePresets;
+    public List<string> ThresholdOptions => [.. Presets.Select(mb => L.F("{0} et plus", Format.Bytes(mb * 1_048_576L)))];
+
+    public int ThresholdIndex
+    {
+        get => Math.Max(0, Array.IndexOf(Presets, Page == Page.LargeFiles ? Main.Settings.LargeFileMegabytes : Main.Settings.DuplicateMegabytes));
+        set
+        {
+            if (value < 0 || value >= Presets.Length || value == ThresholdIndex) return;
+            if (Page == Page.LargeFiles) Main.Settings.LargeFileMegabytes = Presets[value];
+            else Main.Settings.DuplicateMegabytes = Presets[value];
+            Main.Settings.Save();
+            Raise(nameof(ThresholdIndex));
+            if (HasResults) _ = Main.Scan(Page);
+        }
+    }
+
+    public bool ShowSort => Page != Page.Startup;
+
+    /// Message d’information propre à la rubrique, avec un bouton vers l’outil de Windows qui va plus loin.
+    public string? InfoText => Page switch
+    {
+        Page.Junk => L.T("Les fichiers de Windows lui-même (anciennes mises à jour, fichiers d’installation) se nettoient avec l’outil de Windows, qui demande l’accord d’un administrateur."),
+        Page.Apps => L.T("Les apps installées depuis le Microsoft Store se désinstallent depuis les Paramètres de Windows."),
+        Page.Startup when results?.Any(i => i.Item.Startup?.Source == StartupSource.AllUsers) == true =>
+            L.T("Les programmes « pour tous les utilisateurs » ont été installés avec les droits d’administrateur : Épure les montre sans y toucher. Le Gestionnaire des tâches peut les désactiver."),
+        _ => null,
+    };
+
+    public string? InfoButton => Page switch
+    {
+        Page.Junk => L.T("Nettoyer les fichiers de Windows…"),
+        Page.Apps => L.T("Ouvrir les apps installées…"),
+        Page.Startup => L.T("Ouvrir le Gestionnaire des tâches…"),
+        _ => null,
+    };
+
+    public bool HasInfo => InfoText is not null && !IsScanning;
+
+    public void OpenInfo()
+    {
+        switch (Page)
+        {
+            case Page.Junk: Shell.Start("cleanmgr.exe", "", shellExecute: true); break;
+            case Page.Apps: Shell.Open("ms-settings:appsfeatures"); break;
+            case Page.Startup: Shell.Start("taskmgr.exe", "/7 /startup", shellExecute: true); break;
+        }
+    }
+
+    /// Résumé d’une carte de l’accueil.
+    public string Summary
+    {
+        get
+        {
+            if (IsScanning) return L.T("Analyse en cours…");
+            if (results is null) return L.T("Pas encore analysé");
+            if (results.Count == 0) return Page.EmptyMessage();
+            var size = Format.Bytes(TotalSize);
+            return Page switch
+            {
+                Page.Junk => L.F("{0} à libérer", size),
+                Page.LargeFiles => L.P(Count, "{0} fichier · {1}", "{0} fichiers · {1}", size),
+                Page.Duplicates => L.P(Count, "{0} copie · {1}", "{0} copies · {1}", size),
+                Page.Apps => L.P(Count, "{0} app installée", "{0} apps installées"),
+                Page.Startup => L.P(Count, "{0} programme au démarrage", "{0} programmes au démarrage"),
+                Page.Trash => L.F("{0} dans la corbeille", size),
+                _ => L.F("{0} à vérifier", size),
+            };
+        }
+    }
+
+    /// Pastille de la barre latérale.
+    public string? Badge => results is { Count: > 0 } && !IsScanning
+        ? Page is Page.Apps or Page.Startup ? Count.ToString(L.Culture) : Format.Bytes(TotalSize)
+        : null;
+}
+
+public sealed class ItemViewModel : Observable
+{
+    public ItemViewModel(ScanItem item, ModuleViewModel owner)
+    {
+        Item = item;
+        Owner = owner;
+        selected = item.Recommended;
+        Related = [.. item.Related.Select(f => new RelatedViewModel(f, this))];
+        startupEnabled = item.Startup?.Enabled ?? false;
+    }
+
+    public ScanItem Item { get; }
+    public ModuleViewModel Owner { get; }
+    public List<RelatedViewModel> Related { get; }
+
+    public string Name => Item.Name;
+    public string Detail => Item.Detail;
+
+    bool selected;
+    public bool IsSelected
+    {
+        get => selected;
+        set { if (Set(ref selected, value)) Owner.SelectionChanged(); }
+    }
+
+    public void SetSelected(bool value) => Set(ref selected, value, nameof(IsSelected));
+
+    public bool CanSelect => Item.Kind != Page.Startup;
+
+    /// Taille, moins les fichiers liés que l’utilisateur a décochés.
+    public long EffectiveSize => Item.Size - Related.Where(r => !r.IsIncluded).Sum(r => r.File.Size);
+    public bool ShowSize => Item.Kind != Page.Startup;
+    public string SizeText => Format.Bytes(EffectiveSize);
+
+    public string DateText => Item.Date is not { } date
+        ? (Item.Kind == Page.Apps ? L.T("Date d’installation inconnue") : "")
+        : Item.Kind switch
+        {
+            Page.Apps => L.F("Installée le {0}", Format.Date(date)),
+            Page.Trash => L.F("Jetée le {0}", Format.Date(date)),
+            Page.Downloads or Page.Orphans => L.F("Utilisé le {0}", Format.Date(date)),
+            _ => L.F("Modifié le {0}", Format.Date(date)),
+        };
+
+    public bool CanReveal => Item.Path.Length > 0 && Item.Kind != Page.Trash;
+    public void Reveal() => Shell.Reveal(Item.Path);
+
+    // Fichiers liés (restes d’une app)
+    public bool HasRelated => Related.Count > 0;
+    public string RelatedLabel => L.P(Related.Count(r => r.IsIncluded), "{0} fichier lié", "{0} fichiers liés");
+
+    bool expanded;
+    public bool IsExpanded { get => expanded; set => Set(ref expanded, value); }
+    public void ToggleExpanded() => IsExpanded = !IsExpanded;
+
+    public void RelatedChanged()
+    {
+        Raise(nameof(SizeText));
+        Raise(nameof(RelatedLabel));
+        Raise(nameof(EffectiveSize));
+        Owner.SelectionChanged();
+    }
+
+    // Démarrage : interrupteur réversible, comme dans le Gestionnaire des tâches.
+    public bool IsStartup => Item.Startup is not null;
+    public bool CanToggleStartup => Item.Startup is { Source: not StartupSource.AllUsers };
+
+    bool startupEnabled;
+    public bool StartupEnabled
+    {
+        get => startupEnabled;
+        set
+        {
+            if (value == startupEnabled) return;
+            if (Owner.Main.SetStartup(this, value)) startupEnabled = value;
+            Raise(nameof(StartupEnabled));
+            Raise(nameof(StartupText));
+        }
+    }
+
+    public string StartupText => startupEnabled ? L.T("Activé") : L.T("Désactivé");
+}
+
+public sealed class RelatedViewModel(RelatedFile file, ItemViewModel owner) : Observable
+{
+    public RelatedFile File { get; } = file;
+    public string PathText => owner.Owner.Main.Env.Tilde(File.Path);
+    public string SizeText => Format.Bytes(File.Size);
+
+    bool included = true;
+    public bool IsIncluded
+    {
+        get => included;
+        set { if (Set(ref included, value)) owner.RelatedChanged(); }
+    }
+
+    public void Reveal() => Shell.Reveal(File.Path);
+}

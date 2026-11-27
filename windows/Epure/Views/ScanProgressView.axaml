@@ -1,0 +1,11 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Epure.ViewModels"
+             x:Class="Epure.Views.ScanProgressView"
+             x:DataType="vm:MainViewModel">
+  <StackPanel Spacing="8">
+    <TextBlock Text="{Binding ProgressTitle}" />
+    <ProgressBar Value="{Binding ProgressValue}" IsIndeterminate="{Binding ProgressIndeterminate}" Minimum="0" Maximum="100" />
+    <TextBlock Text="{Binding ProgressMessage}" Classes="caption secondary" TextTrimming="CharacterEllipsis" />
+  </StackPanel>
+</UserControl>

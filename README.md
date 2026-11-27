@@ -78,3 +78,18 @@ Règles de sécurité : rien n’est supprimé sans sélection et confirmation ;
 - `scripts/check-translations.sh` : contrôle des traductions
 - `Resources/<langue>.lproj` : traductions
 - `scripts/make-icon.swift` : génère `Resources/AppIcon.icns`
+
+## Version Windows
+
+Dans `windows/` : la même app pour Windows 10 et 11, en C# avec Avalonia (.NET 10). Mêmes rubriques, sauf Boîte mail ; l’antivirus est Microsoft Defender, les programmes au démarrage remplacent les éléments d’ouverture. Tout passe par la corbeille de Windows, après confirmation.
+
+```sh
+cd ~/Epure/windows
+dotnet run --project Epure          # aperçu sur Mac, sur un faux PC rempli d’exemples (rien n’est modifié)
+cd Epure.Tests && dotnet run        # tests des règles et contrôle des traductions
+dotnet run shots /tmp/pages [en]    # photo de chaque page, sans fenêtre
+cd .. && dotnet publish Epure -c Release -r win-x64 --self-contained -p:PublishSingleFile=true \
+  -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o publish
+```
+
+`publish/Epure.exe` se copie tel quel sur le PC (rien à installer). Il n’est pas signé : au premier lancement, SmartScreen affiche « Windows a protégé votre ordinateur » → « Informations complémentaires » → « Exécuter quand même ». Les traductions sont dans `windows/Epure/Resources/en.json` (texte français → anglais) ; les tests signalent tout texte oublié. Ce qu’il faut vérifier sur un vrai PC : `windows/TEST-WINDOWS.md`.
