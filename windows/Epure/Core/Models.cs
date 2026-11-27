@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace Epure.Core;
 
-public enum Page { Home, DiskMap, Performance, Security, Junk, LargeFiles, Duplicates, Downloads, Developer, Apps, Orphans, Startup, Trash }
+public enum Page { Home, DiskMap, Performance, Security, Junk, System, LargeFiles, Duplicates, Downloads, Developer, Apps, Orphans, Startup, Trash }
 
 /// Niveau de risque affiché en haut de chaque rubrique.
 public enum Safety { Safe, Check, Careful, Permanent }
@@ -12,7 +12,7 @@ public enum SortOrder { Size, Name, Date }
 public static class Pages
 {
     /// Rubriques remplies par l’analyse de l’accueil.
-    public static readonly Page[] HomeScan = [Page.Junk, Page.LargeFiles, Page.Downloads, Page.Developer, Page.Orphans, Page.Trash];
+    public static readonly Page[] HomeScan = [Page.Junk, Page.System, Page.LargeFiles, Page.Downloads, Page.Developer, Page.Orphans, Page.Trash];
 
     /// Rubrique qui analyse le disque (les autres ont leur propre écran).
     public static bool ScansDisk(this Page page) => page is not (Page.Home or Page.DiskMap or Page.Performance or Page.Security);
@@ -24,6 +24,7 @@ public static class Pages
         Page.Performance => L.T("Performances"),
         Page.Security => L.T("Sécurité"),
         Page.Junk => L.T("Fichiers inutiles"),
+        Page.System => L.T("Fichiers système"),
         Page.LargeFiles => L.T("Gros fichiers"),
         Page.Duplicates => L.T("Doublons"),
         Page.Downloads => L.T("Téléchargements"),
@@ -41,6 +42,7 @@ public static class Pages
         Page.Performance => L.T("Utilisation du processeur et de la mémoire vive, en direct. Tu vois quelles apps ralentissent ton PC et tu peux les quitter."),
         Page.Security => L.T("Vérifie les protections de Windows et les programmes qui se lancent tout seuls, et analyse tes fichiers avec Microsoft Defender."),
         Page.Junk => L.T("Fichiers temporaires que Windows et les apps recréent tout seuls, caches des navigateurs et vieux journaux d’activité. Les supprimer est sans risque : les caches des apps ouvertes ne sont pas cochés."),
+        Page.System => L.T("Fichiers que Windows garde pour lui : mises à jour déjà installées, ancienne version de Windows, fichiers temporaires et rapports d’erreurs. Ils ne passent pas par la corbeille. L’ancienne version de Windows et la veille prolongée ne sont pas cochées : vérifie avant de les nettoyer."),
         Page.LargeFiles => L.T("Les fichiers les plus lourds de tes dossiers Téléchargements, Documents, Bureau et Vidéos. Vérifie chacun avant de le jeter."),
         Page.Duplicates => L.T("Fichiers présents en plusieurs exemplaires identiques. Seules les copies sont listées : le fichier le plus ancien est toujours gardé."),
         Page.Downloads => L.T("Installeurs d’apps déjà installées, archives déjà décompressées et fichiers téléchargés que tu n’as pas rouverts depuis plus de 3 mois."),
@@ -55,7 +57,7 @@ public static class Pages
     {
         Page.Home or Page.DiskMap or Page.Performance or Page.Security or Page.Junk => Core.Safety.Safe,
         Page.Startup => Core.Safety.Careful,
-        Page.Trash => Core.Safety.Permanent,
+        Page.Trash or Page.System => Core.Safety.Permanent,
         _ => Core.Safety.Check,
     };
 
@@ -70,6 +72,7 @@ public static class Pages
     public static string EmptyMessage(this Page page) => page switch
     {
         Page.Junk => L.T("Aucun fichier inutile trouvé."),
+        Page.System => L.T("Windows n’a rien à nettoyer."),
         Page.LargeFiles => L.T("Aucun fichier ne dépasse la taille choisie."),
         Page.Duplicates => L.T("Aucun doublon trouvé."),
         Page.Downloads => L.T("Ton dossier Téléchargements est déjà bien rangé."),

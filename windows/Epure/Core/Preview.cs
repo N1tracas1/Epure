@@ -64,6 +64,13 @@ public static class Preview
         Make(At(env.Roaming, @"discord\Cache\Cache_Data\data_2"), 130 * Mo, 2);
         Make(At(env.Roaming, @"Zoom\logs\zoom_memlog.log"), 36 * Mo, 75);
 
+        // Fichiers de Windows
+        Make(Path.Combine(WindowsFiles.Download(env), "a1f3", "windows11.0-kb5044284-x64.cab"), 1_420 * Mo, 25);
+        Make(Path.Combine(WindowsFiles.OldWindowsFolders(env)[0], "Windows", "explorer.bin"), 9_600 * Mo, 60);
+        Make(Path.Combine(WindowsFiles.WindowsTemp(env), "MpCmdRun.log"), 18 * Mo, 9);
+        Make(WindowsFiles.DumpLocations(env).Files[0], 820 * Mo, 45);
+        Make(WindowsFiles.HibernationFile(env), 6_400 * Mo, 0);
+
         // Gros fichiers, doublons, téléchargements
         Make(At(env.Videos, @"Vacances 2024.mp4"), 1_850 * Mo, 200);
         Make(At(env.Documents, @"Sauvegarde téléphone.zip"), 720 * Mo, 400);

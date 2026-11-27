@@ -17,6 +17,8 @@ static class Shots
         L.Init(language);
         Preview.Seed(WinEnv.Current);
         AppBuilder.Configure<App>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).SetupWithoutStarting();
+        // Pour que la suite des tâches asynchrones revienne sur ce fil, comme dans l’app.
+        SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext());
 
         var main = new MainViewModel(App.Settings);
         var window = new MainWindow { DataContext = main, Width = 1180, Height = 808 };
@@ -24,7 +26,7 @@ static class Shots
 
         void Save(string name)
         {
-            Pump(() => false, 300);
+            Pump(() => true, 300);
             using (var frame = window.CaptureRenderedFrame()) frame?.Save(Path.Combine(folder, name + ".png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
             Console.WriteLine($"  {name}.png");
         }
@@ -39,13 +41,23 @@ static class Shots
         {
             main.Go(page);
             if (page == Page.DiskMap) _ = main.DiskMap.Scan();
-            Pump(() => !main.IsBusy && !main.DiskMap.IsScanning && !main.Security.LoadingProtections && !main.Security.IsAuditing && !main.Performance.Loading);
+            Pump(page switch
+            {
+                Page.DiskMap => () => !main.DiskMap.IsScanning,
+                Page.Performance => () => !main.Performance.Loading,
+                Page.Security => () => !main.Security.LoadingProtections && !main.Security.IsAuditing,
+                _ => () => !main.IsBusy,
+            });
             Save($"{index++:00}-{page}");
         }
 
-        main.Go(Page.Junk);
-        main.RequestTrash(Page.Junk);
-        Save($"{index:00}-confirmation");
+        foreach (var page in new[] { Page.Junk, Page.System })
+        {
+            main.Go(page);
+            main.RequestTrash(page);
+            Save($"{index++:00}-confirmation-{page}");
+            main.CancelPending();
+        }
     }
 
     /// Fait tourner la boucle de l’interface jusqu’à ce que la condition soit vraie (ou le délai écoulé).

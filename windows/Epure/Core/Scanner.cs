@@ -30,8 +30,9 @@ public static partial class Scanner
     {
         Step[] steps = page switch
         {
-            Page.Home => [Junk, LargeFiles, PhoneBackups, Downloads, Developer, Orphans, Trash],
+            Page.Home => [Junk, SystemFiles, LargeFiles, PhoneBackups, Downloads, Developer, Orphans, Trash],
             Page.Junk => [Junk],
+            Page.System => [SystemFiles],
             Page.LargeFiles => [LargeFiles, PhoneBackups],
             Page.Duplicates => [Duplicates],
             Page.Downloads => [Downloads],
@@ -173,13 +174,13 @@ public static partial class Scanner
     /// Minuscules, lettres et chiffres seulement : « Microsoft Teams » → « microsoftteams ».
     public static string Normalize(string text) => new([.. text.ToLowerInvariant().Where(char.IsLetterOrDigit)]);
 
-    static ScanItem Contents(Context c, string id, string path, string name, string detail, List<string> contents, bool recommended)
+    static ScanItem Contents(Context c, string id, string path, string name, string detail, List<string> contents, bool recommended, Page kind = Page.Junk)
     {
         long total = 0;
         foreach (var item in contents) total += Measure(item, c);
         return new ScanItem
         {
-            Id = id, Path = path, Name = name, Detail = detail, Size = total, Kind = Page.Junk,
+            Id = id, Path = path, Name = name, Detail = detail, Size = total, Kind = kind,
             Date = contents.Select(LastWrite).DefaultIfEmpty().Max(), Recommended = recommended, Contents = contents,
         };
     }

@@ -136,7 +136,7 @@
                     </Button>
                     <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsStartup}" Margin="8,0">
                       <TextBlock Text="{Binding StartupText}" Classes="caption secondary" VerticalAlignment="Center" />
-                      <ToggleSwitch IsChecked="{Binding StartupEnabled}" IsEnabled="{Binding CanToggleStartup}" OnContent="" OffContent="" MinWidth="0" />
+                      <ToggleSwitch IsChecked="{Binding StartupEnabled}" OnContent="" OffContent="" MinWidth="0" />
                     </StackPanel>
                     <StackPanel Grid.Column="4" Spacing="2" MinWidth="110" VerticalAlignment="Center">
                       <TextBlock IsVisible="{Binding ShowSize}" Text="{Binding SizeText}" FontWeight="SemiBold" HorizontalAlignment="Right" />

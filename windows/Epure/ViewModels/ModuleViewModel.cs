@@ -86,7 +86,7 @@ public sealed class ModuleViewModel(Page page, MainViewModel main) : Observable
         _ => L.F("{0} à libérer", Format.Bytes(SelectedSize)),
     };
 
-    public string ActionText => Page == Page.Apps ? L.T("Désinstaller") : L.T("Mettre à la corbeille");
+    public string ActionText => Page switch { Page.Apps => L.T("Désinstaller"), Page.System => L.T("Nettoyer"), _ => L.T("Mettre à la corbeille") };
     public bool IsTrash => Page == Page.Trash;
     public bool CanRestore => Page == Page.Trash && Selected.Count > 0 && !Main.IsBusy;
 
@@ -132,18 +132,15 @@ public sealed class ModuleViewModel(Page page, MainViewModel main) : Observable
     /// Message d’information propre à la rubrique, avec un bouton vers l’outil de Windows qui va plus loin.
     public string? InfoText => Page switch
     {
-        Page.Junk => L.T("Les fichiers de Windows lui-même (anciennes mises à jour, fichiers d’installation) se nettoient avec l’outil de Windows, qui demande l’accord d’un administrateur."),
+        Page.Junk => L.T("Les fichiers de Windows lui-même (mises à jour téléchargées, ancienne version de Windows, veille prolongée) sont dans la rubrique Fichiers système."),
         Page.Apps => L.T("Les apps installées depuis le Microsoft Store se désinstallent depuis les Paramètres de Windows."),
-        Page.Startup when results?.Any(i => i.Item.Startup?.Source == StartupSource.AllUsers) == true =>
-            L.T("Les programmes « pour tous les utilisateurs » ont été installés avec les droits d’administrateur : Épure les montre sans y toucher. Le Gestionnaire des tâches peut les désactiver."),
         _ => null,
     };
 
     public string? InfoButton => Page switch
     {
-        Page.Junk => L.T("Nettoyer les fichiers de Windows…"),
+        Page.Junk => L.T("Fichiers système"),
         Page.Apps => L.T("Ouvrir les apps installées…"),
-        Page.Startup => L.T("Ouvrir le Gestionnaire des tâches…"),
         _ => null,
     };
 
@@ -153,9 +150,8 @@ public sealed class ModuleViewModel(Page page, MainViewModel main) : Observable
     {
         switch (Page)
         {
-            case Page.Junk: Shell.Start("cleanmgr.exe", "", shellExecute: true); break;
+            case Page.Junk: Main.Go(Page.System); break;
             case Page.Apps: Shell.Open("ms-settings:appsfeatures"); break;
-            case Page.Startup: Shell.Start("taskmgr.exe", "/7 /startup", shellExecute: true); break;
         }
     }
 
@@ -252,7 +248,6 @@ public sealed class ItemViewModel : Observable
 
     // Démarrage : interrupteur réversible, comme dans le Gestionnaire des tâches.
     public bool IsStartup => Item.Startup is not null;
-    public bool CanToggleStartup => Item.Startup is { Source: not StartupSource.AllUsers };
 
     bool startupEnabled;
     public bool StartupEnabled

@@ -6,11 +6,11 @@ namespace Epure.Core;
 
 public enum StartupSource
 {
-    /// Clé Run de l’utilisateur : désactivable sans droits d’administrateur.
+    /// Clé Run de l’utilisateur.
     UserRun,
     /// Raccourci du dossier Démarrage de l’utilisateur.
     UserFolder,
-    /// Installé pour tous les utilisateurs (HKLM, dossier Démarrage commun) : montré sans y toucher.
+    /// Installé pour tous les utilisateurs (HKLM, dossier Démarrage commun) : l’interrupteur est dans HKLM.
     AllUsers,
 }
 
@@ -55,7 +55,8 @@ public static class Startup
         {
             using var root = RegistryKey.OpenBaseKey(hive, view);
             using var run = root.OpenSubKey(RunPath);
-            using var approved = root.OpenSubKey($@"{ApprovedPath}\{approvedKey}");
+            using var approvedRoot = ApprovedRoot(hive);
+            using var approved = approvedRoot.OpenSubKey($@"{ApprovedPath}\{approvedKey}");
             foreach (var name in run?.GetValueNames() ?? [])
             {
                 if (run!.GetValue(name) is not string command || command.Length == 0) continue;
@@ -74,8 +75,8 @@ public static class Startup
         foreach (var (folder, source, hive) in folders)
         {
             if (!Directory.Exists(folder)) continue;
-            using var root = RegistryKey.OpenBaseKey(hive, RegistryView.Default);
-            using var approved = root.OpenSubKey($@"{ApprovedPath}\StartupFolder");
+            using var approvedRoot = ApprovedRoot(hive);
+            using var approved = approvedRoot.OpenSubKey($@"{ApprovedPath}\StartupFolder");
             foreach (var file in Directory.EnumerateFiles(folder).Where(f => !Path.GetFileName(f).Equals("desktop.ini", StringComparison.OrdinalIgnoreCase)))
             {
                 var name = Path.GetFileName(file);
@@ -86,14 +87,20 @@ public static class Startup
         return entries;
     }
 
-    /// Active ou désactive un programme de l’utilisateur, comme le Gestionnaire des tâches.
+    /// Interrupteurs du Gestionnaire des tâches : toujours dans la vue 64 bits, même pour Run32.
+    [SupportedOSPlatform("windows")]
+    static RegistryKey ApprovedRoot(RegistryHive hive) => RegistryKey.OpenBaseKey(hive, RegistryView.Registry64);
+
+    /// Active ou désactive un programme, comme le Gestionnaire des tâches. Ceux de tous les utilisateurs
+    /// demandent les droits d’administrateur, qu’Épure obtient au lancement.
     /// Rien n’est supprimé : il reste dans la liste et se réactive d’un clic.
     public static bool SetEnabled(StartupEntry entry, bool enabled)
     {
-        if (entry.Source == StartupSource.AllUsers || !WinEnv.Current.CanModify || !OperatingSystem.IsWindows()) return false;
+        if (!WinEnv.Current.CanModify || !OperatingSystem.IsWindows()) return false;
         try
         {
-            using var key = Registry.CurrentUser.CreateSubKey($@"{ApprovedPath}\{entry.ApprovedKey}");
+            using var root = ApprovedRoot(entry.Source == StartupSource.AllUsers ? RegistryHive.LocalMachine : RegistryHive.CurrentUser);
+            using var key = root.CreateSubKey($@"{ApprovedPath}\{entry.ApprovedKey}");
             key.SetValue(entry.ValueName, ApprovalValue(enabled, DateTime.UtcNow), RegistryValueKind.Binary);
             return IsEnabled(key.GetValue(entry.ValueName) as byte[]) == enabled;
         }

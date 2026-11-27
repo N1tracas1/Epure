@@ -31,7 +31,7 @@ public sealed class HomeViewModel(MainViewModel main) : Observable
     public void ShowJunk() => Main.Go(Page.Junk);
     public void CleanJunk() => Main.RequestTrash(Page.Junk);
 
-    public List<ModuleViewModel> Cards => [.. new[] { Page.Junk, Page.LargeFiles, Page.Downloads, Page.Developer, Page.Duplicates, Page.Apps, Page.Orphans, Page.Startup, Page.Trash }.Select(p => Main.Modules[p])];
+    public List<ModuleViewModel> Cards => [.. new[] { Page.Junk, Page.System, Page.LargeFiles, Page.Downloads, Page.Developer, Page.Duplicates, Page.Apps, Page.Orphans, Page.Startup, Page.Trash }.Select(p => Main.Modules[p])];
     public void Open(ModuleViewModel module) => Main.Go(module.Page);
     public void OpenPerformance() => Main.Go(Page.Performance);
 }

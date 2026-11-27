@@ -31,6 +31,7 @@ static partial class Checks
             ("Noms d’apps", AppNames),
             ("Restes d’apps", Orphans),
             ("Dossiers laissés par une app", Leftovers),
+            ("Fichiers de Windows", SystemFiles),
             ("Lignes de commande", CommandLines),
             ("Démarrage", StartupValues),
             ("Corbeille", RecycleBinInfo),
@@ -143,6 +144,47 @@ static partial class Checks
             Equal(null, Apps.SafeInstallLocation(outside, env, []), "dossier hors de Program Files refusé");
             Equal(null, Apps.SafeInstallLocation(vlc with { InstallLocation = Path.Combine(env.ProgramFiles[0], "bin") }, env, []), "nom trop générique refusé");
             Equal(null, Apps.SafeInstallLocation(vlc with { InstallLocation = Path.Combine(env.ProgramFiles[0], "Lecteur") }, env, []), "dossier sans le nom de l’app refusé");
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    static void SystemFiles()
+    {
+        var root = Directory.CreateTempSubdirectory("epure-tests-").FullName;
+        var env = WinEnv.Fake(root);
+        try
+        {
+            void Make(string path, int daysOld = 3)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.WriteAllBytes(path, new byte[100]);
+                File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddDays(-daysOld));
+            }
+            Make(Path.Combine(WindowsFiles.Download(env), "kb1", "update.cab"));
+            Make(Path.Combine(WindowsFiles.OldWindowsFolders(env)[0], "explorer.exe"));
+            Make(Path.Combine(WindowsFiles.WindowsTemp(env), "old.tmp"));
+            Make(Path.Combine(WindowsFiles.WindowsTemp(env), "new.tmp"), daysOld: 0);
+            Make(Path.Combine(WindowsFiles.DumpLocations(env).Folders[0], "crash.dmp"));
+            Make(WindowsFiles.DumpLocations(env).Files[0]);
+            Make(WindowsFiles.HibernationFile(env));
+
+            var items = Scanner.Run(Page.System, env, new ScanOptions(), ScanProgress.None).Items.ToDictionary(i => i.Id);
+            Equal(5, items.Count, "éléments trouvés");
+            Is(items.Values.All(i => i.Kind == Page.System), "tous dans la rubrique");
+            Is(!items[WindowsFiles.OldWindows].Recommended && !items[WindowsFiles.Hibernation].Recommended, "ancien Windows et veille prolongée pas cochés");
+            Is(items[WindowsFiles.Updates].Recommended && items[WindowsFiles.Dumps].Recommended, "mises à jour et vidages cochés");
+            Equal(1, items[WindowsFiles.Temp].TrashPaths.Count(), "fichier temporaire du jour gardé");
+            Equal(200L, items[WindowsFiles.Dumps].Size, "vidages : dossier et MEMORY.DMP");
+
+            // La suppression ne suit pas un lien vers un autre dossier.
+            var outside = Path.Combine(root, "garder", "photo.jpg");
+            Make(outside);
+            var tree = Path.Combine(WindowsFiles.WindowsTemp(env), "dossier");
+            Make(Path.Combine(tree, "a", "b.tmp"));
+            Directory.CreateSymbolicLink(Path.Combine(tree, "lien"), Path.GetDirectoryName(outside)!);
+            WindowsFiles.Delete(tree);
+            Is(!Directory.Exists(tree), "dossier supprimé");
+            Is(File.Exists(outside), "cible du lien intacte");
         }
         finally { Directory.Delete(root, true); }
     }

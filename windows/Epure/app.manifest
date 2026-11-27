@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
   <assemblyIdentity version="1.0.0.0" name="Epure.Windows"/>
-  <!-- Épure tourne avec les droits de l’utilisateur : ce qui demande un administrateur est montré sans y toucher. -->
+  <!-- Épure demande les droits d’administrateur au lancement (fenêtre du Contrôle de compte d’utilisateur) :
+       il peut ainsi régler les programmes au démarrage de tous les utilisateurs, et les désinstalleurs
+       et outils de Windows qu’il ouvre n’ont plus à redemander l’autorisation. -->
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v2">
     <security>
       <requestedPrivileges xmlns="urn:schemas-microsoft-com:asm.v3">
-        <requestedExecutionLevel level="asInvoker" uiAccess="false" />
+        <requestedExecutionLevel level="requireAdministrator" uiAccess="false" />
       </requestedPrivileges>
     </security>
   </trustInfo>

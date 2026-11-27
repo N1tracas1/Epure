@@ -41,7 +41,7 @@ public sealed class MainViewModel : Observable
         Navigation =
         [
             Section(L.T("Mon PC")), Item(Page.Home), Item(Page.DiskMap), Item(Page.Performance), Item(Page.Security),
-            Section(L.T("Faire de la place")), Item(Page.Junk), Item(Page.LargeFiles), Item(Page.Duplicates), Item(Page.Downloads), Item(Page.Developer),
+            Section(L.T("Faire de la place")), Item(Page.Junk), Item(Page.System), Item(Page.LargeFiles), Item(Page.Duplicates), Item(Page.Downloads), Item(Page.Developer),
             Section(L.T("Applications")), Item(Page.Apps), Item(Page.Orphans), Item(Page.Startup),
             Section(L.T("Corbeille")), Item(Page.Trash),
         ];
@@ -56,6 +56,7 @@ public sealed class MainViewModel : Observable
         Page.Performance => Symbol.Gauge,
         Page.Security => Symbol.ShieldCheckmark,
         Page.Junk => Symbol.BroomSparkle,
+        Page.System => Symbol.WindowWrench,
         Page.LargeFiles => Symbol.Archive,
         Page.Duplicates => Symbol.DocumentCopy,
         Page.Downloads => Symbol.ArrowDownload,
@@ -226,6 +227,7 @@ public sealed class MainViewModel : Observable
         var selected = module.Selected;
         if (selected.Count == 0) return;
         if (page == Page.Apps) { RequestUninstall(module); return; }
+        if (page == Page.System) { RequestSystemClean(module); return; }
         var size = Format.Bytes(module.SelectedSize);
         var message = page == Page.Junk
             ? L.P(selected.Count, "{0} dossier de fichiers temporaires, {1}. Les apps le recréeront si besoin.", "{0} dossiers de fichiers temporaires, {1}. Les apps les recréeront si besoin.", size)
@@ -252,6 +254,35 @@ public sealed class MainViewModel : Observable
         Notice = failed.Count == 0
             ? new Notice(L.F("{0} mis à la corbeille. Vide-la pour récupérer l’espace.", Format.Bytes(freed)), false, L.T("Vider la corbeille"), RequestEmptyTrash)
             : new Notice(string.Join(" ", parts), true);
+    }
+
+    // MARK: Fichiers de Windows (sans corbeille)
+
+    void RequestSystemClean(ModuleViewModel module)
+    {
+        var selected = module.Selected;
+        var ids = selected.Select(i => i.Item.Id).ToHashSet();
+        var message = L.P(selected.Count, "{0} élément, {1}. Ces fichiers ne passent pas par la corbeille : ils seront supprimés définitivement.",
+            "{0} éléments, {1}. Ces fichiers ne passent pas par la corbeille : ils seront supprimés définitivement.", Format.Bytes(module.SelectedSize));
+        if (ids.Contains(WindowsFiles.OldWindows)) message += " " + L.T("Revenir à l’ancienne version de Windows ne sera plus possible.");
+        if (ids.Contains(WindowsFiles.Hibernation)) message += " " + L.T("La veille prolongée et le démarrage rapide seront désactivés.");
+        Pending = new Confirmation(L.T("Nettoyer les fichiers système ?"), message, L.T("Supprimer définitivement"), true, async () =>
+        {
+            await Work(() => CleanSystem(selected));
+            await Scan(Page.System);
+        });
+    }
+
+    async Task CleanSystem(List<ItemViewModel> selected)
+    {
+        if (!Env.CanModify) { Notice = PreviewNotice; return; }
+        var before = Env.DiskSpace()?.Free ?? 0;
+        await Task.Run(() => { foreach (var item in selected) WindowsFiles.Clean(item.Item); });
+        Disk = Env.DiskSpace();
+        // Ce que le disque a vraiment gagné : les fichiers encore utilisés par Windows restent en place.
+        var freed = Math.Max(0, (Disk?.Free ?? 0) - before);
+        Notice = freed > 0 ? new Notice(L.F("{0} libérés. Ce que Windows utilisait encore est resté en place.", Format.Bytes(freed)))
+            : new Notice(L.T("Rien n’a pu être libéré : Windows utilise encore ces fichiers. Réessaie après un redémarrage."), true);
     }
 
     static string Names(List<string> names) => string.Join(", ", names.Take(3)) + (names.Count > 3 ? "…" : "");
@@ -281,8 +312,8 @@ public sealed class MainViewModel : Observable
     {
         var selected = module.Selected;
         var related = selected.Sum(i => i.Related.Count(r => r.IsIncluded));
-        var message = L.P(selected.Count, "Le désinstalleur de l’app va s’ouvrir : suis ses étapes. Windows peut demander l’accord d’un administrateur.",
-            "Le désinstalleur de chaque app va s’ouvrir, l’un après l’autre : suis leurs étapes. Windows peut demander l’accord d’un administrateur.");
+        var message = L.P(selected.Count, "Le désinstalleur de l’app va s’ouvrir : suis ses étapes.",
+            "Le désinstalleur de chaque app va s’ouvrir, l’un après l’autre : suis leurs étapes.");
         if (related > 0) message += " " + L.P(related, "Ensuite, le fichier lié que tu as laissé coché part à la corbeille.", "Ensuite, les {0} fichiers liés que tu as laissés cochés partent à la corbeille.");
         var title = L.P(selected.Count, "Désinstaller {1} ?", "Désinstaller ces {0} applications ?", selected[0].Name);
         Pending = new Confirmation(title, message, L.T("Désinstaller"), true, () => Uninstall(module, selected));

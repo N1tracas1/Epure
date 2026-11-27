@@ -2,6 +2,7 @@
 
 Copie `publish/Epure.exe` sur le PC (clé USB, OneDrive…) et double-clique dessus. Rien à installer.
 Au premier lancement, SmartScreen bloque l’app (elle n’est pas signée) : « Informations complémentaires » → « Exécuter quand même ».
+Ensuite, à chaque lancement, Windows demande d’autoriser l’app à apporter des modifications (éditeur inconnu) : réponds « Oui ».
 
 Note ce qui cloche (capture d’écran + rubrique) : je corrige ensuite.
 
@@ -24,7 +25,10 @@ Note ce qui cloche (capture d’écran + rubrique) : je corrige ensuite.
 
 ## Faire de la place
 
-- [ ] Fichiers inutiles : les caches de navigateurs ouverts ne sont pas cochés. « Nettoyer les fichiers de Windows… » ouvre le Nettoyage de disque.
+- [ ] Fichiers inutiles : les caches de navigateurs ouverts ne sont pas cochés. Le lien « Fichiers système » mène à la nouvelle rubrique.
+- [ ] Fichiers système : les tailles ressemblent à celles du Nettoyage de disque de Windows (`cleanmgr`, « Nettoyer les fichiers système »). « Ancienne version de Windows » et « Veille prolongée » ne sont pas cochées.
+- [ ] Fichiers système : la confirmation est rouge et dit « supprimés définitivement ». Nettoyer « Mises à jour téléchargées » et « Fichiers temporaires de Windows » : le bandeau annonce la place libérée, la liste se met à jour, Windows Update marche toujours (Paramètres > Windows Update > Rechercher des mises à jour).
+- [ ] Fichiers système (seulement si tu n’en as plus besoin) : nettoyer la veille prolongée fait disparaître `C:\hiberfil.sys` ; `powercfg /h on` dans un terminal administrateur la remet.
 - [ ] Gros fichiers, Doublons : les tailles et dates sont plausibles ; « Afficher dans l’Explorateur » sélectionne le bon fichier.
 - [ ] Téléchargements : `essai-epure.zip` est proposé (archive déjà décompressée) → le mettre à la corbeille, confirmer, vérifier qu’il est dans la corbeille de Windows.
 - [ ] Développement : seulement si des outils (npm, NuGet…) sont installés.
@@ -35,6 +39,8 @@ Note ce qui cloche (capture d’écran + rubrique) : je corrige ensuite.
 - [ ] Désinstaller une petite app sans importance : son désinstalleur s’ouvre, Épure attend, puis met ses fichiers liés cochés à la corbeille. « Arrêter d’attendre » fonctionne si on ferme le désinstalleur.
 - [ ] Restes d’apps : rien n’est coché d’office ; aucun dossier d’une app encore installée.
 - [ ] Démarrage : désactiver puis réactiver un programme ; vérifier dans le Gestionnaire des tâches (onglet Applications de démarrage) que l’état suit.
+- [ ] Démarrage : même essai sur un programme « pour tous les utilisateurs » (il doit maintenant se désactiver aussi).
+- [ ] Désinstaller : le désinstalleur s’ouvre sans nouvelle demande d’autorisation de Windows.
 
 ## Corbeille
 
