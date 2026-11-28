@@ -40,6 +40,9 @@ Note ce qui cloche (capture d’écran + rubrique) : je corrige ensuite.
 - [ ] Restes d’apps : rien n’est coché d’office ; aucun dossier d’une app encore installée.
 - [ ] Démarrage : désactiver puis réactiver un programme ; vérifier dans le Gestionnaire des tâches (onglet Applications de démarrage) que l’état suit.
 - [ ] Démarrage : même essai sur un programme « pour tous les utilisateurs » (il doit maintenant se désactiver aussi).
+- [ ] Démarrage, liste « Tâches planifiées » : aucune tâche de Microsoft ; désactiver puis réactiver une tâche, vérifier dans le Planificateur de tâches. Une tâche de mise à jour (Google, Adobe…) demande confirmation avant d’être désactivée.
+- [ ] Démarrage, liste « Services » : aucun service de Windows, de pilote (Intel, Realtek, NVIDIA…) ni d’antivirus. Couper un service demande confirmation ; dans services.msc, il passe en « Manuel » (jamais « Désactivé ») et reste démarré. Le réactiver le remet exactement comme avant (« Automatique » ou « Automatique (début différé) »).
+- [ ] Démarrage, liste « Extensions » : les extensions de Chrome, Edge et Firefox, avec leur état. « Gérer… » ouvre le navigateur et un message dit de coller l’adresse : Ctrl+V dans la barre d’adresse mène à la page de l’extension.
 - [ ] Désinstaller : le désinstalleur s’ouvre sans nouvelle demande d’autorisation de Windows.
 
 ## Corbeille
@@ -51,6 +54,9 @@ Note ce qui cloche (capture d’écran + rubrique) : je corrige ensuite.
 
 - [ ] Carte du disque : les blocs s’ouvrent au clic, le fil d’Ariane permet de remonter.
 - [ ] Performances : la liste se met à jour toutes les 2 secondes ; « Quitter » ferme proprement une app (le Bloc-notes, par exemple).
+- [ ] Performances : Bloc-notes avec du texte non enregistré → « Quitter » fait apparaître sa question « Enregistrer ? » ; après 5 secondes, « Forcer l’arrêt » apparaît. Il demande confirmation (en rouge) puis arrête le Bloc-notes sans enregistrer.
+- [ ] Performances : une app qui reste près de l’horloge (Discord, Steam, Teams…) → « Quitter », puis « Forcer l’arrêt » l’arrête vraiment.
+- [ ] Performances : cocher « Inclure les services de Windows » — aucun bouton sur svchost, l’Explorateur, Windows Defender ou les autres processus de Windows.
 - [ ] Sécurité : les protections correspondent à Sécurité Windows ; « Activer… » ouvre le bon réglage.
 - [ ] Sécurité : « Analyse rapide » lance Microsoft Defender, « Arrêter » l’interrompt.
 - [ ] Programmes au démarrage : rien d’alarmant sur un PC sain (au plus des « à surveiller » que tu reconnais).

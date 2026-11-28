@@ -49,7 +49,11 @@
                   </StackPanel>
                   <TextBlock Grid.Column="1" Text="{Binding CpuText}" MinWidth="80" TextAlignment="Right" VerticalAlignment="Center" />
                   <TextBlock Grid.Column="2" Text="{Binding MemoryText}" MinWidth="100" TextAlignment="Right" VerticalAlignment="Center" />
-                  <Button Grid.Column="3" Content="{l:T 'Quitter'}" IsVisible="{Binding CanQuit}" Command="{Binding Quit}" Margin="16,0,0,0" />
+                  <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" Margin="16,0,0,0" MinWidth="120" HorizontalAlignment="Right">
+                    <Button Content="{l:T 'Quitter'}" IsVisible="{Binding CanQuit}" Command="{Binding Quit}" HorizontalAlignment="Right" />
+                    <TextBlock Text="{l:T 'Fermeture…'}" IsVisible="{Binding IsClosing}" Classes="secondary" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    <Button Classes="danger" Content="{l:T 'Forcer l’arrêt'}" IsVisible="{Binding CanForce}" Command="{Binding Force}" HorizontalAlignment="Right" />
+                  </StackPanel>
                 </Grid>
               </Border>
             </DataTemplate>

@@ -29,13 +29,15 @@ public sealed class ModuleViewModel(Page page, MainViewModel main) : Observable
 
     /// Analyse de cette rubrique en cours (ou de l’accueil, qui la remplit).
     public bool IsScanning => Main.ScanningPage == Page || (Main.ScanningPage == Page.Home && Pages.HomeScan.Contains(Page));
-    public bool ShowList => !IsScanning && results is { Count: > 0 };
-    public bool ShowEmpty => !IsScanning && results is { Count: 0 };
+    public bool ShowList => !IsScanning && Items.Count > 0;
+    public bool ShowEmpty => !IsScanning && results is not null && Items.Count == 0;
+    /// Le filtre du démarrage ne garde rien, alors que la rubrique a des éléments.
+    bool FilteredOut => results is { Count: > 0 };
     public bool ShowPlaceholder => !IsScanning && results is null;
     public bool ShowActionBar => ShowList && Page != Page.Startup;
 
-    public string EmptyTitle => notes.Count == 0 ? L.T("Rien à nettoyer ici") : L.T("Rien trouvé dans ce qu’Épure a pu lire");
-    public string EmptyText => notes.Count == 0 ? Page.EmptyMessage() : L.T("Une partie du disque n’a pas pu être analysée (voir l’avertissement ci-dessus).");
+    public string EmptyTitle => FilteredOut ? L.T("Rien dans cette catégorie") : notes.Count == 0 ? L.T("Rien à nettoyer ici") : L.T("Rien trouvé dans ce qu’Épure a pu lire");
+    public string EmptyText => FilteredOut ? L.T("Choisis « Tout » pour voir le reste.") : notes.Count == 0 ? Page.EmptyMessage() : L.T("Une partie du disque n’a pas pu être analysée (voir l’avertissement ci-dessus).");
     public string PlaceholderText => Main.IsScanning ? L.T("Une autre analyse est en cours. Patiente quelques instants.") : L.T("Lance l’analyse pour voir ce qui peut être nettoyé.");
 
     /// Liste triée selon le choix de l’utilisateur ; le démarrage garde son ordre (les tiens d’abord).
@@ -44,7 +46,7 @@ public sealed class ModuleViewModel(Page page, MainViewModel main) : Observable
         get
         {
             if (results is null) return [];
-            if (Page == Page.Startup) return results;
+            if (Page == Page.Startup) return category == 0 ? results : [.. results.Where(i => i.Category == category)];
             return Main.Sort switch
             {
                 SortOrder.Name => [.. results.OrderBy(i => i.Item.Name, StringComparer.Create(L.Culture, CompareOptions.IgnoreCase | CompareOptions.NumericOrdering))],
@@ -129,6 +131,18 @@ public sealed class ModuleViewModel(Page page, MainViewModel main) : Observable
 
     public bool ShowSort => Page != Page.Startup;
 
+    // Démarrage : filtre par sorte (programmes, tâches, services, extensions).
+    /// Libellés fixes : s’ils changeaient avec les résultats, la liste déroulante perdrait sa sélection.
+    public List<string> CategoryOptions { get; } = [L.T("Tout"), L.T("Programmes"), L.T("Tâches planifiées"), L.T("Services"), L.T("Extensions")];
+    int category;
+    public bool ShowCategories => Page == Page.Startup && results is { Count: > 0 };
+
+    public int CategoryIndex
+    {
+        get => category;
+        set { if (value >= 0 && value < CategoryOptions.Count && Set(ref category, value)) RaiseAll(); }
+    }
+
     /// Message d’information propre à la rubrique, avec un bouton vers l’outil de Windows qui va plus loin.
     public string? InfoText => Page switch
     {
@@ -170,7 +184,7 @@ public sealed class ModuleViewModel(Page page, MainViewModel main) : Observable
                 Page.LargeFiles => L.P(Count, "{0} fichier · {1}", "{0} fichiers · {1}", size),
                 Page.Duplicates => L.P(Count, "{0} copie · {1}", "{0} copies · {1}", size),
                 Page.Apps => L.P(Count, "{0} app installée", "{0} apps installées"),
-                Page.Startup => L.P(Count, "{0} programme au démarrage", "{0} programmes au démarrage"),
+                Page.Startup => L.P(Count, "{0} élément au démarrage", "{0} éléments au démarrage"),
                 Page.Trash => L.F("{0} dans la corbeille", size),
                 _ => L.F("{0} à vérifier", size),
             };
@@ -191,7 +205,7 @@ public sealed class ItemViewModel : Observable
         Owner = owner;
         selected = item.Recommended;
         Related = [.. item.Related.Select(f => new RelatedViewModel(f, this))];
-        startupEnabled = item.Startup?.Enabled ?? false;
+        startupEnabled = item.Startup?.Enabled ?? item.ScheduledTask?.Enabled ?? item.Service?.StartsWithWindows ?? item.Extension?.Enabled ?? false;
     }
 
     public ScanItem Item { get; }
@@ -247,7 +261,9 @@ public sealed class ItemViewModel : Observable
     }
 
     // Démarrage : interrupteur réversible, comme dans le Gestionnaire des tâches.
-    public bool IsStartup => Item.Startup is not null;
+    public bool IsStartup => Item.Startup is not null || Item.ScheduledTask is not null || Item.Service is not null;
+    /// 1 programme, 2 tâche planifiée, 3 service, 4 extension (l’ordre du filtre de la rubrique).
+    public int Category => Item.ScheduledTask is not null ? 2 : Item.Service is not null ? 3 : Item.Extension is not null ? 4 : 1;
 
     bool startupEnabled;
     public bool StartupEnabled
@@ -263,6 +279,20 @@ public sealed class ItemViewModel : Observable
     }
 
     public string StartupText => startupEnabled ? L.T("Activé") : L.T("Désactivé");
+
+    /// Après une confirmation : l’interrupteur suit ce que Windows a vraiment appliqué.
+    public void SetStartupEnabled(bool value)
+    {
+        startupEnabled = value;
+        Raise(nameof(StartupEnabled));
+        Raise(nameof(StartupText));
+    }
+
+    // Extension : Épure ne touche pas aux fichiers du navigateur, il ouvre sa page des extensions.
+    public bool IsExtension => Item.Extension is not null;
+    public string ExtensionText => Item.Extension?.Enabled == true ? L.T("Activée") : L.T("Désactivée");
+    public bool CanManage => Item.Extension is { Policy: false };
+    public Task Manage() => Owner.Main.ManageExtension(Item.Extension!);
 }
 
 public sealed class RelatedViewModel(RelatedFile file, ItemViewModel owner) : Observable

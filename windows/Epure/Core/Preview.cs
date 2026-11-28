@@ -29,6 +29,19 @@ public static class Preview
         new("SecurityHealth", Path.Combine(env.WindowsDir, "System32", "SecurityHealthSystray.exe"), Path.Combine(env.WindowsDir, "System32", "SecurityHealthSystray.exe"), StartupSource.AllUsers, true, "Run", "SecurityHealth"),
     ];
 
+    public static List<StartupTask> Tasks(WinEnv env) =>
+    [
+        new(@"\GoogleUpdateTaskMachineUA", "GoogleUpdateTaskMachineUA", Path.Combine(env.ProgramFiles[1], "Google", "Update", "GoogleUpdate.exe"), TaskStart.Logon, true, true),
+        new(@"\Adobe Acrobat Update Task", "Adobe Acrobat Update Task", Path.Combine(env.ProgramFiles[1], "Common Files", "Adobe", "ARM", "1.0", "AdobeARM.exe"), TaskStart.Logon, true, true),
+        new(@"\CCleaner\CCleanerSkipUAC", "CCleanerSkipUAC", Path.Combine(env.ProgramFiles[0], "CCleaner", "CCleaner64.exe"), TaskStart.Boot, false, false),
+    ];
+
+    public static List<ServiceEntry> Services(WinEnv env) =>
+    [
+        new("AdobeARMservice", "Adobe Acrobat Update Service", Path.Combine(env.ProgramFiles[1], "Common Files", "Adobe", "ARM", "1.0", "armsvc.exe"), ServiceStart.Auto, true, false),
+        new("Steam Client Service", "Steam Client Service", Path.Combine(env.ProgramFiles[1], "Common Files", "Steam", "steamservice.exe"), ServiceStart.Manual, false, true),
+    ];
+
     /// Antivirus actif et à jour, chiffrement désactivé : une protection à activer.
     public static List<Protection> Protections() => Security.Build(
         new Security.SystemState([new("Microsoft Defender Antivirus", 0x061100)], [], 2, DateTime.Today.AddDays(-9)),
@@ -101,6 +114,28 @@ public static class Preview
         Make(At(env.Local, @"Ubisoft Game Launcher\cache\assets.bin"), 260 * Mo, 300);
         Make(At(env.Temp, @"svchost32.exe"), 1 * Mo, 12);
         Make(At(env.WindowsDir, @"System32\SecurityHealthSystray.exe"), 1 * Mo, 300);
+
+        // Extensions de navigateur : Chrome (nom traduit par _locales, une désactivée, une intégrée ignorée) et Firefox
+        byte[] Json(string text) => Encoding.UTF8.GetBytes(text);
+        var chrome = At(env.Local, @"Google\Chrome\User Data");
+        Make(Path.Combine(chrome, "Local State"), 0, 1, Json("""{"profile":{"info_cache":{"Default":{"name":"Personne 1"}}}}"""));
+        Make(Path.Combine(chrome, "Default", "Secure Preferences"), 0, 1, Json("""
+            {"extensions":{"settings":{
+              "cjpalhdlnbpafiamejdnhcphjbkeiagm":{"path":"cjpalhdlnbpafiamejdnhcphjbkeiagm\\1.62.0_0","location":1,"disable_reasons":[],"manifest":{"name":"uBlock Origin"}},
+              "aohghmighlieiainnegkcijnfilokake":{"path":"aohghmighlieiainnegkcijnfilokake\\0.10_0","location":1,"disable_reasons":[1],"manifest":{"name":"__MSG_appName__","default_locale":"en"}},
+              "nmmhkkegccagdldgiimedpiccmgmieda":{"path":"nmmhkkegccagdldgiimedpiccmgmieda\\1.0.0.6_0","location":10,"manifest":{"name":"Chrome Web Store Payments"}}
+            }}}
+            """));
+        Make(Path.Combine(chrome, "Default", "Extensions", "aohghmighlieiainnegkcijnfilokake", "0.10_0", "_locales", "en", "messages.json"), 0, 30,
+            Json("""{"appName":{"message":"Google Docs"}}"""));
+        var firefox = At(env.Roaming, @"Mozilla\Firefox");
+        Make(Path.Combine(firefox, "profiles.ini"), 0, 30, Json("[General]\nStartWithLastProfile=1\n\n[Profile0]\nName=default-release\nIsRelative=1\nPath=Profiles/x7k2.default-release\n"));
+        Make(Path.Combine(firefox, "Profiles", "x7k2.default-release", "extensions.json"), 0, 1, Json("""
+            {"addons":[
+              {"id":"{446900e4-71c2-419f-a6a7-df9c091e268b}","type":"extension","location":"app-profile","active":true,"defaultLocale":{"name":"Bitwarden"}},
+              {"id":"formautofill@mozilla.org","type":"extension","location":"app-builtin","active":true,"defaultLocale":{"name":"Form Autofill"}}
+            ]}
+            """));
 
         // Corbeille : un document jeté il y a deux jours
         var bin = Path.Combine(env.Drives[0], "$Recycle.Bin", Sid);

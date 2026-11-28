@@ -217,7 +217,7 @@ public sealed class MainViewModel : Observable
         action?.Invoke();
     }
 
-    Notice PreviewNotice => new(L.T("Aperçu : rien n’a été modifié sur cet ordinateur. Épure n’agit que sous Windows."));
+    internal Notice PreviewNotice => new(L.T("Aperçu : rien n’a été modifié sur cet ordinateur. Épure n’agit que sous Windows."));
 
     // MARK: Mise à la corbeille
 
@@ -413,35 +413,69 @@ public sealed class MainViewModel : Observable
 
     // MARK: Démarrage
 
-    /// Active ou désactive un programme. Renvoie faux (et prévient) si Windows a refusé.
+    /// Interrupteur du démarrage. Renvoie faux si rien n’a changé (refus de Windows, ou confirmation demandée :
+    /// l’interrupteur bascule alors à la confirmation).
     public bool SetStartup(ItemViewModel item, bool enabled)
     {
-        if (item.Item.Startup is not { } entry) return false;
-        if (!Env.CanModify) { Notice = PreviewNotice; return true; }
-        if (Startup.SetEnabled(entry, enabled))
+        var name = item.Name;
+        switch (item.Item)
         {
-            Notice = new Notice(enabled ? L.F("{0} se lancera de nouveau à l’ouverture de session.", item.Name) : L.F("{0} ne se lancera plus à l’ouverture de session. Il reste installé.", item.Name));
-            return true;
+            case { Startup: { } entry }:
+                if (!Env.CanModify) { Notice = PreviewNotice; return true; }
+                if (!Startup.SetEnabled(entry, enabled)) break;
+                Notice = new Notice(enabled ? L.F("{0} se lancera de nouveau à l’ouverture de session.", name) : L.F("{0} ne se lancera plus à l’ouverture de session. Il reste installé.", name));
+                return true;
+
+            case { ScheduledTask: { } task }:
+                bool ApplyTask()
+                {
+                    if (!Env.CanModify) { Notice = PreviewNotice; return true; }
+                    if (!StartupTasks.SetEnabled(task.Path, enabled)) { Refused(name); return false; }
+                    Notice = new Notice(enabled ? L.F("{0} se lancera de nouveau.", name) : L.F("{0} ne se lancera plus. La tâche reste dans le Planificateur de tâches.", name));
+                    return true;
+                }
+                if (enabled || !task.IsUpdater) return ApplyTask();
+                Pending = new Confirmation(L.F("Désactiver {0} ?", name),
+                    L.T("Cette tâche installe les mises à jour de l’app, dont ses correctifs de sécurité. Sans elle, pense à mettre l’app à jour toi-même."),
+                    L.T("Désactiver quand même"), false, () => { if (ApplyTask()) item.SetStartupEnabled(false); return Task.CompletedTask; });
+                return false;
+
+            case { Service: { } service }:
+                bool ApplyService()
+                {
+                    if (!Env.CanModify) { Notice = PreviewNotice; return true; }
+                    if (!(enabled ? Services.Restore(service.Name) : Services.SetManual(service.Name))) { Refused(name); return false; }
+                    Notice = new Notice(enabled ? L.F("{0} démarrera de nouveau avec Windows.", name) : L.F("{0} ne démarrera plus avec Windows, à partir du prochain démarrage.", name));
+                    return true;
+                }
+                if (enabled) return ApplyService();
+                Pending = new Confirmation(L.F("Ne plus démarrer {0} avec Windows ?", name),
+                    L.T("Le service passe en démarrage manuel : il n’est pas arrêté maintenant, et l’app qui en a besoin pourra toujours le lancer. Tu pourras revenir en arrière ici."),
+                    L.T("Passer en manuel"), false, () => { if (ApplyService()) item.SetStartupEnabled(false); return Task.CompletedTask; });
+                return false;
         }
-        Notice = new Notice(L.F("Windows n’a pas laissé modifier {0}.", item.Name), true);
+        Refused(name);
         return false;
     }
 
-    // MARK: Fermer une app (Performances)
+    void Refused(string name) => Notice = new Notice(L.F("Windows n’a pas laissé modifier {0}.", name), true);
 
-    public void RequestQuit(AppUsage usage)
+    /// Les navigateurs n’ouvrent pas leurs pages internes depuis un autre programme : l’adresse est copiée,
+    /// il reste à la coller.
+    public async Task ManageExtension(BrowserExtension extension)
     {
-        if (usage.QuitId is not { } id) return;
-        Pending = new Confirmation(L.F("Quitter {0} ?", usage.Name),
-            L.F("{0} va se fermer normalement. S’il y a un document non enregistré, l’app te demandera quoi faire.", usage.Name),
-            L.T("Quitter"), false, () =>
-            {
-                Notice = !Env.CanModify ? PreviewNotice
-                    : SystemMonitor.Quit(id) ? new Notice(L.F("Demande de fermeture envoyée à {0}.", usage.Name))
-                    : new Notice(L.F("{0} n’a pas pu être quittée.", usage.Name), true);
-                return Task.CompletedTask;
-            });
+        if (!Env.CanModify) { Notice = PreviewNotice; return; }
+        var copied = false;
+        try { if (Clipboard is { } clipboard) { await clipboard(extension.ManagePage); copied = true; } }
+        catch (Exception) { } // presse-papiers occupé par une autre app : l’adresse est affichée à la place
+        var opened = BrowserExtensions.Open(extension);
+        Notice = new Notice(!copied ? L.F("Pour gérer l’extension, ouvre {0} et tape {1} dans sa barre d’adresse.", extension.Browser, extension.ManagePage)
+            : opened ? L.F("Adresse copiée : colle-la (Ctrl+V) dans la barre d’adresse de {0} pour gérer l’extension.", extension.Browser)
+            : L.F("Adresse copiée : ouvre {0}, puis colle-la (Ctrl+V) dans sa barre d’adresse pour gérer l’extension.", extension.Browser));
     }
+
+    /// Fourni par la fenêtre : copie un texte dans le presse-papiers.
+    public Func<string, Task>? Clipboard { get; set; }
 
     // MARK: Langue
 

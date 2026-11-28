@@ -5,8 +5,8 @@ using System.Runtime.Versioning;
 namespace Epure.Core;
 
 /// Consommation d’un programme, toutes ses instances regroupées (Chrome et ses dizaines de processus).
-/// `QuitId` : processus à fenêtre que l’on peut fermer poliment, comme en cliquant sur sa croix.
-public sealed record AppUsage(string Key, string Name, double Cpu, long Memory, int Processes, bool IsSystem, int? QuitId);
+/// `Ids` : ses processus. `CanEnd` : aucun n’est critique, protégé ou indispensable à Windows.
+public sealed record AppUsage(string Key, string Name, double Cpu, long Memory, int Processes, bool IsSystem, int[] Ids, bool CanEnd);
 
 public sealed record UsageSnapshot(double Cpu, long MemoryUsed, long MemoryTotal, int MemoryLoad, List<AppUsage>? Apps)
 {
@@ -20,6 +20,9 @@ public sealed class SystemMonitor
     (DateTime Date, Dictionary<int, TimeSpan> Times)? previousTimes;
     /// Processus protégés (antivirus, système) dont Windows refuse le temps processeur : inutile de redemander.
     readonly HashSet<int> denied = [];
+    /// Verdict de `EndTask.CanEnd` par processus, repéré aussi par son heure de lancement : un numéro réattribué
+    /// à un autre programme n’hérite pas du verdict.
+    readonly Dictionary<(int Id, DateTime Start), bool> endable = [];
     readonly Dictionary<string, string> displayNames = new(StringComparer.OrdinalIgnoreCase);
     readonly Random preview = new(7);
 
@@ -61,7 +64,7 @@ public sealed class SystemMonitor
         var own = Environment.ProcessId;
         var times = new Dictionary<int, TimeSpan>();
         var elapsed = previousTimes is { } p ? (now - p.Date).TotalSeconds : 0;
-        var groups = new Dictionary<string, (string Name, double Cpu, long Memory, int Count, bool System, int? Quit)>(StringComparer.OrdinalIgnoreCase);
+        var groups = new Dictionary<string, (string Name, double Cpu, long Memory, List<int> Ids, bool System, bool CanEnd)>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var process in Process.GetProcesses())
         {
@@ -85,18 +88,31 @@ public sealed class SystemMonitor
                     var key = process.ProcessName;
                     var hasWindow = OperatingSystem.IsWindows() && process.MainWindowHandle != IntPtr.Zero;
                     var system = OperatingSystem.IsWindows() && process.SessionId == 0;
-                    var group = groups.GetValueOrDefault(key, (DisplayName(process, hasWindow), 0, 0, 0, system, null));
+                    var group = groups.GetValueOrDefault(key, (DisplayName(process, hasWindow), 0, 0, [], system, true));
                     group.Cpu += cpu;
                     group.Memory += process.WorkingSet64;
-                    group.Count++;
-                    if (hasWindow && process.Id != own) group.Quit ??= process.Id;
+                    group.Ids.Add(process.Id);
+                    group.CanEnd &= CanEnd(process, system, own);
                     groups[key] = group;
                 }
                 catch (InvalidOperationException) { } // processus terminé pendant la lecture
             }
         }
         previousTimes = (now, times);
-        return [.. groups.Select(g => new AppUsage(g.Key, g.Value.Name, g.Value.Cpu, g.Value.Memory, g.Value.Count, g.Value.System, g.Value.Quit))];
+        var alive = groups.Values.SelectMany(g => g.Ids).ToHashSet();
+        foreach (var gone in endable.Keys.Where(k => !alive.Contains(k.Id)).ToList()) endable.Remove(gone);
+        denied.IntersectWith(alive);
+        return [.. groups.Select(g => new AppUsage(g.Key, g.Value.Name, g.Value.Cpu, g.Value.Memory, g.Value.Ids.Count, g.Value.System, [.. g.Value.Ids], g.Value.CanEnd))];
+    }
+
+    bool CanEnd(Process process, bool system, int own)
+    {
+        if (!OperatingSystem.IsWindows()) return !system && process.Id != own; // aperçu sur Mac
+        DateTime start;
+        try { start = process.StartTime; }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { return false; } // illisible : jamais proposé
+        if (!endable.TryGetValue((process.Id, start), out var verdict)) endable[(process.Id, start)] = verdict = EndTask.CanEnd(process);
+        return verdict;
     }
 
     /// « Google Chrome » plutôt que « chrome » : description du programme, lue une fois pour les apps à fenêtre.
@@ -113,17 +129,6 @@ public sealed class SystemMonitor
         return name;
     }
 
-    /// Ferme la fenêtre principale : l’app peut demander d’enregistrer, rien n’est tué de force.
-    public static bool Quit(int id)
-    {
-        if (id == Environment.ProcessId) return false;
-        try
-        {
-            using var process = Process.GetProcessById(id);
-            return process.CloseMainWindow();
-        }
-        catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { return false; }
-    }
 
     [SupportedOSPlatform("windows")]
     static class Native

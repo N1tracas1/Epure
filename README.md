@@ -83,6 +83,8 @@ Règles de sécurité : rien n’est supprimé sans sélection et confirmation ;
 
 Dans `windows/` : la même app pour Windows 10 et 11, en C# avec Avalonia (.NET 10). Mêmes rubriques, sauf Boîte mail ; l’antivirus est Microsoft Defender, les programmes au démarrage remplacent les éléments d’ouverture. Tout passe par la corbeille de Windows, après confirmation.
 
+Propre à Windows : **Fichiers système** (mises à jour téléchargées, ancienne version de Windows, vidages mémoire, veille prolongée, supprimés définitivement après confirmation) ; dans **Performances**, une fin de tâche en deux temps (« Quitter » ferme les fenêtres comme la croix, puis « Forcer l’arrêt », confirmé à part, si l’app ne répond pas ; jamais sur un processus de Windows, critique ou protégé) ; dans **Démarrage**, en plus des programmes, les tâches planifiées (hors Microsoft, désactivées sans être supprimées), les services d’autres éditeurs (passés en démarrage manuel, jamais désactivés, et remis exactement comme avant) et les extensions des navigateurs (lecture seule : « Gérer… » ouvre le navigateur, l’adresse de la page de l’extension est copiée).
+
 ```sh
 cd ~/Epure/windows
 dotnet run --project Epure          # aperçu sur Mac, sur un faux PC rempli d’exemples (rien n’est modifié)

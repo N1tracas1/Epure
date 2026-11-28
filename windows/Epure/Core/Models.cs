@@ -49,7 +49,7 @@ public static class Pages
         Page.Developer => L.T("Caches des gestionnaires de paquets (npm, NuGet, Gradle, Cargo, pip…), recréés automatiquement. Les bibliothèques Maven et les dossiers node_modules ne sont pas cochés : vérifie avant de les jeter."),
         Page.Apps => L.T("Désinstalle une app avec son propre désinstalleur, puis met à la corbeille ce qu’elle a laissé dans tes dossiers (réglages, caches). Les composants de Windows ne sont pas proposés."),
         Page.Orphans => L.T("Dossiers de données laissés par des apps qui ne sont plus sur ton PC. Rien n’est coché : vérifie chaque dossier, surtout s’il porte le nom d’un éditeur."),
-        Page.Startup => L.T("Apps et petits programmes lancés à l’ouverture de session. Désactiver ceux que tu n’utilises plus accélère le démarrage ; tu peux les réactiver à tout moment."),
+        Page.Startup => L.T("Ce qui se lance avec ton PC : apps, tâches planifiées, services et extensions de navigateur, hors ceux de Windows. Désactiver ce que tu n’utilises plus accélère le démarrage ; tout se réactive d’un clic."),
         _ => L.T("Ce que tu as déjà jeté. Vider la corbeille libère l’espace pour de bon."),
     };
 
@@ -79,7 +79,7 @@ public static class Pages
         Page.Developer => L.T("Aucun fichier de développement à nettoyer."),
         Page.Apps => L.T("Aucune application trouvée."),
         Page.Orphans => L.T("Aucun reste d’app supprimée."),
-        Page.Startup => L.T("Aucun programme ne se lance à l’ouverture de session."),
+        Page.Startup => L.T("Rien ne se lance avec ton PC en dehors de Windows."),
         Page.Trash => L.T("La corbeille est vide."),
         _ => "",
     };
@@ -113,6 +113,9 @@ public sealed class ScanItem
     /// (le contenu du dossier temporaire, les caches d’un navigateur…).
     public List<string>? Contents { get; init; }
     public StartupEntry? Startup { get; init; }
+    public StartupTask? ScheduledTask { get; init; }
+    public ServiceEntry? Service { get; init; }
+    public BrowserExtension? Extension { get; init; }
     public InstalledApp? App { get; init; }
     public RecycledItem? Recycled { get; init; }
 

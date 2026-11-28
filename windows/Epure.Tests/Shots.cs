@@ -58,6 +58,18 @@ static class Shots
             Save($"{index++:00}-confirmation-{page}");
             main.CancelPending();
         }
+
+        // Démarrage : confirmation avant de passer un service en manuel.
+        main.Go(Page.Startup);
+        main.Modules[Page.Startup].Items.First(i => i.Item.Service is { StartsWithWindows: true }).StartupEnabled = false;
+        Save($"{index++:00}-confirmation-service");
+        main.CancelPending();
+
+        // Performances : confirmation de l’arrêt forcé.
+        main.Go(Page.Performance);
+        main.Performance.Rows.First(r => r.CanQuit).Force();
+        Save($"{index++:00}-confirmation-forcer");
+        main.CancelPending();
     }
 
     /// Fait tourner la boucle de l’interface jusqu’à ce que la condition soit vraie (ou le délai écoulé).

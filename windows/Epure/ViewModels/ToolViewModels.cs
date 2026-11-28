@@ -38,14 +38,21 @@ public sealed class HomeViewModel(MainViewModel main) : Observable
 
 // MARK: Performances
 
-public sealed class UsageRow(AppUsage usage, MainViewModel main)
+public enum EndState { Closing, Stuck }
+
+public sealed class UsageRow(AppUsage usage, EndState? state, PerformanceViewModel owner)
 {
     public string Name => usage.Name;
     public string CpuText => L.F("{0:0.0} %", usage.Cpu * 100);
     public string MemoryText => Format.Bytes(usage.Memory);
     public string ProcessesText => usage.Processes == 1 ? L.T("un processus") : L.F("{0} processus", usage.Processes);
-    public bool CanQuit => usage.QuitId is not null;
-    public void Quit() => main.RequestQuit(usage);
+    /// Reste proposé après un échec : l’utilisateur a pu annuler la question « Enregistrer ? » de l’app.
+    public bool CanQuit => usage.CanEnd && state != EndState.Closing;
+    public bool IsClosing => state == EndState.Closing;
+    /// Proposé seulement après une demande de fermeture restée sans effet.
+    public bool CanForce => usage.CanEnd && state == EndState.Stuck;
+    public void Quit() => owner.RequestQuit(usage);
+    public void Force() => owner.RequestForce(usage);
 }
 
 public sealed class PerformanceViewModel : Observable
@@ -82,7 +89,11 @@ public sealed class PerformanceViewModel : Observable
         sampling = false;
         CpuHistory = [.. CpuHistory.TakeLast(HistoryLength - 1), snapshot.Cpu * 100];
         MemoryHistory = [.. MemoryHistory.TakeLast(HistoryLength - 1), snapshot.MemoryFraction * 100];
-        if (snapshot.Apps is { } apps) usages = apps;
+        if (snapshot.Apps is { } apps)
+        {
+            usages = apps;
+            foreach (var key in ending.Keys.Where(k => !apps.Any(a => a.Key.Equals(k, StringComparison.OrdinalIgnoreCase))).ToList()) ending.Remove(key);
+        }
         RaiseAll();
     }
 
@@ -116,8 +127,89 @@ public sealed class PerformanceViewModel : Observable
     [
         .. usages.Where(u => showSystem || !u.IsSystem)
             .OrderByDescending(u => byMemory ? u.Memory : u.Cpu)
-            .Take(30).Select(u => new UsageRow(u, main)),
+            .Take(30).Select(u => new UsageRow(u, ending.TryGetValue(u.Key, out var state) ? state : null, this)),
     ];
+
+    // Fin de tâche : d’abord fermer comme avec la croix, forcer seulement si l’app ne répond pas.
+    readonly Dictionary<string, EndState> ending = new(StringComparer.OrdinalIgnoreCase);
+
+    void SetState(string key, EndState? state)
+    {
+        if (state is { } s) ending[key] = s;
+        else ending.Remove(key);
+        Raise(nameof(Rows));
+    }
+
+    public void RequestQuit(AppUsage usage) => main.Pending = new Confirmation(L.F("Quitter {0} ?", usage.Name),
+        L.F("{0} va se fermer normalement. S’il y a un document non enregistré, l’app te demandera quoi faire.", usage.Name),
+        L.T("Quitter"), false, () => Quit(usage));
+
+    async Task Quit(AppUsage usage)
+    {
+        if (!OperatingSystem.IsWindows() || !main.Env.CanModify) { main.Notice = main.PreviewNotice; return; }
+        var group = Open(usage);
+        try
+        {
+            if (group.Count == 0) { main.Notice = new Notice(L.F("{0} est fermée.", usage.Name)); return; }
+            if (!group.All(EndTask.CanEnd)) { main.Notice = new Notice(L.F("Windows protège {0} : Épure ne peut pas l’arrêter.", usage.Name), true); return; }
+            SetState(usage.Key, EndState.Closing);
+            var result = EndTask.RequestClose(group);
+            if (result != EndTask.CloseResult.NoWindow && await EndTask.WaitGone(group, TimeSpan.FromSeconds(5)))
+            {
+                SetState(usage.Key, null);
+                main.Notice = new Notice(L.F("{0} est fermée.", usage.Name));
+                return;
+            }
+            SetState(usage.Key, EndState.Stuck);
+            main.Notice = new Notice(result switch
+            {
+                EndTask.CloseResult.NoWindow => L.F("{0} n’a pas de fenêtre à fermer. Tu peux forcer son arrêt.", usage.Name),
+                EndTask.CloseResult.WaitingForUser => L.F("{0} attend une réponse dans sa fenêtre. Réponds-y, ou force son arrêt.", usage.Name),
+                _ => L.F("{0} est toujours ouverte : elle continue peut-être en arrière-plan, près de l’horloge. Tu peux forcer son arrêt.", usage.Name),
+            });
+        }
+        finally { foreach (var process in group) process.Dispose(); }
+    }
+
+    public void RequestForce(AppUsage usage) => main.Pending = new Confirmation(L.F("Forcer l’arrêt de {0} ?", usage.Name),
+        L.F("{0} va s’arrêter immédiatement, sans pouvoir enregistrer : ce qui n’est pas enregistré sera perdu.", usage.Name),
+        L.T("Forcer l’arrêt"), true, () => Force(usage));
+
+    async Task Force(AppUsage usage)
+    {
+        if (!OperatingSystem.IsWindows() || !main.Env.CanModify) { main.Notice = main.PreviewNotice; return; }
+        var group = Open(usage);
+        try
+        {
+            var refused = EndTask.Force(group);
+            if (await EndTask.WaitGone(group, TimeSpan.FromSeconds(2)))
+            {
+                SetState(usage.Key, null);
+                main.Notice = new Notice(L.F("{0} est arrêtée.", usage.Name));
+            }
+            else main.Notice = new Notice(refused > 0 ? L.F("Windows protège {0} : Épure ne peut pas l’arrêter.", usage.Name)
+                : L.F("{0} ne s’est pas encore arrêtée. Réessaie dans un instant.", usage.Name), true);
+        }
+        finally { foreach (var process in group) process.Dispose(); }
+    }
+
+    /// Les processus mesurés il y a deux secondes, s’ils portent toujours le même nom : un numéro libéré peut avoir été réattribué.
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    static List<System.Diagnostics.Process> Open(AppUsage usage)
+    {
+        var group = new List<System.Diagnostics.Process>();
+        foreach (var id in usage.Ids)
+        {
+            try
+            {
+                var process = System.Diagnostics.Process.GetProcessById(id);
+                if (process.ProcessName.Equals(usage.Key, StringComparison.OrdinalIgnoreCase)) group.Add(process);
+                else process.Dispose();
+            }
+            catch (Exception e) when (e is ArgumentException or InvalidOperationException) { } // déjà terminé
+        }
+        return group;
+    }
 }
 
 // MARK: Sécurité

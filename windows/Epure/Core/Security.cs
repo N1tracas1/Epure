@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using Microsoft.Win32;
 
@@ -21,6 +23,10 @@ public sealed record DefenderResult(DefenderOutcome Outcome, string Message);
 
 public static class Security
 {
+    /// Organisation (O=) d’un nom de certificat : « Advanced Micro Devices, Inc. ».
+    public static string? OrganizationOf(X500DistinguishedName subject) =>
+        subject.EnumerateRelativeDistinguishedNames().FirstOrDefault(r => !r.HasMultipleElements && r.GetSingleElementType().Value == "2.5.4.10")?.GetSingleElementValue();
+
     // MARK: Protections
 
     public static List<Protection> Protections(WinEnv env) =>
@@ -329,5 +335,16 @@ static class Signature
             Marshal.DestroyStructure<WINTRUST_FILE_INFO>(pointer);
             Marshal.FreeHGlobal(pointer);
         }
+    }
+
+    /// Organisation (O=) du certificat qui a signé le fichier, si sa signature est valide : on ne se fie jamais
+    /// à l’éditeur déclaré dans le fichier. Nul pour un fichier signé par catalogue (la plupart de ceux de Windows).
+    public static string? Organization(string path)
+    {
+        if (!File.Exists(path) || Check(path) != SignatureCheck.Fine) return null;
+#pragma warning disable SYSLIB0057 // seul moyen de la bibliothèque standard pour lire le signataire Authenticode
+        try { return Security.OrganizationOf(new X509Certificate2(X509Certificate.CreateFromSignedFile(path)).SubjectName); }
+        catch (CryptographicException) { return null; }
+#pragma warning restore SYSLIB0057
     }
 }

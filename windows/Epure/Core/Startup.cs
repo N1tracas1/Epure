@@ -23,11 +23,61 @@ public static class Startup
     const string RunPath = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run";
     const string ApprovedPath = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved";
 
+    /// Programmes, puis tâches planifiées, services et extensions de navigateur. Une source illisible n’empêche pas les autres.
     public static List<ScanItem> Scan(WinEnv env, List<string> notes)
     {
-        return [.. Entries(env)
+        var preview = env.IsFake || !OperatingSystem.IsWindows();
+        var items = Entries(env)
             .OrderBy(e => e.Source == StartupSource.AllUsers).ThenBy(e => !e.Enabled).ThenBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase)
-            .Select(e => Item(e, env))];
+            .Select(e => Item(e, env)).ToList();
+        void Add(Func<IEnumerable<ScanItem>> read, string failure)
+        {
+            try { items.AddRange(read().OrderBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase)); }
+            catch (Exception) { notes.Add(failure); } // COM, registre ou fichier illisible : on le dit, on continue
+        }
+        Add(() => (preview ? Preview.Tasks(env) : OperatingSystem.IsWindows() ? StartupTasks.Read() : []).Select(t => Item(t, env)),
+            L.T("Les tâches planifiées n’ont pas pu être lues."));
+        Add(() => (preview ? Preview.Services(env) : OperatingSystem.IsWindows() ? Services.Read() : []).Select(s => Item(s, env)),
+            L.T("Les services n’ont pas pu être lus."));
+        Add(() => BrowserExtensions.Read(env).Select(e => Item(e, env)), L.T("Les extensions des navigateurs n’ont pas pu être lues."));
+        return items;
+    }
+
+    static string Missing(string place) => L.F("Programme introuvable (reste d’une app désinstallée) · {0}", place);
+
+    static ScanItem Item(StartupTask task, WinEnv env)
+    {
+        var place = task.Target is { } target ? env.Tilde(target) : task.Path;
+        var kind = task.IsUpdater ? L.T("Tâche de mise à jour") : L.T("Tâche planifiée");
+        var when = task.When == TaskStart.Boot ? L.T("au démarrage de Windows") : L.T("à l’ouverture de session");
+        return new ScanItem
+        {
+            Id = $"task:{task.Path}", Path = task.Target ?? "", Name = task.Name, Kind = Page.Startup, ScheduledTask = task,
+            Detail = task.Target is { } t && !Shell.Exists(t) ? Missing(place) : L.F("{0}, {1} · {2}", kind, when, place),
+        };
+    }
+
+    static ScanItem Item(ServiceEntry service, WinEnv env)
+    {
+        var state = service.ChangedByEpure ? L.T("passé en manuel par Épure") : service.Running ? L.T("en cours") : L.T("arrêté");
+        return new ScanItem
+        {
+            Id = $"service:{service.Name}", Path = service.Image, Name = service.DisplayName, Kind = Page.Startup, Service = service,
+            Detail = L.F("Service, {0} · {1}", state, env.Tilde(service.Image)),
+        };
+    }
+
+    static ScanItem Item(BrowserExtension extension, WinEnv env)
+    {
+        var parts = new List<string> { L.F("Extension de {0}", extension.Browser) };
+        if (extension.Profile.Length > 0) parts.Add(L.F("profil {0}", extension.Profile));
+        if (extension.Policy) parts.Add(L.T("imposée par une stratégie"));
+        else if (extension.Unpacked) parts.Add(L.T("installée à la main"));
+        return new ScanItem
+        {
+            Id = $"extension:{extension.Browser}:{extension.Profile}:{extension.Id}", Path = extension.Folder, Name = extension.Name,
+            Kind = Page.Startup, Extension = extension, Detail = string.Join(" · ", parts),
+        };
     }
 
     public static List<StartupEntry> Entries(WinEnv env) =>
@@ -36,7 +86,7 @@ public static class Startup
     static ScanItem Item(StartupEntry entry, WinEnv env)
     {
         var place = entry.Target is { } target ? env.Tilde(target) : entry.Command;
-        var detail = entry.Target is { } t && !Shell.Exists(t) ? L.F("Programme introuvable (reste d’une app désinstallée) · {0}", place)
+        var detail = entry.Target is { } t && !Shell.Exists(t) ? Missing(place)
             : entry.Source == StartupSource.AllUsers ? L.F("Pour tous les utilisateurs · {0}", place)
             : entry.Enabled ? L.F("S’ouvre à la connexion · {0}", place)
             : L.F("Désactivé · {0}", place);

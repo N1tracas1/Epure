@@ -34,6 +34,7 @@ static partial class Checks
             ("Fichiers de Windows", SystemFiles),
             ("Lignes de commande", CommandLines),
             ("Démarrage", StartupValues),
+            ("Tâches, services et extensions", StartupSources),
             ("Corbeille", RecycleBinInfo),
             ("Doublons entre rubriques", Overlap),
             ("Carte du disque", DiskMapLayout),
@@ -221,6 +222,49 @@ static partial class Checks
         path.CopyTo(link, info + 0x1C);
         Equal(@"C:\Apps\Outil.exe", Startup.ParseShortcut(link), "cible du raccourci");
         Equal(null, Startup.ParseShortcut(new byte[10]), "fichier trop court");
+    }
+
+    static void StartupSources()
+    {
+        Is(StartupTasks.IsMicrosoftFolder(@"\Microsoft\Windows\Defrag") && StartupTasks.IsMicrosoftFolder(@"\microsoft"), "dossier Microsoft du Planificateur");
+        Is(!StartupTasks.IsMicrosoftFolder(@"\MicrosoftEdgeUpdate"), "un autre dossier qui commence par Microsoft");
+        Equal("OneDrive Standalone Update Task", StartupTasks.CleanName("OneDrive Standalone Update Task-S-1-5-21-111-222-333-1001"), "nom sans l’utilisateur");
+        Is(StartupTasks.IsUpdater("GoogleUpdateTaskMachineUA", null) && StartupTasks.IsUpdater("Tâche", @"C:\App\AppUpdater.exe"), "tâche de mise à jour");
+        Is(!StartupTasks.IsUpdater("CCleanerSkipUAC", @"C:\CCleaner\CCleaner64.exe"), "tâche ordinaire");
+        var windows = Path.Combine(Path.GetTempPath(), "Windows"); // chemins de la machine qui lance les tests
+        var image = Path.Combine(windows, "A B", "svc.exe");
+        Equal(image, Services.ImageFile($"\"{image}\" -k netsvcs", windows), "service : chemin entre guillemets et arguments");
+        Equal(Path.Combine(windows, @"System32\drivers\x.sys"), Services.ImageFile(@"\SystemRoot\System32\drivers\x.sys", windows), "service : \\SystemRoot");
+        Equal(Path.Combine(windows, @"system32\x.exe"), Services.ImageFile(@"system32\x.exe", windows), "service : chemin relatif à Windows");
+
+        Equal("Advanced Micro Devices, Inc.", Security.OrganizationOf(new System.Security.Cryptography.X509Certificates.X500DistinguishedName(
+            "CN=Advanced Micro Devices Inc., O=\"Advanced Micro Devices, Inc.\", L=Santa Clara, C=US")), "organisation du signataire");
+        Equal(null, Security.OrganizationOf(new System.Security.Cryptography.X509Certificates.X500DistinguishedName("CN=Inconnu")), "signataire sans organisation");
+
+        JsonElement Entry(string json) => JsonDocument.Parse(json).RootElement;
+        Is(BrowserExtensions.ChromiumEnabled(Entry("""{"disable_reasons":[]}""")), "liste vide = activée");
+        Is(!BrowserExtensions.ChromiumEnabled(Entry("""{"disable_reasons":[1]}""")), "liste non vide = désactivée");
+        Is(!BrowserExtensions.ChromiumEnabled(Entry("""{"disable_reasons":1}""")) && BrowserExtensions.ChromiumEnabled(Entry("""{"disable_reasons":0}""")), "ancien format numérique");
+        Is(!BrowserExtensions.ChromiumEnabled(Entry("""{"state":0}""")) && BrowserExtensions.ChromiumEnabled(Entry("{}")), "ancien champ state");
+
+        var root = Directory.CreateTempSubdirectory("epure-tests-").FullName;
+        var env = WinEnv.Fake(root);
+        try
+        {
+            Preview.Seed(env);
+            var extensions = BrowserExtensions.Read(env).ToDictionary(e => e.Name);
+            Equal(3, extensions.Count, "extensions lues (intégrées ignorées)");
+            Is(extensions.TryGetValue("Google Docs", out var docs) && !docs.Enabled, "nom traduit par _locales, désactivée");
+            Is(extensions.TryGetValue("uBlock Origin", out var ublock) && ublock.Enabled && ublock.Profile == "Personne 1"
+                && ublock.ManagePage == "chrome://extensions/?id=cjpalhdlnbpafiamejdnhcphjbkeiagm", "Chrome : profil et page de gestion");
+            Is(extensions.TryGetValue("Bitwarden", out var bitwarden) && bitwarden.Enabled && bitwarden.ManagePage == "about:addons", "Firefox");
+
+            var items = Startup.Scan(env, []);
+            foreach (var (kind, has) in new (string, Func<ScanItem, bool>)[] { ("programme", i => i.Startup is not null), ("tâche", i => i.ScheduledTask is not null), ("service", i => i.Service is not null), ("extension", i => i.Extension is not null) })
+                Is(items.Any(has), $"le démarrage contient un(e) {kind}");
+            Equal(items.Count, items.Select(i => i.Id).Distinct().Count(), "identifiants uniques");
+        }
+        finally { Directory.Delete(root, true); }
     }
 
     static void RecycleBinInfo()
