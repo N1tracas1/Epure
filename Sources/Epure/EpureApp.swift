@@ -1,23 +1,39 @@
 import AppKit
 import SwiftUI
 
-/// Fermer la fenêtre quitte l’app : sinon les mesures et analyses de la fenêtre fermée
-/// continueraient en arrière-plan, et chaque réouverture en relancerait de nouvelles.
+/// Fermer la fenêtre quitte l’app, sauf si Épure est gardé dans la barre des menus (page Automatique).
+/// Les mesures de la fenêtre (processeur, carte du disque…) s’arrêtent avec elle dans les deux cas.
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        !UserDefaults.standard.bool(forKey: AutomationModel.menuBarKey)
+    }
 }
 
 @main
 struct EpureApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    /// Au niveau de l’app, pas de la fenêtre : les nettoyages programmés continuent fenêtre fermée.
+    @StateObject private var model: AppModel
+    @StateObject private var automation: AutomationModel
+
+    init() {
+        let model = AppModel()
+        _model = StateObject(wrappedValue: model)
+        _automation = StateObject(wrappedValue: AutomationModel(model: model))
+    }
 
     var body: some Scene {
-        WindowGroup {
-            ContentView()
+        Window("Épure", id: "main") {
+            ContentView(model: model, automation: automation)
                 .frame(minWidth: 900, minHeight: 600)
                 .environment(\.locale, appLocale)
         }
         .windowToolbarStyle(.unified)
+
+        MenuBarExtra("Épure", systemImage: "sparkles", isInserted: $automation.menuBarIcon) {
+            MenuBarMenu(model: model)
+                .environment(\.locale, appLocale)
+        }
 
         Settings {
             LanguageSettings()
@@ -128,8 +144,8 @@ enum Safety {
     }
 }
 
-enum Page: String, CaseIterable, Identifiable, Sendable {
-    case home, diskMap, performance, security, junk, largeFiles, duplicates, downloads, developer, mail, apps, orphans, startup, trash
+enum Page: String, CaseIterable, Identifiable, Codable, Sendable {
+    case home, diskMap, performance, security, automation, junk, largeFiles, duplicates, downloads, developer, mail, apps, orphans, startup, trash
 
     /// Rubriques remplies par « Analyser mon Mac » sur l’accueil.
     static let homeScan: [Page] = [.junk, .largeFiles, .downloads, .developer, .orphans, .trash]
@@ -142,6 +158,7 @@ enum Page: String, CaseIterable, Identifiable, Sendable {
         case .diskMap: String(localized: "Carte du disque")
         case .performance: String(localized: "Performances")
         case .security: String(localized: "Sécurité")
+        case .automation: String(localized: "Automatique")
         case .junk: String(localized: "Fichiers inutiles")
         case .largeFiles: String(localized: "Gros fichiers")
         case .duplicates: String(localized: "Doublons")
@@ -161,6 +178,7 @@ enum Page: String, CaseIterable, Identifiable, Sendable {
         case .diskMap: "square.grid.3x3.topleft.filled"
         case .performance: "gauge.with.dots.needle.67percent"
         case .security: "checkmark.shield"
+        case .automation: "clock.arrow.circlepath"
         case .junk: "sparkles"
         case .largeFiles: "archivebox"
         case .duplicates: "doc.on.doc"
@@ -179,6 +197,7 @@ enum Page: String, CaseIterable, Identifiable, Sendable {
         case .home: String(localized: "Vue d’ensemble de ton Mac.")
         case .diskMap: String(localized: "Ce qui prend de la place dans ton dossier personnel, dossier par dossier. Clique sur un bloc pour l’ouvrir. Rien n’est supprimé ici : affiche l’élément dans le Finder pour décider.")
         case .security: String(localized: "Vérifie les protections de macOS, les programmes qui se lancent tout seuls et tes fichiers, avec un antivirus.")
+        case .automation: String(localized: "Épure surveille ton disque et prépare des nettoyages à intervalle régulier. Il te prévient : rien n’est supprimé sans ton accord.")
         case .performance: String(localized: "Utilisation du processeur et de la mémoire vive, en direct. Tu vois quelles apps ralentissent ton Mac et tu peux les quitter.")
         case .junk: String(localized: "Fichiers temporaires que les apps recréent toutes seules quand elles en ont besoin, et vieux journaux d’activité. Les supprimer est sans risque : ceux d’Apple ne sont pas cochés par prudence.")
         case .largeFiles: String(localized: "Les fichiers les plus lourds de tes dossiers Téléchargements, Documents et Bureau. Vérifie chacun avant de le jeter.")
@@ -194,11 +213,11 @@ enum Page: String, CaseIterable, Identifiable, Sendable {
     }
 
     /// Rubrique qui analyse le disque (les autres ont leur propre écran).
-    var scansDisk: Bool { ![.home, .diskMap, .performance, .security, .mail].contains(self) }
+    var scansDisk: Bool { ![.home, .diskMap, .performance, .security, .automation, .mail].contains(self) }
 
     var safety: Safety {
         switch self {
-        case .home, .diskMap, .performance, .security, .junk: .safe
+        case .home, .diskMap, .performance, .security, .automation, .junk: .safe
         case .largeFiles, .duplicates, .downloads, .developer, .mail, .apps, .orphans: .check
         case .startup: .careful
         case .trash: .permanent
@@ -207,7 +226,7 @@ enum Page: String, CaseIterable, Identifiable, Sendable {
 
     var emptyMessage: String {
         switch self {
-        case .home, .diskMap, .performance, .security, .mail: ""
+        case .home, .diskMap, .performance, .security, .automation, .mail: ""
         case .junk: String(localized: "Aucun fichier inutile trouvé.")
         case .largeFiles: String(localized: "Aucun fichier ne dépasse la taille choisie.")
         case .duplicates: String(localized: "Aucun doublon trouvé.")
@@ -253,7 +272,9 @@ func formatBytes(_ bytes: Int64) -> String {
 }
 
 struct ContentView: View {
-    @StateObject private var model = AppModel()
+    @ObservedObject var model: AppModel
+    @ObservedObject var automation: AutomationModel
+    @Environment(\.openWindow) private var openWindow
     @StateObject private var monitor = SystemMonitor()
     @StateObject private var clamAV = ClamAVManager()
     @StateObject private var mailCleaner = MailCleaner()
@@ -272,6 +293,7 @@ struct ContentView: View {
                 case .security: SecurityView(clamAV: clamAV, model: model)
                 case .mail: MailView(cleaner: mailCleaner)
                 case .diskMap: DiskMapView(model: diskMap, disk: model.disk)
+                case .automation: AutomationView(automation: automation)
                 default: ModuleView(model: model, page: model.page)
                 }
             }
@@ -279,6 +301,7 @@ struct ContentView: View {
             .overlay(alignment: .top) { NoticeBanner(model: model) }
         }
         .tint(Brand.accent)
+        .onAppear { automation.openMainWindow = { openWindow(id: "main") } }
         .sheet(isPresented: $folderAccess.isPresented) {
             FolderAccessOnboarding(manager: folderAccess)
                 .frame(width: 520)
@@ -306,6 +329,7 @@ private struct Sidebar: View {
                 row(.diskMap)
                 row(.performance)
                 row(.security)
+                row(.automation)
             }
             Section("Faire de la place") {
                 row(.junk)

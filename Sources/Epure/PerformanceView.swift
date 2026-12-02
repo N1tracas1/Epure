@@ -192,8 +192,14 @@ private struct ProcessList: View {
                     Spacer(minLength: 6)
                     Text(value(usage)).monospacedDigit().foregroundStyle(.secondary)
                     if let pid = usage.quittablePID {
-                        Button("Quitter") { model.pending = .quitApp(pid: pid, name: usage.name) }
-                            .controlSize(.small)
+                        if model.stuckPIDs.contains(pid) {
+                            Button("Forcer l’arrêt", role: .destructive) { model.pending = .forceQuit(pid: pid, name: usage.name) }
+                                .tint(.red)
+                                .controlSize(.small)
+                        } else {
+                            Button("Quitter") { model.pending = .quitApp(pid: pid, name: usage.name) }
+                                .controlSize(.small)
+                        }
                     }
                 }
                 .frame(minHeight: 28)

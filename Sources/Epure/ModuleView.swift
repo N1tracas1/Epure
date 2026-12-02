@@ -285,6 +285,11 @@ private struct ItemRow: View {
                         .foregroundStyle(.secondary)
                 }
                 .frame(minWidth: 110, alignment: .trailing)
+                if case .browserExtension(let browserExtension) = item.startup {
+                    Button("Gérer…") { model.manage(browserExtension) }
+                        .controlSize(.small)
+                        .help("Ouvre le navigateur sur la page de cette extension, pour la désactiver ou la retirer")
+                }
                 Button { model.revealInFinder(item.url) } label: { Image(systemName: "magnifyingglass") }
                     .buttonStyle(.borderless)
                     .help("Afficher dans le Finder")

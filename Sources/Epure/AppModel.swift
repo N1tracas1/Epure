@@ -8,6 +8,8 @@ final class AppModel: ObservableObject {
         case cleanJunk
         case emptyTrash
         case quitApp(pid: Int32, name: String)
+        /// Seulement proposé quand « Quitter » n’a pas suffi au bout de 5 secondes.
+        case forceQuit(pid: Int32, name: String)
 
         var id: String {
             switch self {
@@ -15,6 +17,7 @@ final class AppModel: ObservableObject {
             case .cleanJunk: "clean-junk"
             case .emptyTrash: "empty-trash"
             case .quitApp(let pid, _): "quit-\(pid)"
+            case .forceQuit(let pid, _): "force-\(pid)"
             }
         }
 
@@ -26,6 +29,7 @@ final class AppModel: ObservableObject {
             case .cleanJunk: String(localized: "Nettoyer les fichiers inutiles ?")
             case .emptyTrash: String(localized: "Vider la corbeille ?")
             case .quitApp(_, let name): String(localized: "Quitter \(name) ?")
+            case .forceQuit(_, let name): String(localized: "Forcer l’arrêt de \(name) ?")
             }
         }
 
@@ -36,17 +40,21 @@ final class AppModel: ObservableObject {
             case .moveToTrash, .cleanJunk: String(localized: "Mettre à la corbeille")
             case .emptyTrash: String(localized: "Vider la corbeille")
             case .quitApp: String(localized: "Quitter")
+            case .forceQuit: String(localized: "Forcer l’arrêt")
             }
         }
     }
 
     enum NoticeAction {
         case emptyTrash, openAutomationSettings, openLoginItemsSettings
+        /// Aller à une rubrique (nettoyage programmé prêt, disque presque plein).
+        case show(Page)
 
         var title: String {
             switch self {
             case .emptyTrash: String(localized: "Vider la corbeille")
             case .openAutomationSettings, .openLoginItemsSettings: String(localized: "Ouvrir les Réglages")
+            case .show: String(localized: "Voir")
             }
         }
     }
@@ -134,6 +142,8 @@ final class AppModel: ObservableObject {
     }
 
     var isScanning: Bool { scanningPage != nil }
+    /// Une analyse, un vidage ou une confirmation en cours : l’arrière-plan attend.
+    var isBusy: Bool { isScanning || isEmptyingTrash || pending != nil }
 
     /// Résultats obtenus avec l’ancien seuil : on relance, ou on les oublie si une analyse tourne déjà.
     private func rescanAfterThresholdChange(_ page: Page) {
@@ -148,8 +158,10 @@ final class AppModel: ObservableObject {
         scan(target)
     }
 
-    func scan(_ target: Page) {
-        guard !isScanning else { return }
+    /// Renvoie la tâche d’analyse, pour qui veut attendre la fin (nettoyages programmés).
+    @discardableResult
+    func scan(_ target: Page) -> Task<Void, Never>? {
+        guard !isScanning else { return nil }
         scanningPage = target
         progressFraction = nil
         progressMessage = String(localized: "Préparation…")
@@ -169,7 +181,7 @@ final class AppModel: ObservableObject {
                 self.progressMessage = message
             }
         }
-        Task {
+        return Task {
             let report = await Task.detached(priority: .userInitiated) {
                 DiskScanner.run(target, options: options, progress: progress)
             }.value
@@ -231,9 +243,10 @@ final class AppModel: ObservableObject {
         selectedItems(page).reduce(0) { $0 + effectiveSize($1) }
     }
 
-    /// Corbeille : seulement ce qu’Épure peut remettre en place. Démarrage : pas ce qui est installé pour tous les utilisateurs.
+    /// Corbeille : seulement ce qu’Épure peut remettre en place. Démarrage : pas ce qui est installé pour tous les utilisateurs
+    /// ni les extensions des navigateurs.
     func canSelect(_ item: ScanItem) -> Bool {
-        item.kind == .trash ? canRestore(item) : item.startup != .allUsers
+        item.kind == .trash ? canRestore(item) : item.startup?.readOnly != true
     }
 
     func allSelected(_ page: Page) -> Bool {
@@ -289,6 +302,7 @@ final class AppModel: ObservableObject {
         case .emptyTrash: pending = .emptyTrash
         case .openAutomationSettings: openSystemSettings("com.apple.preference.security?Privacy_Automation")
         case .openLoginItemsSettings: openLoginItemsSettings()
+        case .show(let target): page = target
         }
     }
 
@@ -320,6 +334,14 @@ final class AppModel: ObservableObject {
                 notice = Notice(text: String(localized: "Apps de macOS, qu’Épure ne désinstalle pas : \(refused.joined(separator: ", "))."), isError: true)
             }
         }
+    }
+
+    /// Les navigateurs n’ouvrent pas leurs pages internes depuis une autre app : l’adresse est copiée, il reste à la coller.
+    func manage(_ browserExtension: BrowserExtension) {
+        let name = browserExtension.browser
+        notice = Notice(text: BrowserExtensions.manage(browserExtension)
+            ? String(localized: "Adresse copiée : colle-la (⌘V) dans la barre d’adresse de \(name) pour gérer l’extension.")
+            : String(localized: "Adresse copiée : ouvre \(name), puis colle-la (⌘V) dans sa barre d’adresse pour gérer l’extension."))
     }
 
     func openLoginItemsSettings() {
@@ -406,6 +428,52 @@ final class AppModel: ObservableObject {
             return String(localized: "Tout ce qui est dans la corbeille\(size) sera supprimé définitivement. Cette action est irréversible.")
         case .quitApp(_, let name):
             return String(localized: "\(name) va se fermer normalement. S’il y a un document non enregistré, l’app te demandera quoi faire.")
+        case .forceQuit(_, let name):
+            return String(localized: "\(name) va s’arrêter immédiatement, sans pouvoir enregistrer : ce qui n’est pas enregistré sera perdu.")
+        }
+    }
+
+    /// Apps qui n’ont pas quitté 5 secondes après « Quitter » : on peut alors forcer leur arrêt.
+    @Published private(set) var stuckPIDs: Set<Int32> = []
+
+    /// La même app qu’au moment de la confirmation (un numéro de processus peut être réattribué), et jamais macOS ni Épure.
+    private static func endable(_ pid: Int32, _ name: String) -> NSRunningApplication? {
+        guard let app = NSRunningApplication(processIdentifier: pid), app.localizedName == name,
+              EndTask.canEnd(pid: pid, bundlePath: app.bundleURL?.path, ownPID: ProcessInfo.processInfo.processIdentifier) else { return nil }
+        return app
+    }
+
+    private func quit(pid: Int32, name: String) {
+        guard let app = Self.endable(pid, name), app.terminate() else {
+            notice = Notice(text: String(localized: "\(name) n’a pas pu être quittée."), isError: true)
+            return
+        }
+        notice = Notice(text: String(localized: "Demande de fermeture envoyée à \(name)."))
+        Task {
+            if await EndTask.waitGone([app], seconds: 5) {
+                stuckPIDs.remove(pid)
+                notice = Notice(text: String(localized: "\(name) est fermée."))
+            } else {
+                stuckPIDs.insert(pid)
+                notice = Notice(text: String(localized: "\(name) est toujours ouverte : elle attend peut-être une réponse dans sa fenêtre. Réponds-y, ou force son arrêt."), isError: true)
+            }
+        }
+    }
+
+    private func forceQuit(pid: Int32, name: String) {
+        guard let app = Self.endable(pid, name) else {
+            stuckPIDs.remove(pid)
+            notice = Notice(text: String(localized: "\(name) est fermée."))
+            return
+        }
+        app.forceTerminate()
+        Task {
+            if await EndTask.waitGone([app], seconds: 2) {
+                stuckPIDs.remove(pid)
+                notice = Notice(text: String(localized: "\(name) est arrêtée."))
+            } else {
+                notice = Notice(text: String(localized: "\(name) ne s’est pas encore arrêtée. Réessaie dans un instant."), isError: true)
+            }
         }
     }
 
@@ -414,13 +482,8 @@ final class AppModel: ObservableObject {
         case .moveToTrash(let page): moveSelectionToTrash(page)
         case .cleanJunk: moveSelectionToTrash(.junk)
         case .emptyTrash: emptyTrash()
-        case .quitApp(let pid, let name):
-            // Le numéro de processus a pu être réattribué à une autre app depuis l’ouverture de la confirmation.
-            if let app = NSRunningApplication(processIdentifier: pid), app.localizedName == name, app.terminate() {
-                notice = Notice(text: String(localized: "Demande de fermeture envoyée à \(name)."))
-            } else {
-                notice = Notice(text: String(localized: "\(name) n’a pas pu être quittée."), isError: true)
-            }
+        case .quitApp(let pid, let name): quit(pid: pid, name: name)
+        case .forceQuit(let pid, let name): forceQuit(pid: pid, name: name)
         }
     }
 
@@ -521,10 +584,7 @@ final class AppModel: ObservableObject {
         let running = NSWorkspace.shared.runningApplications.filter { app in app.bundleURL.map { byPath[$0.standardizedFileURL.path] != nil } ?? false }
         guard !running.isEmpty else { return [] }
         running.forEach { $0.terminate() }
-        let deadline = Date().addingTimeInterval(5)
-        while running.contains(where: { !$0.isTerminated }), Date() < deadline {
-            try? await Task.sleep(for: .milliseconds(250))
-        }
+        _ = await EndTask.waitGone(running, seconds: 5)
         return Set(running.filter { !$0.isTerminated }.compactMap { $0.bundleURL.flatMap { byPath[$0.standardizedFileURL.path] } })
     }
 
