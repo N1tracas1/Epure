@@ -362,9 +362,9 @@ static partial class Checks
         Is(!Background.DiskLow(new DiskSpace(10 * Gb, 500 * Gb), 10), "10 Go libres : pas d’alerte");
         Is(!Background.DiskLow(new DiskSpace(0, 0), 10), "disque inconnu : pas d’alerte");
 
-        Is(Background.AlertDue(null, start), "première alerte");
-        Is(!Background.AlertDue(start, start.AddHours(23)), "pas deux alertes le même jour");
-        Is(Background.AlertDue(start, start.AddHours(24)), "alerte le lendemain");
+        Is(Background.DailyDue(null, start), "première alerte");
+        Is(!Background.DailyDue(start, start.AddHours(23)), "pas deux alertes le même jour");
+        Is(Background.DailyDue(start, start.AddHours(24)), "alerte le lendemain");
 
         var xml = System.Xml.Linq.XDocument.Parse(Background.TaskXml(@"C:\Program Files\R&D <Épure>\Epure.exe", @"PC\Léa"));
         System.Xml.Linq.XNamespace ns = "http://schemas.microsoft.com/windows/2004/02/mit/task";
@@ -373,9 +373,11 @@ static partial class Checks
         Equal("HighestAvailable", xml.Descendants(ns + "RunLevel").Single().Value, "droits les plus élevés");
         Is(xml.Descendants(ns + "LogonTrigger").Any(), "à l’ouverture de session");
 
+        Is(!Updates.Supported && Updates.CurrentVersion.Length > 0, "hors installation : pas de mise à jour, mais une version affichée");
+
         var settings = new Settings { RunInBackground = true, DiskAlertGigabytes = 20, LastDiskAlert = start, Schedules = [new CleanupSchedule { Page = Page.Junk, Frequency = Frequency.Weekly, LastRun = start }] };
         var back = JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(settings))!;
-        Is(back.RunInBackground && back.DiskAlertGigabytes == 20 && back.LastDiskAlert == start, "réglages relus");
+        Is(back.RunInBackground && back.DiskAlertGigabytes == 20 && back.LastDiskAlert == start && back.LastUpdateCheck is null, "réglages relus");
         Is(back.Schedules is [{ Page: Page.Junk, Frequency: Frequency.Weekly }] && back.Schedules[0].NextRun == start.AddDays(7), "nettoyage programmé relu");
     }
 }

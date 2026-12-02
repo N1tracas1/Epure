@@ -121,6 +121,48 @@ public sealed class AutomationViewModel : Observable
         RaiseAll();
     }
 
+    // MARK: Mises à jour
+
+    public string VersionText => L.F("Version {0}", Updates.CurrentVersion);
+    public bool UpdatesSupported => Updates.Supported;
+    string updateStatus = "";
+    public string UpdateStatus { get => updateStatus; private set => Set(ref updateStatus, value); }
+    bool checkingUpdates;
+    public bool CanCheckUpdates => !checkingUpdates && !UpdateReady;
+    public bool UpdateReady { get; private set; }
+
+    public Task CheckUpdates() => CheckUpdates(manual: true);
+
+    /// La nouvelle version est téléchargée tout de suite, installée au prochain lancement ou par « Redémarrer ».
+    async Task CheckUpdates(bool manual)
+    {
+        if (checkingUpdates) return;
+        checkingUpdates = true;
+        if (manual) UpdateStatus = L.T("Recherche en cours…");
+        RaiseAll();
+        try
+        {
+            Settings.LastUpdateCheck = DateTime.Now;
+            Settings.Save();
+            if (await Updates.Download() is { } version)
+            {
+                UpdateReady = true;
+                UpdateStatus = L.F("Épure {0} est prêt : il s’installera au prochain lancement.", version);
+                if (!manual) Notify(new Toast(L.F("Mise à jour prête : Épure {0}", version), L.T("Elle s’installera au prochain lancement d’Épure."), L.T("Redémarrer maintenant"), RestartToUpdate));
+            }
+            else if (manual) UpdateStatus = L.T("Épure est à jour.");
+        }
+        catch (Exception) when (manual) { UpdateStatus = L.T("Impossible de joindre GitHub. Vérifie ta connexion à Internet."); }
+        catch (Exception) { } // recherche automatique : on réessaiera demain, sans déranger
+        finally
+        {
+            checkingUpdates = false;
+            RaiseAll();
+        }
+    }
+
+    public void RestartToUpdate() => Updates.Restart();
+
     // MARK: Échéances
 
     bool ticking;
@@ -132,13 +174,15 @@ public sealed class AutomationViewModel : Observable
         ticking = true;
         try
         {
-            if (Settings.DiskAlert && Background.AlertDue(Settings.LastDiskAlert, now) && main.Env.DiskSpace() is { } disk && Background.DiskLow(disk, Settings.DiskAlertGigabytes))
+            if (Settings.DiskAlert && Background.DailyDue(Settings.LastDiskAlert, now) && main.Env.DiskSpace() is { } disk && Background.DiskLow(disk, Settings.DiskAlertGigabytes))
             {
                 Settings.LastDiskAlert = now;
                 Settings.Save();
                 Notify(new Toast(L.T("Disque presque plein"), L.F("Il ne reste que {0} de libre sur ton disque.", Format.Bytes(disk.Free)),
                     L.T("Faire de la place"), () => { main.Go(Page.Home); _ = main.Home.Scan(); }));
             }
+
+            if (Updates.Supported && Background.DailyDue(Settings.LastUpdateCheck, now)) await CheckUpdates(manual: false);
 
             // Pas pendant que l’utilisateur travaille dans Épure : l’analyse remplacerait ce qu’il a sous les yeux.
             if (main.IsBusy || IsWindowActive() || Settings.Schedules.FirstOrDefault(s => s.NextRun <= now) is not { } due) return;

@@ -1,7 +1,7 @@
 # Essai d’Épure sur un PC Windows
 
-Copie `publish/Epure.exe` sur le PC (clé USB, OneDrive…) et double-clique dessus. Rien à installer.
-Au premier lancement, SmartScreen bloque l’app (elle n’est pas signée) : « Informations complémentaires » → « Exécuter quand même ».
+Copie `Epure-win-Setup.exe` sur le PC (clé USB, OneDrive…) et double-clique dessus : il s’installe dans ton dossier utilisateur, sans droits d’administrateur, avec un raccourci sur le Bureau et dans le menu Démarrer.
+Au premier lancement, SmartScreen bloque l’installateur (il n’est pas signé) : « Informations complémentaires » → « Exécuter quand même ».
 Ensuite, à chaque lancement, Windows demande d’autoriser l’app à apporter des modifications (éditeur inconnu) : réponds « Oui ».
 
 Note ce qui cloche (capture d’écran + rubrique) : je corrige ensuite.
@@ -70,4 +70,12 @@ Note ce qui cloche (capture d’écran + rubrique) : je corrige ensuite.
 - [ ] Désactiver l’interrupteur : la tâche « Epure » disparaît du Planificateur ; fermer la fenêtre arrête Épure.
 - [ ] Choisir « Moins de 50 Go libres » (si le disque en a moins) : dans la minute, message « Disque presque plein » ; pas de deuxième message le même jour.
 - [ ] Programmer « Fichiers inutiles » chaque jour, puis dans `%APPDATA%\Epure\settings.json` reculer `LastRun` de deux jours et relancer Épure : fenêtre cachée ou en arrière-plan, message « Nettoyage prêt » ; « Voir » ouvre la rubrique, rien n’a été supprimé.
+
+## Installation et mises à jour
+
+- [ ] Après l’installation, Épure s’ouvre tout seul après la fenêtre « Autoriser » ; refuser cette fenêtre ferme Épure sans erreur.
+- [ ] Automatique → « Mises à jour » affiche la version (1.1.0) et « Rechercher maintenant » répond « Épure est à jour » (une fois la version publiée sur GitHub).
+- [ ] Quand une version plus récente est publiée : « Rechercher maintenant » la télécharge, puis « Redémarrer maintenant » relance Épure dans la nouvelle version (une fenêtre « Autoriser »).
+- [ ] « Garder Épure actif près de l’horloge » marche toujours après une mise à jour (la tâche « Epure » pointe sur `%LOCALAPPDATA%\Epure\current\Epure.exe`).
+- [ ] Paramètres → Applications : « Épure » se désinstalle ; tes réglages restent dans `%APPDATA%\Epure`. Avant de désinstaller, coupe « Garder Épure actif près de l’horloge » (sinon la tâche « Epure » reste dans le Planificateur).
 

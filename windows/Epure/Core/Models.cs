@@ -185,6 +185,7 @@ public sealed class Settings
     public List<CleanupSchedule> Schedules { get; set; } = [];
     /// Le message « Épure reste près de l’horloge » n’est montré qu’une fois.
     public bool TrayHintShown { get; set; }
+    public DateTime? LastUpdateCheck { get; set; }
 
     public static readonly int[] LargeFilePresets = [100, 250, 512, 1_024, 2_048, 5_120];
     public static readonly int[] DuplicatePresets = [1, 5, 10, 50, 100, 500];

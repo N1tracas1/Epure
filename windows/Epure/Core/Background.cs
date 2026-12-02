@@ -31,8 +31,8 @@ public static class Background
 
     public static bool DiskLow(DiskSpace disk, int gigabytes) => disk.Total > 0 && disk.Free < gigabytes * Gigabyte;
 
-    /// Une alerte par jour au plus : la répéter toutes les dix minutes la rendrait insupportable.
-    public static bool AlertDue(DateTime? last, DateTime now) => last is not { } l || now - l >= TimeSpan.FromHours(24);
+    /// Une fois par jour au plus (alerte disque, recherche de mise à jour) : toutes les minutes, ce serait insupportable.
+    public static bool DailyDue(DateTime? last, DateTime now) => last is not { } l || now - l >= TimeSpan.FromHours(24);
 
     /// À l’ouverture de session de cet utilisateur, avec ses droits les plus élevés (sans fenêtre de confirmation),
     /// en priorité basse, sur batterie aussi, sans limite de durée.

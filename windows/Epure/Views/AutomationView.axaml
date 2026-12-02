@@ -71,6 +71,23 @@
           </StackPanel>
         </StackPanel>
       </Border>
+
+      <!-- Mises à jour -->
+      <Border Classes="card">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="2">
+            <TextBlock Text="{l:T 'Mises à jour'}" Classes="headline" />
+            <TextBlock Text="{Binding VersionText}" Classes="caption secondary" />
+            <TextBlock IsVisible="{Binding UpdatesSupported}" Text="{l:T 'Épure cherche une nouvelle version une fois par jour et la télécharge ; elle s’installe au prochain lancement.'}" Classes="caption secondary" TextWrapping="Wrap" />
+            <TextBlock IsVisible="{Binding !UpdatesSupported}" Text="{l:T 'Les mises à jour automatiques demandent d’installer Épure avec son installateur (Setup.exe).'}" Classes="caption secondary" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding UpdateStatus}" IsVisible="{Binding UpdateStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap" Margin="0,4,0,0" />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center" Margin="12,0,0,0" IsVisible="{Binding UpdatesSupported}">
+            <Button IsVisible="{Binding !UpdateReady}" IsEnabled="{Binding CanCheckUpdates}" Content="{l:T 'Rechercher maintenant'}" Command="{Binding CheckUpdates}" />
+            <Button IsVisible="{Binding UpdateReady}" Classes="accent" Content="{l:T 'Redémarrer maintenant'}" Command="{Binding RestartToUpdate}" />
+          </StackPanel>
+        </Grid>
+      </Border>
     </StackPanel>
   </ScrollViewer>
 </UserControl>
