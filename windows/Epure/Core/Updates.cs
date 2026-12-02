@@ -7,7 +7,7 @@ namespace Epure.Core;
 /// l’exe copié à la main ou l’aperçu sur Mac n’en ont pas.
 public static class Updates
 {
-    public const string Repository = "https://github.com/benben0201/Epure";
+    public const string Repository = "https://github.com/N1tracas1/Epure";
 
     static UpdateManager? manager;
     static UpdateManager? Manager
