@@ -14,7 +14,7 @@ rm -rf build Releases
 "$dotnet" publish Epure -c Release -r win-x64 --self-contained -p:Version="$version" -p:DebugType=none -o build
 
 # Versions déjà publiées : vpk en tire des mises à jour partielles (plus petites). Rien à récupérer la première fois.
-"$vpk" download github --channel win --repoUrl "$repo" -o Releases || echo "Aucune version publiée sur $repo pour l’instant."
+"$vpk" download http --channel win --url "$repo/releases/latest/download/" -o Releases || echo "Aucune version publiée sur $repo pour l’instant."
 
 "$vpk" "[win]" pack --packId Epure --packVersion "$version" --packDir build --mainExe Epure.exe \
   --packTitle "Épure" --icon Epure/Assets/epure.ico -o Releases

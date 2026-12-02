@@ -8,6 +8,9 @@ namespace Epure.Core;
 public static class Updates
 {
     public const string Repository = "https://github.com/N1tracas1/Epure";
+    /// Fichiers de la dernière version publiée : ne dépend pas de la liste des versions de GitHub (lente à se mettre à jour)
+    /// ni de son API (limitée à 60 requêtes par heure sans compte).
+    public const string Feed = Repository + "/releases/latest/download/";
 
     static UpdateManager? manager;
     static UpdateManager? Manager
@@ -15,7 +18,7 @@ public static class Updates
         get
         {
             if (manager is null && OperatingSystem.IsWindows())
-                try { manager = new UpdateManager(new GithubSource(Repository, null, false)); }
+                try { manager = new UpdateManager(new SimpleWebSource(Feed)); }
                 catch (Exception) { return null; } // ponytail: Velopack lève des types variés hors installation ; on traite tout comme « pas installé »
             return manager is { IsInstalled: true } ? manager : null;
         }
