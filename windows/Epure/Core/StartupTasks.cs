@@ -31,7 +31,7 @@ public static partial class StartupTasks
     const int EnumHidden = 1, TriggerBoot = 8, TriggerLogon = 9, ActionExec = 0, ActionCom = 5;
 
     [SupportedOSPlatform("windows")]
-    static dynamic Connect()
+    internal static dynamic Connect()
     {
         dynamic service = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service", throwOnError: true)!)!;
         service.Connect();
@@ -75,7 +75,7 @@ public static partial class StartupTasks
                 if (type == TriggerLogon) { when = TaskStart.Logon; break; }
                 if (type == TriggerBoot) when = TaskStart.Boot;
             }
-            if (when is null) return;
+            if (when is null || ((string)task.Path).Equals(Background.TaskPath, StringComparison.OrdinalIgnoreCase)) return; // celle d’Épure : page Automatique
 
             // Une tâche n’est à Windows que si toutes ses actions le sont : une première action leurre ne cache pas la suivante.
             string? target = null;

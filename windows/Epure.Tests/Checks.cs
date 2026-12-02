@@ -40,6 +40,7 @@ static partial class Checks
             ("Carte du disque", DiskMapLayout),
             ("Sécurité", SecurityRules),
             ("Sauvegardes d’iPhone", BackupInfo),
+            ("Arrière-plan", BackgroundRules),
         };
         foreach (var (name, test) in tests)
         {
@@ -345,5 +346,36 @@ static partial class Checks
             Equal(new DateTime(2026, 4, 3, 8, 0, 0, DateTimeKind.Utc), date?.ToUniversalTime(), "date de sauvegarde");
         }
         finally { File.Delete(plist); }
+    }
+
+    // MARK: Arrière-plan
+
+    static void BackgroundRules()
+    {
+        var start = new DateTime(2026, 1, 31, 9, 0, 0);
+        Equal(start.AddDays(1), new CleanupSchedule { Frequency = Frequency.Daily, LastRun = start }.NextRun, "chaque jour");
+        Equal(start.AddDays(7), new CleanupSchedule { Frequency = Frequency.Weekly, LastRun = start }.NextRun, "chaque semaine");
+        Equal(new DateTime(2026, 2, 28, 9, 0, 0), new CleanupSchedule { Frequency = Frequency.Monthly, LastRun = start }.NextRun, "chaque mois, fin février");
+
+        const long Gb = 1_073_741_824;
+        Is(Background.DiskLow(new DiskSpace(9 * Gb, 500 * Gb), 10), "9 Go libres sous le seuil de 10 Go");
+        Is(!Background.DiskLow(new DiskSpace(10 * Gb, 500 * Gb), 10), "10 Go libres : pas d’alerte");
+        Is(!Background.DiskLow(new DiskSpace(0, 0), 10), "disque inconnu : pas d’alerte");
+
+        Is(Background.AlertDue(null, start), "première alerte");
+        Is(!Background.AlertDue(start, start.AddHours(23)), "pas deux alertes le même jour");
+        Is(Background.AlertDue(start, start.AddHours(24)), "alerte le lendemain");
+
+        var xml = System.Xml.Linq.XDocument.Parse(Background.TaskXml(@"C:\Program Files\R&D <Épure>\Epure.exe", @"PC\Léa"));
+        System.Xml.Linq.XNamespace ns = "http://schemas.microsoft.com/windows/2004/02/mit/task";
+        Equal(@"C:\Program Files\R&D <Épure>\Epure.exe", xml.Descendants(ns + "Command").Single().Value, "chemin échappé puis relu");
+        Equal(Background.Argument, xml.Descendants(ns + "Arguments").Single().Value, "argument de lancement");
+        Equal("HighestAvailable", xml.Descendants(ns + "RunLevel").Single().Value, "droits les plus élevés");
+        Is(xml.Descendants(ns + "LogonTrigger").Any(), "à l’ouverture de session");
+
+        var settings = new Settings { RunInBackground = true, DiskAlertGigabytes = 20, LastDiskAlert = start, Schedules = [new CleanupSchedule { Page = Page.Junk, Frequency = Frequency.Weekly, LastRun = start }] };
+        var back = JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(settings))!;
+        Is(back.RunInBackground && back.DiskAlertGigabytes == 20 && back.LastDiskAlert == start, "réglages relus");
+        Is(back.Schedules is [{ Page: Page.Junk, Frequency: Frequency.Weekly }] && back.Schedules[0].NextRun == start.AddDays(7), "nettoyage programmé relu");
     }
 }

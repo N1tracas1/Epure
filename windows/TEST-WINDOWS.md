@@ -60,3 +60,14 @@ Note ce qui cloche (capture d’écran + rubrique) : je corrige ensuite.
 - [ ] Sécurité : les protections correspondent à Sécurité Windows ; « Activer… » ouvre le bon réglage.
 - [ ] Sécurité : « Analyse rapide » lance Microsoft Defender, « Arrêter » l’interrompt.
 - [ ] Programmes au démarrage : rien d’alarmant sur un PC sain (au plus des « à surveiller » que tu reconnais).
+
+## Automatique
+
+- [ ] Activer « Garder Épure actif près de l’horloge » : l’icône d’Épure apparaît près de l’horloge ; le Planificateur de tâches contient une tâche « Epure » (absente de la page Démarrage).
+- [ ] Fermer la fenêtre : la première fois, un message en bas à droite dit qu’Épure reste actif. Clic sur l’icône → la fenêtre revient ; clic droit → « Quitter » l’arrête.
+- [ ] Fermer la session puis la rouvrir : Épure démarre sans fenêtre (icône seulement), sans demande d’administrateur.
+- [ ] Relancer Épure alors qu’il tourne déjà : la fenêtre existante revient, pas de deuxième Épure.
+- [ ] Désactiver l’interrupteur : la tâche « Epure » disparaît du Planificateur ; fermer la fenêtre arrête Épure.
+- [ ] Choisir « Moins de 50 Go libres » (si le disque en a moins) : dans la minute, message « Disque presque plein » ; pas de deuxième message le même jour.
+- [ ] Programmer « Fichiers inutiles » chaque jour, puis dans `%APPDATA%\Epure\settings.json` reculer `LastRun` de deux jours et relancer Épure : fenêtre cachée ou en arrière-plan, message « Nettoyage prêt » ; « Voir » ouvre la rubrique, rien n’a été supprimé.
+

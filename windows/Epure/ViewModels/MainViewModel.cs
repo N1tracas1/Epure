@@ -26,6 +26,7 @@ public sealed class MainViewModel : Observable
     public SecurityViewModel Security { get; }
     public DiskMapViewModel DiskMap { get; }
     public HomeViewModel Home { get; }
+    public AutomationViewModel Automation { get; }
     public List<NavItem> Navigation { get; }
 
     public MainViewModel(Settings settings)
@@ -36,11 +37,12 @@ public sealed class MainViewModel : Observable
         Security = new SecurityViewModel(this);
         DiskMap = new DiskMapViewModel(this);
         Home = new HomeViewModel(this);
+        Automation = new AutomationViewModel(this);
         NavItem Section(string title) => new(this, null, title);
         NavItem Item(Page page) => new(this, page);
         Navigation =
         [
-            Section(L.T("Mon PC")), Item(Page.Home), Item(Page.DiskMap), Item(Page.Performance), Item(Page.Security),
+            Section(L.T("Mon PC")), Item(Page.Home), Item(Page.DiskMap), Item(Page.Performance), Item(Page.Security), Item(Page.Automatic),
             Section(L.T("Faire de la place")), Item(Page.Junk), Item(Page.System), Item(Page.LargeFiles), Item(Page.Duplicates), Item(Page.Downloads), Item(Page.Developer),
             Section(L.T("Applications")), Item(Page.Apps), Item(Page.Orphans), Item(Page.Startup),
             Section(L.T("Corbeille")), Item(Page.Trash),
@@ -55,6 +57,7 @@ public sealed class MainViewModel : Observable
         Page.DiskMap => Symbol.Grid,
         Page.Performance => Symbol.Gauge,
         Page.Security => Symbol.ShieldCheckmark,
+        Page.Automatic => Symbol.Clock,
         Page.Junk => Symbol.BroomSparkle,
         Page.System => Symbol.WindowWrench,
         Page.LargeFiles => Symbol.Archive,
@@ -95,6 +98,7 @@ public sealed class MainViewModel : Observable
         Page.DiskMap => DiskMap,
         Page.Performance => Performance,
         Page.Security => Security,
+        Page.Automatic => Automation,
         var page => Modules[page],
     };
 

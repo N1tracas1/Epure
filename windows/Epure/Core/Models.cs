@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace Epure.Core;
 
-public enum Page { Home, DiskMap, Performance, Security, Junk, System, LargeFiles, Duplicates, Downloads, Developer, Apps, Orphans, Startup, Trash }
+public enum Page { Home, DiskMap, Performance, Security, Junk, System, LargeFiles, Duplicates, Downloads, Developer, Apps, Orphans, Startup, Trash, Automatic }
 
 /// Niveau de risque affiché en haut de chaque rubrique.
 public enum Safety { Safe, Check, Careful, Permanent }
@@ -15,7 +15,7 @@ public static class Pages
     public static readonly Page[] HomeScan = [Page.Junk, Page.System, Page.LargeFiles, Page.Downloads, Page.Developer, Page.Orphans, Page.Trash];
 
     /// Rubrique qui analyse le disque (les autres ont leur propre écran).
-    public static bool ScansDisk(this Page page) => page is not (Page.Home or Page.DiskMap or Page.Performance or Page.Security);
+    public static bool ScansDisk(this Page page) => page is not (Page.Home or Page.DiskMap or Page.Performance or Page.Security or Page.Automatic);
 
     public static string Title(this Page page) => page switch
     {
@@ -32,6 +32,7 @@ public static class Pages
         Page.Apps => L.T("Applications"),
         Page.Orphans => L.T("Restes d’apps"),
         Page.Startup => L.T("Démarrage"),
+        Page.Automatic => L.T("Automatique"),
         _ => L.T("Corbeille"),
     };
 
@@ -50,12 +51,13 @@ public static class Pages
         Page.Apps => L.T("Désinstalle une app avec son propre désinstalleur, puis met à la corbeille ce qu’elle a laissé dans tes dossiers (réglages, caches). Les composants de Windows ne sont pas proposés."),
         Page.Orphans => L.T("Dossiers de données laissés par des apps qui ne sont plus sur ton PC. Rien n’est coché : vérifie chaque dossier, surtout s’il porte le nom d’un éditeur."),
         Page.Startup => L.T("Ce qui se lance avec ton PC : apps, tâches planifiées, services et extensions de navigateur, hors ceux de Windows. Désactiver ce que tu n’utilises plus accélère le démarrage ; tout se réactive d’un clic."),
+        Page.Automatic => L.T("Épure surveille ton disque et prépare des nettoyages à intervalle régulier. Il te prévient : rien n’est supprimé sans ton accord."),
         _ => L.T("Ce que tu as déjà jeté. Vider la corbeille libère l’espace pour de bon."),
     };
 
     public static Safety Safety(this Page page) => page switch
     {
-        Page.Home or Page.DiskMap or Page.Performance or Page.Security or Page.Junk => Core.Safety.Safe,
+        Page.Home or Page.DiskMap or Page.Performance or Page.Security or Page.Automatic or Page.Junk => Core.Safety.Safe,
         Page.Startup => Core.Safety.Careful,
         Page.Trash or Page.System => Core.Safety.Permanent,
         _ => Core.Safety.Check,
@@ -175,8 +177,18 @@ public sealed class Settings
     public int LargeFileMegabytes { get; set; } = 512;
     public int DuplicateMegabytes { get; set; } = 10;
 
+    // Automatique
+    public bool RunInBackground { get; set; }
+    public bool DiskAlert { get; set; } = true;
+    public int DiskAlertGigabytes { get; set; } = 10;
+    public DateTime? LastDiskAlert { get; set; }
+    public List<CleanupSchedule> Schedules { get; set; } = [];
+    /// Le message « Épure reste près de l’horloge » n’est montré qu’une fois.
+    public bool TrayHintShown { get; set; }
+
     public static readonly int[] LargeFilePresets = [100, 250, 512, 1_024, 2_048, 5_120];
     public static readonly int[] DuplicatePresets = [1, 5, 10, 50, 100, 500];
+    public static readonly int[] DiskAlertPresets = [5, 10, 20, 50];
 
     static string FilePath => System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Epure", "settings.json");
 

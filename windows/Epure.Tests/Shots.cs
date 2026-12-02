@@ -20,6 +20,11 @@ static class Shots
         // Pour que la suite des tâches asynchrones revienne sur ce fil, comme dans l’app.
         SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext());
 
+        // Page Automatique : deux nettoyages programmés (sans enregistrer les réglages de ce Mac).
+        App.Settings.Schedules = [
+            new CleanupSchedule { Page = Page.Home, Frequency = Frequency.Weekly, LastRun = DateTime.Now.AddDays(-2) },
+            new CleanupSchedule { Page = Page.Junk, Frequency = Frequency.Monthly, LastRun = DateTime.Now.AddDays(-10) },
+        ];
         var main = new MainViewModel(App.Settings);
         var window = new MainWindow { DataContext = main, Width = 1180, Height = 808 };
         window.Show();
@@ -70,6 +75,14 @@ static class Shots
         main.Performance.Rows.First(r => r.CanQuit).Force();
         Save($"{index++:00}-confirmation-forcer");
         main.CancelPending();
+
+        // Message près de l’horloge après une préparation automatique.
+        var toast = new Views.ToastWindow(new Toast(L.F("Nettoyage prêt : {0}", Page.Junk.Title()),
+            main.Modules[Page.Junk].Summary + ". " + L.T("Rien n’a été supprimé : vérifie, puis confirme."), L.T("Voir"), () => { }));
+        toast.Show();
+        Pump(() => true, 300);
+        using (var frame = toast.CaptureRenderedFrame()) frame?.Save(Path.Combine(folder, $"{index++:00}-notification.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+        Console.WriteLine("  notification");
     }
 
     /// Fait tourner la boucle de l’interface jusqu’à ce que la condition soit vraie (ou le délai écoulé).
