@@ -92,8 +92,8 @@ public sealed class ModuleViewModel(Page page, MainViewModel main) : Observable
     public bool IsTrash => Page == Page.Trash;
     public bool CanRestore => Page == Page.Trash && Selected.Count > 0 && !Main.IsBusy;
 
-    public bool CanToggleAll => Page is not (Page.Trash or Page.Startup) && results is { Count: > 0 };
-    public string ToggleAllText => results is { Count: > 0 } r && r.All(i => i.IsSelected) ? L.T("Tout décocher") : L.T("Tout cocher");
+    public bool CanToggleAll => Page != Page.Startup && results is { Count: > 0 };
+    public string ToggleAllText => results is { Count: > 0 } r && r.All(i => i.IsSelected) ? L.T("Tout désélectionner") : L.T("Tout sélectionner");
 
     public void ToggleAll()
     {

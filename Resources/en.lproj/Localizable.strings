@@ -224,8 +224,8 @@
 "Tout afficher : donner l’accès complet au disque…" = "Show everything: grant Full Disk Access…";
 "Tout ce qui est dans la corbeille%@ sera supprimé définitivement. Cette action est irréversible." = "Everything in the Trash%@ will be deleted permanently. This can’t be undone.";
 "Tout ce qu’Épure peut vérifier" = "Everything Épure can check";
-"Tout cocher" = "Check All";
-"Tout décocher" = "Uncheck All";
+"Tout sélectionner" = "Select All";
+"Tout désélectionner" = "Deselect All";
 "Tout est activé" = "Everything is on";
 "Tout mon dossier personnel (long)" = "My whole home folder (slow)";
 "Tout va bien : ton Mac a de la marge.%@ Pas besoin de « nettoyer » la mémoire, macOS la gère tout seul." = "All good: your Mac has room to spare.%@ No need to “clean” memory — macOS manages it on its own.";

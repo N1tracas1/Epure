@@ -105,8 +105,8 @@ struct ModuleView: View {
                 Button { chooseApps() } label: { Label("Choisir une app…", systemImage: "plus.app") }
                     .help("Désinstaller une app rangée ailleurs que dans le dossier Applications")
             }
-            if page != .trash, let found = model.results[page], found.contains(where: model.canSelect) {
-                Button(model.allSelected(page) ? String(localized: "Tout décocher") : String(localized: "Tout cocher")) { model.toggleAll(page) }
+            if let found = model.results[page], found.contains(where: model.canSelect) {
+                Button(model.allSelected(page) ? String(localized: "Tout désélectionner") : String(localized: "Tout sélectionner")) { model.toggleAll(page) }
             }
             Button { model.scan(page) } label: {
                 Label("Analyser à nouveau", systemImage: "arrow.clockwise")

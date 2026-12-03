@@ -127,7 +127,7 @@ struct MailView: View {
                 Spacer()
                 if !visible.isEmpty {
                     let all = selection.count == visible.count
-                    Button(all ? String(localized: "Tout décocher") : String(localized: "Tout cocher")) { selection = all ? [] : Set(visible.map(\.id)) }
+                    Button(all ? String(localized: "Tout désélectionner") : String(localized: "Tout sélectionner")) { selection = all ? [] : Set(visible.map(\.id)) }
                 }
             }
         }
