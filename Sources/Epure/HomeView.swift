@@ -159,7 +159,7 @@ private struct ModuleCard: View {
         case .apps: String(localized: "\(found.count) apps installées")
         case .startup: String(localized: "\(found.count) programme(s) au démarrage")
         case .trash: String(localized: "\(size) dans la corbeille")
-        case .home, .diskMap, .performance, .security, .mail: ""
+        case .home, .diskMap, .performance, .security, .automation, .mail: ""
         }
     }
 }

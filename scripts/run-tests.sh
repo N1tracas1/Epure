@@ -23,4 +23,7 @@ sed -i '' 's/^@main$//' "$WORK/src/EpureApp.swift"
 compile -o "$WORK/disk" "$ROOT/scripts/test-disk-rules.swift" "$WORK"/src/*.swift
 "$WORK/disk"
 
+compile -o "$WORK/automation" "$ROOT/scripts/test-automation.swift" "$WORK"/src/*.swift
+"$WORK/automation"
+
 "$ROOT/scripts/check-translations.sh"

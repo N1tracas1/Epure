@@ -37,3 +37,20 @@ func runTool(_ path: String, _ arguments: [String]) throws -> ToolResult {
     process.waitUntilExit()
     return ToolResult(status: process.terminationStatus, output: String(decoding: outputData, as: UTF8.self), errors: String(decoding: errorData.data, as: UTF8.self))
 }
+
+/// Fin de tâche en deux temps : « Quitter » (comme ⌘Q), puis, après une confirmation à part, « Forcer l’arrêt ».
+enum EndTask {
+    /// Une app de l’utilisateur : jamais Épure, jamais une app de macOS (Finder, Dock…).
+    static func canEnd(pid: Int32, bundlePath: String?, ownPID: Int32) -> Bool {
+        guard pid > 1, pid != ownPID, let bundlePath, !bundlePath.isEmpty else { return false }
+        return !["/System/", "/usr/", "/sbin/", "/bin/", "/Library/Apple/"].contains { bundlePath.hasPrefix($0) }
+    }
+
+    /// Vrai si toutes les apps se sont arrêtées avant le délai.
+    @MainActor
+    static func waitGone(_ apps: [NSRunningApplication], seconds: Double) async -> Bool {
+        let deadline = Date().addingTimeInterval(seconds)
+        while apps.contains(where: { !$0.isTerminated }), Date() < deadline { try? await Task.sleep(for: .milliseconds(250)) }
+        return apps.allSatisfy(\.isTerminated)
+    }
+}

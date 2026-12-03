@@ -28,13 +28,23 @@ struct ScanItem: Identifiable, Sendable {
     var startup: StartupSource? = nil
 }
 
-enum StartupSource: Sendable {
+enum StartupSource: Equatable, Sendable {
     /// ~/Library/LaunchAgents : arrêté puis mis à la corbeille.
     case userAgent
     /// « Ouvrir à la connexion » : retiré de la liste, l’app reste installée.
     case loginItem
     /// /Library/LaunchAgents et LaunchDaemons : installés avec un mot de passe administrateur, montrés sans y toucher.
     case allUsers
+    /// Extension d’un navigateur : montrée sans y toucher, « Gérer… » ouvre le navigateur.
+    case browserExtension(BrowserExtension)
+
+    /// Montré sans case à cocher : Épure n’y touche pas.
+    var readOnly: Bool {
+        switch self {
+        case .allUsers, .browserExtension: true
+        case .userAgent, .loginItem: false
+        }
+    }
 }
 
 struct DiskScanReport: Sendable {
@@ -167,7 +177,7 @@ enum DiskScanner {
         case .orphans: [scanOrphans]
         case .startup: [scanStartup]
         case .trash: [scanTrash]
-        case .diskMap, .performance, .security, .mail: []
+        case .diskMap, .performance, .security, .automation, .mail: []
         }
         var items: [ScanItem] = []
         var notes: [String] = []
@@ -642,6 +652,16 @@ enum DiskScanner {
                 let detail = source == .allUsers ? String(localized: "Pour tous les utilisateurs · \(url.deletingLastPathComponent().path)") : c.tilde(url)
                 return ScanItem(id: url.path, url: url, name: url.deletingPathExtension().lastPathComponent, detail: detail, size: Int64(size), kind: .startup, date: modificationDate(url), startup: source)
             }
+        }
+        let applicationSupport = c.home.appendingPathComponent("Library/Application Support", isDirectory: true)
+        items += BrowserExtensions.read(applicationSupport: applicationSupport).map { ext in
+            var parts = [String(localized: "Extension de \(ext.browser)")]
+            if !ext.profile.isEmpty { parts.append(String(localized: "profil \(ext.profile)")) }
+            if ext.policy { parts.append(String(localized: "imposée par un profil de gestion")) }
+            else if ext.unpacked { parts.append(String(localized: "installée à la main")) }
+            if !ext.enabled { parts.append(String(localized: "désactivée")) }
+            return ScanItem(id: "extension:\(ext.browser):\(ext.profile):\(ext.id)", url: URL(fileURLWithPath: ext.folder), name: ext.name,
+                            detail: parts.joined(separator: " · "), size: 0, kind: .startup, startup: .browserExtension(ext))
         }
         return items
     }
