@@ -30,7 +30,10 @@ struct EpureApp: App {
         }
         .windowToolbarStyle(.unified)
 
-        MenuBarExtra("Épure", systemImage: "sparkles", isInserted: $automation.menuBarIcon) {
+        // SwiftUI renvoie la valeur à chaque mise à jour ; la réécrire à l’identique relance la mise à jour, en boucle jusqu’au plantage.
+        MenuBarExtra("Épure", systemImage: "sparkles", isInserted: Binding(
+            get: { automation.menuBarIcon },
+            set: { if automation.menuBarIcon != $0 { automation.menuBarIcon = $0 } })) {
             MenuBarMenu(model: model)
                 .environment(\.locale, appLocale)
         }
@@ -375,6 +378,10 @@ private struct Sidebar: View {
                     .help("Choisir la langue d’Épure")
                 }
                 .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                // Sans fond, la liste qui défile dessous reste visible à travers.
+                .background(.bar)
+                .overlay(alignment: .top) { Divider() }
             }
         }
     }
