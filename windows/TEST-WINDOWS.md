@@ -1,7 +1,7 @@
 # Essai d’Épure sur un PC Windows
 
 Copie `Epure-win-Setup.exe` sur le PC (clé USB, OneDrive…) et double-clique dessus : il s’installe dans ton dossier utilisateur, sans droits d’administrateur, avec un raccourci sur le Bureau et dans le menu Démarrer.
-Au premier lancement, SmartScreen bloque l’installateur (il n’est pas signé) : « Informations complémentaires » → « Exécuter quand même ».
+Au premier lancement, SmartScreen bloque l’installateur (il n’est pas signé) : « Informations complémentaires » → « Exécuter quand même ». Si « Contrôle intelligent des applications » (Windows 11) est activé, il bloque Épure sans recours (« Une stratégie de contrôle d’application a bloqué ce fichier ») : le désactiver dans Sécurité Windows → Contrôle d’applications et de navigateurs, ou signer l’installateur.
 Ensuite, à chaque lancement, Windows demande d’autoriser l’app à apporter des modifications (éditeur inconnu) : réponds « Oui ».
 
 Note ce qui cloche (capture d’écran + rubrique) : je corrige ensuite.
