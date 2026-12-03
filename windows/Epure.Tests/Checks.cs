@@ -41,6 +41,7 @@ static partial class Checks
             ("Sécurité", SecurityRules),
             ("Sauvegardes d’iPhone", BackupInfo),
             ("Arrière-plan", BackgroundRules),
+            ("Optimisation", HealthChecks),
         };
         foreach (var (name, test) in tests)
         {
@@ -379,5 +380,46 @@ static partial class Checks
         var back = JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(settings))!;
         Is(back.RunInBackground && back.DiskAlertGigabytes == 20 && back.LastDiskAlert == start && back.LastUpdateCheck is null, "réglages relus");
         Is(back.Schedules is [{ Page: Page.Junk, Frequency: Frequency.Weekly }] && back.Schedules[0].NextRun == start.AddDays(7), "nettoyage programmé relu");
+    }
+
+    // MARK: Optimisation
+
+    static void HealthChecks()
+    {
+        const long Gb = 1_073_741_824;
+        Equal(HealthLevel.Ok, HealthRules.Disk(50 * Gb, 250 * Gb).Level, "20 % libres");
+        Equal(HealthLevel.Warning, HealthRules.Disk(20 * Gb, 250 * Gb).Level, "8 % libres");
+        Equal(HealthLevel.Problem, HealthRules.Disk(10 * Gb, 250 * Gb).Level, "4 % libres");
+        Equal(HealthLevel.Unknown, HealthRules.Disk(0, 0).Level, "disque inconnu");
+        Is(HealthRules.Cpu(70).Level == HealthLevel.Ok && HealthRules.Cpu(71).Level == HealthLevel.Warning && HealthRules.Cpu(95).Level == HealthLevel.Problem, "seuils du processeur");
+        Is(HealthRules.Memory(79).Level == HealthLevel.Ok && HealthRules.Memory(80).Level == HealthLevel.Warning && HealthRules.Memory(90).Level == HealthLevel.Problem, "seuils de la mémoire");
+        Is(HealthRules.Startup(10).Level == HealthLevel.Ok && HealthRules.Startup(11).Level == HealthLevel.Warning, "seuil du démarrage");
+        Is(HealthRules.Protections([], 0).Level == HealthLevel.Ok && HealthRules.Protections(["BitLocker"], 0).Level == HealthLevel.Warning && HealthRules.Protections([], 1).Level == HealthLevel.Unknown, "protections");
+        Is(HealthRules.Updates(null).Level == HealthLevel.Unknown && HealthRules.Updates([]).Level == HealthLevel.Ok && HealthRules.Updates(["KB1"]).Level == HealthLevel.Warning, "mises à jour");
+        Is(HealthRules.DiskHealth("Healthy").Level == HealthLevel.Ok && HealthRules.DiskHealth("Unhealthy").Level == HealthLevel.Problem && HealthRules.DiskHealth(null).Level == HealthLevel.Unknown, "santé du disque");
+        Is(HealthRules.Crashes(["a", "b"], 0).Level == HealthLevel.Ok && HealthRules.Crashes(["a", "a", "b"], 0).Level == HealthLevel.Warning && HealthRules.Crashes([], 1).Level == HealthLevel.Problem, "plantages");
+        Is(HealthRules.Drivers(null).Level == HealthLevel.Unknown && HealthRules.Drivers([]).Level == HealthLevel.Ok && HealthRules.Drivers(["Wi-Fi"]).Level == HealthLevel.Warning, "pilotes");
+        Is(HealthRules.BootTime(60).Level == HealthLevel.Ok && HealthRules.BootTime(61).Level == HealthLevel.Warning && HealthRules.BootTime(121).Level == HealthLevel.Problem, "durée du démarrage");
+        Is(HealthRules.Uptime(13).Level == HealthLevel.Ok && HealthRules.Uptime(14).Level == HealthLevel.Warning, "dernier redémarrage");
+        Is(HealthRules.Connection(null, null, false).Level == HealthLevel.Problem && HealthRules.Connection("Wi-Fi", "192.168.1.1", false).Level == HealthLevel.Ok, "connexion");
+        Is(HealthRules.Latency("internet", "", new(12, 0)).Level == HealthLevel.Ok && HealthRules.Latency("internet", "", new(80, 0)).Level == HealthLevel.Warning
+           && HealthRules.Latency("internet", "", new(12, 10)).Level == HealthLevel.Warning && HealthRules.Latency("internet", "", new(12, 25)).Level == HealthLevel.Problem && HealthRules.Latency("internet", "", new(null, 100)).Level == HealthLevel.Problem, "temps de réponse");
+        Is(HealthRules.Dns(30, []).Level == HealthLevel.Ok && HealthRules.Dns(200, []).Level == HealthLevel.Warning && HealthRules.Dns(null, []).Level == HealthLevel.Problem, "DNS");
+        Is(HealthRules.Proxy(true).Level == HealthLevel.Warning && HealthRules.Proxy(false).Level == HealthLevel.Ok, "proxy");
+
+        // État général : le pire contrôle connu ; les inconnus ne comptent pas.
+        List<HealthCheck> checks = [HealthRules.Cpu(10), HealthRules.Updates(null), HealthRules.Startup(12), HealthRules.DiskHealth("Unhealthy")];
+        Equal(HealthLevel.Problem, HealthRules.Overall(checks), "état général");
+        Equal(HealthLevel.Unknown, HealthRules.Overall([HealthRules.Updates(null)]), "rien de connu");
+        Equal("diskHealth,startup", string.Join(",", HealthRules.Recommendations(checks).Select(c => c.Id)), "recommandations, la plus grave d’abord");
+
+        // Réponse du script PowerShell (un tableau d’un élément arrive comme une simple valeur).
+        var system = HealthProbe.ParseSystem("""{"updates":"KB5050000","disks":["Healthy","Warning"],"crashes":["Teams.exe","Teams.exe"],"shutdowns":1,"devices":[],"boot":45210,"uptime":3}""");
+        Is(system.Updates is ["KB5050000"] && system.DiskStatus == "Warning" && system.CrashedApps.Count == 2 && system.Shutdowns == 1, "lecture du script");
+        Is(system.FailingDevices is [] && system.BootSeconds == 45 && system.UptimeDays == 3, "pilotes, démarrage, redémarrage");
+        var empty = HealthProbe.ParseSystem("{}");
+        Is(empty.Updates is null && empty.DiskStatus is null && empty.FailingDevices is null && empty.BootSeconds is null, "rien lu : inconnu, pas vert");
+        Is(HealthProbe.ParseSystem("pas du JSON").Updates is null, "réponse illisible");
+        Is(HealthProbe.IsVpn(System.Net.NetworkInformation.NetworkInterfaceType.Ethernet, "WireGuard VPN Tunnel") && !HealthProbe.IsVpn(System.Net.NetworkInformation.NetworkInterfaceType.Wireless80211, "Intel Wi-Fi 6"), "VPN reconnu");
     }
 }

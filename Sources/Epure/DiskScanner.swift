@@ -177,7 +177,7 @@ enum DiskScanner {
         case .orphans: [scanOrphans]
         case .startup: [scanStartup]
         case .trash: [scanTrash]
-        case .diskMap, .performance, .security, .automation, .mail: []
+        case .optimization, .diskMap, .performance, .security, .automation, .mail: []
         }
         var items: [ScanItem] = []
         var notes: [String] = []

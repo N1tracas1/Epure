@@ -145,7 +145,7 @@ enum Safety {
 }
 
 enum Page: String, CaseIterable, Identifiable, Codable, Sendable {
-    case home, diskMap, performance, security, automation, junk, largeFiles, duplicates, downloads, developer, mail, apps, orphans, startup, trash
+    case optimization, home, diskMap, performance, security, automation, junk, largeFiles, duplicates, downloads, developer, mail, apps, orphans, startup, trash
 
     /// Rubriques remplies par « Analyser mon Mac » sur l’accueil.
     static let homeScan: [Page] = [.junk, .largeFiles, .downloads, .developer, .orphans, .trash]
@@ -154,6 +154,7 @@ enum Page: String, CaseIterable, Identifiable, Codable, Sendable {
 
     var title: String {
         switch self {
+        case .optimization: String(localized: "Optimisation")
         case .home: String(localized: "Accueil")
         case .diskMap: String(localized: "Carte du disque")
         case .performance: String(localized: "Performances")
@@ -174,6 +175,7 @@ enum Page: String, CaseIterable, Identifiable, Codable, Sendable {
 
     var icon: String {
         switch self {
+        case .optimization: "stethoscope"
         case .home: "house"
         case .diskMap: "square.grid.3x3.topleft.filled"
         case .performance: "gauge.with.dots.needle.67percent"
@@ -194,6 +196,7 @@ enum Page: String, CaseIterable, Identifiable, Codable, Sendable {
 
     var explanation: String {
         switch self {
+        case .optimization: String(localized: "Bilan de santé de ton Mac : performances, stockage, démarrage, système, sécurité et réseau. L’analyse ne modifie rien ; chaque recommandation t’envoie là où agir.")
         case .home: String(localized: "Vue d’ensemble de ton Mac.")
         case .diskMap: String(localized: "Ce qui prend de la place dans ton dossier personnel, dossier par dossier. Clique sur un bloc pour l’ouvrir. Rien n’est supprimé ici : affiche l’élément dans le Finder pour décider.")
         case .security: String(localized: "Vérifie les protections de macOS, les programmes qui se lancent tout seuls et tes fichiers, avec un antivirus.")
@@ -213,11 +216,11 @@ enum Page: String, CaseIterable, Identifiable, Codable, Sendable {
     }
 
     /// Rubrique qui analyse le disque (les autres ont leur propre écran).
-    var scansDisk: Bool { ![.home, .diskMap, .performance, .security, .automation, .mail].contains(self) }
+    var scansDisk: Bool { ![.optimization, .home, .diskMap, .performance, .security, .automation, .mail].contains(self) }
 
     var safety: Safety {
         switch self {
-        case .home, .diskMap, .performance, .security, .automation, .junk: .safe
+        case .optimization, .home, .diskMap, .performance, .security, .automation, .junk: .safe
         case .largeFiles, .duplicates, .downloads, .developer, .mail, .apps, .orphans: .check
         case .startup: .careful
         case .trash: .permanent
@@ -226,7 +229,7 @@ enum Page: String, CaseIterable, Identifiable, Codable, Sendable {
 
     var emptyMessage: String {
         switch self {
-        case .home, .diskMap, .performance, .security, .automation, .mail: ""
+        case .optimization, .home, .diskMap, .performance, .security, .automation, .mail: ""
         case .junk: String(localized: "Aucun fichier inutile trouvé.")
         case .largeFiles: String(localized: "Aucun fichier ne dépasse la taille choisie.")
         case .duplicates: String(localized: "Aucun doublon trouvé.")
@@ -280,6 +283,7 @@ struct ContentView: View {
     @StateObject private var mailCleaner = MailCleaner()
     @StateObject private var diskMap = DiskMapModel()
     @StateObject private var folderAccess = FolderAccessManager()
+    @StateObject private var optimization = OptimizationModel()
 
     var body: some View {
         NavigationSplitView {
@@ -288,6 +292,7 @@ struct ContentView: View {
         } detail: {
             Group {
                 switch model.page {
+                case .optimization: OptimizationView(optimization: optimization, model: model, monitor: monitor)
                 case .home: HomeView(model: model, monitor: monitor)
                 case .performance: PerformanceView(monitor: monitor, model: model)
                 case .security: SecurityView(clamAV: clamAV, model: model)
@@ -325,6 +330,7 @@ private struct Sidebar: View {
     var body: some View {
         List(selection: Binding(get: { model.page }, set: { if let page = $0 { model.page = page } })) {
             Section("Mon Mac") {
+                row(.optimization)
                 row(.home)
                 row(.diskMap)
                 row(.performance)

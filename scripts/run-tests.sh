@@ -26,4 +26,7 @@ compile -o "$WORK/disk" "$ROOT/scripts/test-disk-rules.swift" "$WORK"/src/*.swif
 compile -o "$WORK/automation" "$ROOT/scripts/test-automation.swift" "$WORK"/src/*.swift
 "$WORK/automation"
 
+compile -o "$WORK/health" "$ROOT/scripts/test-health.swift" "$WORK"/src/*.swift
+"$WORK/health"
+
 "$ROOT/scripts/check-translations.sh"

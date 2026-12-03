@@ -27,6 +27,7 @@ public sealed class MainViewModel : Observable
     public DiskMapViewModel DiskMap { get; }
     public HomeViewModel Home { get; }
     public AutomationViewModel Automation { get; }
+    public OptimizationViewModel Optimization { get; }
     public List<NavItem> Navigation { get; }
 
     public MainViewModel(Settings settings)
@@ -38,21 +39,23 @@ public sealed class MainViewModel : Observable
         DiskMap = new DiskMapViewModel(this);
         Home = new HomeViewModel(this);
         Automation = new AutomationViewModel(this);
+        Optimization = new OptimizationViewModel(this);
         NavItem Section(string title) => new(this, null, title);
         NavItem Item(Page page) => new(this, page);
         Navigation =
         [
-            Section(L.T("Mon PC")), Item(Page.Home), Item(Page.DiskMap), Item(Page.Performance), Item(Page.Security), Item(Page.Automatic),
+            Section(L.T("Mon PC")), Item(Page.Optimization), Item(Page.Home), Item(Page.DiskMap), Item(Page.Performance), Item(Page.Security), Item(Page.Automatic),
             Section(L.T("Faire de la place")), Item(Page.Junk), Item(Page.System), Item(Page.LargeFiles), Item(Page.Duplicates), Item(Page.Downloads), Item(Page.Developer),
             Section(L.T("Applications")), Item(Page.Apps), Item(Page.Orphans), Item(Page.Startup),
             Section(L.T("Corbeille")), Item(Page.Trash),
         ];
-        selectedNav = Navigation[1];
+        selectedNav = Navigation.First(n => n.Page == Page.Home);
         disk = Env.DiskSpace();
     }
 
     public static Symbol IconOf(Page page) => page switch
     {
+        Page.Optimization => Symbol.Stethoscope,
         Page.Home => Symbol.Home,
         Page.DiskMap => Symbol.Grid,
         Page.Performance => Symbol.Gauge,
@@ -94,6 +97,7 @@ public sealed class MainViewModel : Observable
     /// Vue affichée à droite : chaque type a son gabarit dans la fenêtre.
     public object Content => CurrentPage switch
     {
+        Page.Optimization => Optimization,
         Page.Home => Home,
         Page.DiskMap => DiskMap,
         Page.Performance => Performance,

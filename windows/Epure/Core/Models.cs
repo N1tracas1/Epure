@@ -2,7 +2,8 @@ using System.Text.Json;
 
 namespace Epure.Core;
 
-public enum Page { Home, DiskMap, Performance, Security, Junk, System, LargeFiles, Duplicates, Downloads, Developer, Apps, Orphans, Startup, Trash, Automatic }
+/// Nouvelles rubriques à la fin : les réglages enregistrent la valeur numérique.
+public enum Page { Home, DiskMap, Performance, Security, Junk, System, LargeFiles, Duplicates, Downloads, Developer, Apps, Orphans, Startup, Trash, Automatic, Optimization }
 
 /// Niveau de risque affiché en haut de chaque rubrique.
 public enum Safety { Safe, Check, Careful, Permanent }
@@ -15,10 +16,11 @@ public static class Pages
     public static readonly Page[] HomeScan = [Page.Junk, Page.System, Page.LargeFiles, Page.Downloads, Page.Developer, Page.Orphans, Page.Trash];
 
     /// Rubrique qui analyse le disque (les autres ont leur propre écran).
-    public static bool ScansDisk(this Page page) => page is not (Page.Home or Page.DiskMap or Page.Performance or Page.Security or Page.Automatic);
+    public static bool ScansDisk(this Page page) => page is not (Page.Optimization or Page.Home or Page.DiskMap or Page.Performance or Page.Security or Page.Automatic);
 
     public static string Title(this Page page) => page switch
     {
+        Page.Optimization => L.T("Optimisation"),
         Page.Home => L.T("Accueil"),
         Page.DiskMap => L.T("Carte du disque"),
         Page.Performance => L.T("Performances"),
@@ -38,6 +40,7 @@ public static class Pages
 
     public static string Explanation(this Page page) => page switch
     {
+        Page.Optimization => L.T("Bilan de santé de ton PC : performances, stockage, démarrage, système, sécurité et réseau. L’analyse ne modifie rien ; chaque recommandation t’envoie là où agir."),
         Page.Home => L.T("Vue d’ensemble de ton PC."),
         Page.DiskMap => L.T("Ce qui prend de la place dans ton dossier personnel, dossier par dossier. Clique sur un bloc pour l’ouvrir. Rien n’est supprimé ici : affiche l’élément dans l’Explorateur pour décider."),
         Page.Performance => L.T("Utilisation du processeur et de la mémoire vive, en direct. Tu vois quelles apps ralentissent ton PC et tu peux les quitter."),
@@ -57,7 +60,7 @@ public static class Pages
 
     public static Safety Safety(this Page page) => page switch
     {
-        Page.Home or Page.DiskMap or Page.Performance or Page.Security or Page.Automatic or Page.Junk => Core.Safety.Safe,
+        Page.Optimization or Page.Home or Page.DiskMap or Page.Performance or Page.Security or Page.Automatic or Page.Junk => Core.Safety.Safe,
         Page.Startup => Core.Safety.Careful,
         Page.Trash or Page.System => Core.Safety.Permanent,
         _ => Core.Safety.Check,

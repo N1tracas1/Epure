@@ -1,0 +1,159 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Epure.ViewModels"
+             xmlns:v="using:Epure.Views"
+             xmlns:l="using:Epure.Views"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             x:Class="Epure.Views.OptimizationView"
+             x:DataType="vm:OptimizationViewModel">
+  <ScrollViewer>
+    <StackPanel Spacing="18" Margin="24,18,24,24">
+      <!-- En-tête -->
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <Border Width="46" Height="46" CornerRadius="11" Background="{DynamicResource AccentSoft}" Margin="0,0,14,0" VerticalAlignment="Top">
+          <ic:SymbolIcon Symbol="Stethoscope" FontSize="22" Foreground="{DynamicResource Accent}" />
+        </Border>
+        <StackPanel Grid.Column="1" Spacing="6">
+          <TextBlock Text="{Binding Title}" Classes="title" />
+          <TextBlock Text="{Binding Explanation}" Classes="secondary" TextWrapping="Wrap" />
+        </StackPanel>
+        <Panel Grid.Column="2" Margin="12,0,0,0" VerticalAlignment="Top">
+          <Button Classes="accent" IsVisible="{Binding CanAnalyze}" Command="{Binding Analyze}" Padding="16,8">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <ic:SymbolIcon Symbol="Stethoscope" FontSize="16" />
+              <TextBlock Text="{l:T 'Lancer une analyse'}" />
+            </StackPanel>
+          </Button>
+          <StackPanel IsVisible="{Binding IsAnalyzing}" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <ProgressBar IsIndeterminate="True" Width="90" />
+            <TextBlock Text="{l:T 'Analyse en cours…'}" Classes="secondary" />
+          </StackPanel>
+        </Panel>
+      </Grid>
+
+      <!-- État général -->
+      <Border CornerRadius="12" Padding="16" Background="{Binding Level, Converter={x:Static v:Converters.LevelSoftBrush}}">
+        <Grid ColumnDefinitions="Auto,*">
+          <ic:SymbolIcon Symbol="{Binding Level, Converter={x:Static v:Converters.LevelIcon}}" FontSize="32" Margin="0,0,14,0" VerticalAlignment="Center"
+                         Foreground="{Binding Level, Converter={x:Static v:Converters.LevelBrush}}" />
+          <StackPanel Grid.Column="1" Spacing="3">
+            <TextBlock Text="{Binding Summary}" FontSize="18" FontWeight="Bold" />
+            <TextBlock Text="{l:T 'L’état général est celui du contrôle le moins bon : vert, orange ou rouge selon la règle écrite sous chaque contrôle. Pas de note inventée.'}" Classes="caption secondary" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding LastAnalysisText}" IsVisible="{Binding HasAnalysis}" Classes="caption secondary" />
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <!-- Cases -->
+      <UniformGrid Columns="3">
+        <UniformGrid.Styles>
+          <Style Selector="Border.tile">
+            <Setter Property="Background" Value="{DynamicResource Subtle}" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="12" />
+            <Setter Property="Margin" Value="0,0,12,12" />
+          </Style>
+        </UniformGrid.Styles>
+        <Border Classes="tile">
+          <StackPanel Spacing="4">
+            <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="DeveloperBoard" FontSize="14" /><TextBlock Text="{l:T 'Processeur'}" Classes="caption secondary" /></StackPanel>
+            <TextBlock Text="{Binding Main.Performance.CpuPercent}" FontSize="17" FontWeight="SemiBold" />
+          </StackPanel>
+        </Border>
+        <Border Classes="tile">
+          <StackPanel Spacing="4">
+            <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="Ram" FontSize="14" /><TextBlock Text="{l:T 'Mémoire'}" Classes="caption secondary" /></StackPanel>
+            <TextBlock Text="{Binding Main.Performance.MemoryAmount}" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                       Foreground="{Binding Main.Performance.Pressure, Converter={x:Static v:Converters.PressureBrush}}" />
+          </StackPanel>
+        </Border>
+        <Border Classes="tile">
+          <StackPanel Spacing="4">
+            <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="HardDrive" FontSize="14" /><TextBlock Text="{l:T 'Disque libre'}" Classes="caption secondary" /></StackPanel>
+            <TextBlock Text="{Binding DiskText}" FontSize="17" FontWeight="SemiBold" />
+          </StackPanel>
+        </Border>
+        <Border Classes="tile">
+          <StackPanel Spacing="4">
+            <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="Power" FontSize="14" /><TextBlock Text="{l:T 'Au démarrage'}" Classes="caption secondary" /></StackPanel>
+            <TextBlock Text="{Binding StartupText}" FontSize="17" FontWeight="SemiBold" />
+          </StackPanel>
+        </Border>
+        <Border Classes="tile">
+          <StackPanel Spacing="4">
+            <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="ShieldCheckmark" FontSize="14" /><TextBlock Text="{l:T 'Sécurité'}" Classes="caption secondary" /></StackPanel>
+            <TextBlock Text="{Binding SecurityText}" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                       Foreground="{Binding SecurityLevel, Converter={x:Static v:Converters.LevelBrush}}" />
+          </StackPanel>
+        </Border>
+        <Border Classes="tile">
+          <StackPanel Spacing="4">
+            <StackPanel Orientation="Horizontal" Spacing="6"><ic:SymbolIcon Symbol="ClipboardTask" FontSize="14" /><TextBlock Text="{l:T 'Recommandations'}" Classes="caption secondary" /></StackPanel>
+            <TextBlock Text="{Binding RecommendationsText}" FontSize="17" FontWeight="SemiBold" />
+          </StackPanel>
+        </Border>
+      </UniformGrid>
+
+      <TextBlock IsVisible="{Binding ShowIntro}" Text="{l:T 'Lance une analyse : Épure vérifie ton PC sans rien modifier (une à deux minutes).'}" Classes="secondary" TextWrapping="Wrap" />
+
+      <!-- Recommandations -->
+      <Border Classes="card" IsVisible="{Binding HasAnalysis}">
+        <StackPanel Spacing="12">
+          <TextBlock Text="{l:T 'Recommandations'}" Classes="headline" />
+          <TextBlock IsVisible="{Binding NothingToFix}" Text="{l:T 'Rien à corriger pour l’instant.'}" Classes="secondary" />
+          <ItemsControl ItemsSource="{Binding Recommendations}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:CheckRow">
+                <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,12">
+                  <ic:SymbolIcon Symbol="{Binding Level, Converter={x:Static v:Converters.LevelIcon}}" Foreground="{Binding Level, Converter={x:Static v:Converters.LevelBrush}}"
+                                 FontSize="18" Margin="0,0,10,0" VerticalAlignment="Top" />
+                  <StackPanel Grid.Column="1" Spacing="3">
+                    <TextBlock Text="{Binding Headline}" FontWeight="Medium" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Advice}" IsVisible="{Binding HasAdvice}" Classes="secondary" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <Button Grid.Column="2" Content="{Binding OpenText}" IsVisible="{Binding HasPage}" Command="{Binding Open}" Margin="12,0,0,0" VerticalAlignment="Top" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <!-- Détail par catégorie -->
+      <ItemsControl ItemsSource="{Binding Categories}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><StackPanel Spacing="18" /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:CategoryCard">
+            <Border Classes="card">
+              <StackPanel Spacing="12">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <ic:SymbolIcon Symbol="{Binding Icon}" FontSize="18" />
+                  <TextBlock Text="{Binding Title}" Classes="headline" />
+                </StackPanel>
+                <ItemsControl ItemsSource="{Binding Checks}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:CheckRow">
+                      <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,10">
+                        <ic:SymbolIcon Symbol="{Binding Level, Converter={x:Static v:Converters.LevelIcon}}" Foreground="{Binding Level, Converter={x:Static v:Converters.LevelBrush}}"
+                                       FontSize="16" Margin="0,1,10,0" VerticalAlignment="Top" />
+                        <StackPanel Grid.Column="1" Spacing="2">
+                          <Grid ColumnDefinitions="Auto,*">
+                            <TextBlock Text="{Binding Title}" FontWeight="Medium" Margin="0,0,12,0" />
+                            <TextBlock Grid.Column="1" Text="{Binding Value}" Classes="secondary" TextAlignment="Right" TextWrapping="Wrap" />
+                          </Grid>
+                          <TextBlock Text="{Binding Rule}" Classes="caption secondary" Opacity="0.8" TextWrapping="Wrap" />
+                        </StackPanel>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

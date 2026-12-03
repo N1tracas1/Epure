@@ -1,3 +1,4 @@
+using FluentIcons.Common;
 using Avalonia.Threading;
 using Epure.Core;
 
@@ -103,6 +104,9 @@ public sealed class PerformanceViewModel : Observable
 
     public string CpuPercent => L.F("{0} %", (int)Math.Round((snapshot?.Cpu ?? 0) * 100));
     public string MemoryAmount => snapshot is { } s ? L.F("{0} / {1}", Format.Bytes(s.MemoryUsed), Format.Bytes(s.MemoryTotal)) : "";
+    /// Moyenne de la dernière minute (un relevé toutes les 2 s).
+    public double CpuAverage => CpuHistory.TakeLast(30).DefaultIfEmpty(0).Average();
+    public int MemoryLoad => snapshot?.MemoryLoad ?? 0;
     public string CpuChip => L.F("Processeur {0}", CpuPercent);
     public string MemoryChip => L.F("Mémoire {0}", MemoryAmount);
 
@@ -432,4 +436,103 @@ public sealed class DiskMapViewModel(MainViewModel main) : Observable
     }
 
     public List<DiskRow> Rows => current?.Children.Select(c => new DiskRow(c, current, this)).ToList() ?? [];
+}
+
+// MARK: Optimisation
+
+public sealed class CheckRow(HealthCheck check, MainViewModel main)
+{
+    public string Title => check.Title;
+    public string Value => check.Value;
+    public string Rule => check.Rule;
+    public HealthLevel Level => check.Level;
+    public string Headline => L.F("{0} : {1}", check.Title, check.Value);
+    public string? Advice => check.Advice;
+    public bool HasAdvice => check.Advice is not null;
+    public bool HasPage => check.Page is not null;
+    public string OpenText => check.Page is { } page ? L.F("Ouvrir {0}", page.Title()) : "";
+    public void Open() { if (check.Page is { } page) main.Go(page); }
+}
+
+public sealed record CategoryCard(string Title, Symbol Icon, List<CheckRow> Checks);
+
+/// Bilan de santé en lecture seule : chaque contrôle a sa règle ; pour agir, on renvoie vers la rubrique concernée.
+public sealed class OptimizationViewModel(MainViewModel main) : Observable
+{
+    public MainViewModel Main { get; } = main;
+    List<HealthCheck> checks = [];
+    DateTime? lastAnalysis;
+    bool analyzing;
+
+    public bool IsAnalyzing => analyzing;
+    public bool CanAnalyze => !analyzing;
+    public bool HasAnalysis => lastAnalysis is not null;
+    public bool ShowIntro => !HasAnalysis && !analyzing;
+    public string Title => Page.Optimization.Title();
+    public string Explanation => Page.Optimization.Explanation();
+
+    public async Task Analyze()
+    {
+        if (analyzing) return;
+        analyzing = true;
+        RaiseAll();
+        // Lancés ensemble : la recherche de Windows Update et les pings sont les plus longs.
+        var system = Task.Run(() => HealthProbe.System(Main.Env));
+        var protections = Task.Run(() => Security.Protections(Main.Env));
+        var network = Task.Run(() => HealthProbe.Network(Main.Env));
+        var startup = Main.Modules[Page.Startup];
+        if (!startup.HasResults && !Main.IsBusy) await Main.Scan(Page.Startup);
+
+        List<HealthCheck> found = [HealthRules.Cpu(Main.Performance.CpuAverage), HealthRules.Memory(Main.Performance.MemoryLoad)];
+        if (Main.Disk is { } disk) found.Add(HealthRules.Disk(disk.Free, disk.Total));
+        if (startup.HasResults) found.Add(HealthRules.Startup(startup.ActiveStartupApps));
+        found.AddRange(HealthRules.System(await system));
+        var statuses = await protections;
+        found.Add(HealthRules.Protections([.. statuses.Where(p => p.IsOn == false).Select(p => p.Title)], statuses.Count(p => p.IsOn is null)));
+        found.AddRange(HealthRules.Network(await network));
+
+        checks = found;
+        lastAnalysis = DateTime.Now;
+        analyzing = false;
+        RaiseAll();
+    }
+
+    public HealthLevel Level => HealthRules.Overall(checks);
+    public string Summary => Level switch
+    {
+        HealthLevel.Ok => L.T("Tout va bien"),
+        HealthLevel.Warning => L.T("À surveiller"),
+        HealthLevel.Problem => L.T("À corriger"),
+        _ => L.T("Pas encore analysé"),
+    };
+    public string LastAnalysisText => lastAnalysis is { } date
+        ? L.F("Analyse du {0} · {1}", date.ToString("g", L.Culture), L.P(Recommendations.Count, "{0} recommandation", "{0} recommandations")) : "";
+
+    // Cases du haut : processeur et mémoire en direct (liés à Main.Performance), le reste après l’analyse.
+    public string DiskText => Main.Disk is { } disk ? Format.Bytes(disk.Free) : "—";
+    public string StartupText => Main.Modules[Page.Startup] is { HasResults: true } startup ? startup.ActiveStartupApps.ToString(L.Culture) : "—";
+    HealthCheck? SecurityCheck => checks.FirstOrDefault(c => c.Id == "protections");
+    public string SecurityText => SecurityCheck is not { } check ? "—" : check.Level == HealthLevel.Ok ? L.T("Protégé") : check.Value;
+    public HealthLevel SecurityLevel => SecurityCheck?.Level ?? HealthLevel.Unknown;
+    public string RecommendationsText => HasAnalysis ? Recommendations.Count.ToString(L.Culture) : "—";
+
+    public List<CheckRow> Recommendations => [.. HealthRules.Recommendations(checks).Select(c => new CheckRow(c, Main))];
+    public bool NothingToFix => HasAnalysis && Recommendations.Count == 0;
+
+    public List<CategoryCard> Categories =>
+    [
+        .. Enum.GetValues<HealthCategory>()
+            .Select(category => new CategoryCard(category.Title(), IconOf(category), [.. checks.Where(c => c.Category == category).Select(c => new CheckRow(c, Main))]))
+            .Where(card => card.Checks.Count > 0),
+    ];
+
+    static Symbol IconOf(HealthCategory category) => category switch
+    {
+        HealthCategory.Performance => Symbol.Gauge,
+        HealthCategory.Storage => Symbol.HardDrive,
+        HealthCategory.Startup => Symbol.Power,
+        HealthCategory.System => Symbol.DesktopPulse,
+        HealthCategory.Security => Symbol.ShieldCheckmark,
+        _ => Symbol.GlobeDesktop,
+    };
 }

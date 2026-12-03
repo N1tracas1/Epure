@@ -47,6 +47,13 @@ public static class Preview
         new Security.SystemState([new("Microsoft Defender Antivirus", 0x061100)], [], 2, DateTime.Today.AddDays(-9)),
         true, (true, true), true, DateTime.Now);
 
+    /// Une mise à jour en attente et 14 jours sans redémarrer : deux points orange.
+    public static SystemHealth SystemHealth() =>
+        new(["Mise à jour cumulative pour Windows 11 (KB5050000)"], "Healthy", ["Teams.exe", "Teams.exe"], 0, [], 45, 14);
+
+    public static NetworkHealth NetworkHealth() =>
+        new("Wi-Fi", "192.168.1.1", false, new PingResult(4, 0), new PingResult(18, 0), 23, ["192.168.1.1"], false);
+
     const long Mo = 1_048_576;
 
     /// Crée le faux arbre de démonstration la première fois. Fichiers creux : ils n’occupent presque rien sur le disque.

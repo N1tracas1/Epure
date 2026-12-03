@@ -46,11 +46,13 @@ static class Shots
         {
             main.Go(page);
             if (page == Page.DiskMap) _ = main.DiskMap.Scan();
+            if (page == Page.Optimization) _ = main.Optimization.Analyze();
             Pump(page switch
             {
                 Page.DiskMap => () => !main.DiskMap.IsScanning,
                 Page.Performance => () => !main.Performance.Loading,
                 Page.Security => () => !main.Security.LoadingProtections && !main.Security.IsAuditing,
+                Page.Optimization => () => main.Optimization.HasAnalysis,
                 _ => () => !main.IsBusy,
             });
             Save($"{index++:00}-{page}");

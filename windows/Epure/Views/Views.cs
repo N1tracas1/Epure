@@ -11,6 +11,7 @@ public sealed class PageViews : IDataTemplate
 {
     public Control? Build(object? data) => data switch
     {
+        OptimizationViewModel => new OptimizationView(),
         HomeViewModel => new HomeView(),
         DiskMapViewModel => new DiskMapView(),
         PerformanceViewModel => new PerformanceView(),
@@ -41,6 +42,11 @@ public partial class ScanProgressView : UserControl
 public partial class AutomationView : UserControl
 {
     public AutomationView() => InitializeComponent();
+}
+
+public partial class OptimizationView : UserControl
+{
+    public OptimizationView() => InitializeComponent();
 }
 
 public partial class PerformanceView : UserControl

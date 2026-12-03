@@ -25,6 +25,8 @@ public sealed class ModuleViewModel(Page page, MainViewModel main) : Observable
     public void Act() => Main.RequestTrash(Page);
     public long TotalSize => results?.Sum(i => i.Item.Size) ?? 0;
     public int Count => results?.Count ?? 0;
+    /// Démarrage : programmes lancés à l’ouverture de session (hors tâches, services et extensions).
+    public int ActiveStartupApps => results?.Count(i => i.Category == 1 && i.StartupEnabled) ?? 0;
     public IReadOnlyList<string> Notes => HasResults && !IsScanning ? notes : [];
 
     /// Analyse de cette rubrique en cours (ou de l’accueil, qui la remplit).

@@ -49,6 +49,25 @@ public static class Converters
     public static readonly IValueConverter PressureBrush = new FuncValueConverter<int, IBrush>(level => new SolidColorBrush(level switch { 0 => Palette.Accent, 1 => Palette.Warning, _ => Palette.Danger }));
 
     public static readonly IValueConverter Icon = new FuncValueConverter<Page, FluentIcons.Common.Symbol>(MainViewModel.IconOf);
+
+    static Color LevelColor(HealthLevel level) => level switch
+    {
+        HealthLevel.Ok => Palette.Accent,
+        HealthLevel.Warning => Palette.Warning,
+        HealthLevel.Problem => Palette.Danger,
+        _ => Palette.Gray,
+    };
+
+    /// Couleur d’un contrôle d’Optimisation, pleine ou en fond pâle, et son pictogramme.
+    public static readonly IValueConverter LevelBrush = new FuncValueConverter<HealthLevel, IBrush>(l => new SolidColorBrush(LevelColor(l)));
+    public static readonly IValueConverter LevelSoftBrush = new FuncValueConverter<HealthLevel, IBrush>(l => new SolidColorBrush(LevelColor(l), 0.10));
+    public static readonly IValueConverter LevelIcon = new FuncValueConverter<HealthLevel, FluentIcons.Common.Symbol>(l => l switch
+    {
+        HealthLevel.Ok => FluentIcons.Common.Symbol.CheckmarkCircle,
+        HealthLevel.Warning => FluentIcons.Common.Symbol.ErrorCircle,
+        HealthLevel.Problem => FluentIcons.Common.Symbol.DismissCircle,
+        _ => FluentIcons.Common.Symbol.QuestionCircle,
+    });
 }
 
 /// Anneau d’occupation du disque.
