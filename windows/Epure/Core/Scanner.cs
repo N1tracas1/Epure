@@ -37,6 +37,7 @@ public static partial class Scanner
             Page.Duplicates => [Duplicates],
             Page.Downloads => [Downloads],
             Page.Developer => [Developer],
+            Page.Hidden => [HiddenFiles],
             Page.Apps => [Applications],
             Page.Orphans => [Orphans],
             Page.Startup => [StartupPrograms],

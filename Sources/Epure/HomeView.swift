@@ -155,7 +155,7 @@ private struct ModuleCard: View {
         case .junk: String(localized: "\(size) à libérer")
         case .largeFiles: String(localized: "\(found.count) fichier(s) · \(size)")
         case .duplicates: String(localized: "\(found.count) copie(s) · \(size)")
-        case .downloads, .developer, .orphans: String(localized: "\(size) à vérifier")
+        case .downloads, .developer, .hidden, .orphans: String(localized: "\(size) à vérifier")
         case .apps: String(localized: "\(found.count) apps installées")
         case .startup: String(localized: "\(found.count) programme(s) au démarrage")
         case .trash: String(localized: "\(size) dans la corbeille")

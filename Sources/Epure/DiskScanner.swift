@@ -173,6 +173,7 @@ enum DiskScanner {
         case .duplicates: [scanDuplicates]
         case .downloads: [scanDownloads]
         case .developer: [scanDeveloper]
+        case .hidden: [scanHidden]
         case .apps: [scanApps]
         case .orphans: [scanOrphans]
         case .startup: [scanStartup]
@@ -409,6 +410,106 @@ enum DiskScanner {
             }
         }
         return found
+    }
+
+    // MARK: Fichiers cachés
+
+    /// Petit fichier caché que macOS recrée, ou qu’un Mac laisse inutilement sur un disque.
+    enum HiddenJunk: String, CaseIterable { case finder, appleDouble, shellCache }
+
+    /// `header` : 4 premiers octets, lus seulement pour les noms « ._ » (en-tête AppleDouble 00 05 16 07).
+    static func hiddenJunk(name: String, header: Data?) -> HiddenJunk? {
+        if name == ".DS_Store" { return .finder }
+        if name.hasPrefix(".zcompdump") { return .shellCache }
+        if name.hasPrefix("._"), header == Data([0x00, 0x05, 0x16, 0x07]) { return .appleDouble }
+        return nil
+    }
+
+    /// « .zshrc.bak », « .claude.json.backup », « .profile.old.2 »…
+    static func isHiddenBackup(_ name: String) -> Bool {
+        name.hasPrefix(".") && name.range(of: #"\.(bak|backup|old)([.\-_].*)?$"#, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
+    /// Dossier caché d’un outil : proposé (non coché) quand ni l’app ni la commande ne sont plus sur le Mac.
+    private static let hiddenToolFolders: [(folder: String, tool: String, bundleIDs: [String], commands: [String])] = [
+        (".android", "Android Studio", ["com.google.android.studio"], ["adb"]),
+        (".vscode", "Visual Studio Code", ["com.microsoft.VSCode"], ["code"]),
+        (".cursor", "Cursor", ["com.todesktop.230313mzl4w4u92"], ["cursor"]),
+        (".ollama", "Ollama", ["com.electron.ollama"], ["ollama"]),
+        (".lmstudio", "LM Studio", ["ai.elementlabs.lmstudio"], ["lms"]),
+        (".colima", "Colima", [], ["colima"]),
+        (".vagrant.d", "Vagrant", [], ["vagrant"]),
+        (".minikube", "Minikube", [], ["minikube"]),
+        (".eclipse", "Eclipse", ["org.eclipse.platform.ide", "org.eclipse.sdk.ide"], ["eclipse"]),
+        (".zoomus", "Zoom", ["us.zoom.xos"], [])
+    ]
+
+    /// Jamais parcourus : réglages et données de macOS, corbeilles, index et dossiers énormes sans .DS_Store utile.
+    private static let hiddenSkippedFolders: Set<String> = ["Library", ".Trash", ".Trashes", ".Spotlight-V100", ".fseventsd", ".DocumentRevisions-V100", "node_modules", ".git"]
+
+    private static func scanHidden(_ c: Context, _ notes: inout [String]) -> [ScanItem] {
+        let volumes = (c.manager.mountedVolumeURLs(includingResourceValuesForKeys: [.volumeIsRootFileSystemKey], options: [.skipHiddenVolumes]) ?? [])
+            .filter { $0.path.hasPrefix("/Volumes/") && (try? $0.resourceValues(forKeys: [.volumeIsRootFileSystemKey]).volumeIsRootFileSystem) != true }
+        let keys: Set<URLResourceKey> = [.isDirectoryKey, .isRegularFileKey, .fileSizeKey, .contentModificationDateKey]
+        var groups: [HiddenJunk: [FileEntry]] = [:]
+        for root in [c.home] + volumes {
+            let issues = c.issues
+            guard let enumerator = c.manager.enumerator(at: root, includingPropertiesForKeys: Array(keys), options: [.skipsPackageDescendants],
+                                                        errorHandler: { _, _ in issues.unreadableFolders += 1; return true }) else { continue }
+            for case let url as URL in enumerator {
+                guard let values = try? url.resourceValues(forKeys: keys) else { continue }
+                let name = url.lastPathComponent
+                if values.isDirectory == true {
+                    if hiddenSkippedFolders.contains(name) { enumerator.skipDescendants() }
+                    c.progress.report(nil, String(localized: "Fichiers cachés · \(c.tilde(url))"))
+                    continue
+                }
+                guard name.hasPrefix("."), values.isRegularFile == true else { continue }
+                let header = name.hasPrefix("._") ? (try? FileHandle(forReadingFrom: url)).flatMap { handle in
+                    defer { try? handle.close() }
+                    return try? handle.read(upToCount: 4)
+                } : nil
+                guard let kind = hiddenJunk(name: name, header: header) else { continue }
+                groups[kind, default: []].append(FileEntry(url: url, size: Int64(values.fileSize ?? 0), modified: values.contentModificationDate))
+            }
+        }
+
+        var found: [ScanItem] = []
+        for kind in HiddenJunk.allCases {
+            guard let files = groups[kind]?.sorted(by: { $0.size > $1.size }), let main = files.first else { continue }
+            let (name, reason) = switch kind {
+            case .finder: (String(localized: "Réglages d’affichage du Finder (.DS_Store)"), String(localized: "recréés par le Finder, qui oublie seulement la disposition des icônes"))
+            case .appleDouble: (String(localized: "Fichiers « ._ » laissés par un Mac"), String(localized: "inutiles sur une clé USB ou un disque externe"))
+            case .shellCache: (String(localized: "Cache du terminal (.zcompdump)"), String(localized: "recréé à l’ouverture du terminal"))
+            }
+            found.append(ScanItem(
+                id: "hidden:" + kind.rawValue, url: main.url, name: name, detail: String(localized: "\(files.count) fichier(s) · \(reason)"),
+                size: files.reduce(0) { $0 + $1.size }, kind: .hidden, date: files.compactMap(\.modified).max(), recommended: true,
+                related: files.dropFirst().map { RelatedFile(url: $0.url, size: $0.size) }
+            ))
+        }
+
+        // Dans le dossier personnel : vieilles sauvegardes et dossiers d’outils disparus, à vérifier.
+        let cutoff = Date().addingTimeInterval(-30 * 24 * 60 * 60)
+        let names = (try? c.manager.contentsOfDirectory(atPath: c.home.path)) ?? []
+        for name in names where isHiddenBackup(name) {
+            let url = c.home.appendingPathComponent(name)
+            guard let modified = latestModification(url, c.manager), modified < cutoff else { continue }
+            found.append(ScanItem(id: url.path, url: url, name: name, detail: String(localized: "Vieille copie de sauvegarde · vérifie que l’original fonctionne"),
+                                  size: measure(url, c).bytes, kind: .hidden, date: modified))
+        }
+        let commandFolders = ["/opt/homebrew/bin", "/usr/local/bin", c.home.appendingPathComponent(".local/bin").path]
+        for tool in hiddenToolFolders where names.contains(tool.folder) {
+            let installed = tool.bundleIDs.contains { isAppPresent($0, running: c.options.runningBundleIDs) }
+                || tool.commands.contains { command in commandFolders.contains { c.manager.isExecutableFile(atPath: $0 + "/" + command) } }
+            let url = c.home.appendingPathComponent(tool.folder, isDirectory: true)
+            guard !installed, let lastUse = latestModification(url, c.manager), lastUse < cutoff else { continue }
+            let measured = measure(url, c)
+            guard measured.bytes > 0 else { continue }
+            found.append(ScanItem(id: url.path, url: url, name: tool.folder, detail: String(localized: "\(tool.tool) n’est plus installé · données et réglages de l’outil"),
+                                  size: measured.bytes, kind: .hidden, date: lastUse))
+        }
+        return found.sorted { $0.size > $1.size }
     }
 
     private static func scanApps(_ c: Context, _ notes: inout [String]) -> [ScanItem] {

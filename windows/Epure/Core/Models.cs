@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace Epure.Core;
 
 /// Nouvelles rubriques à la fin : les réglages enregistrent la valeur numérique.
-public enum Page { Home, DiskMap, Performance, Security, Junk, System, LargeFiles, Duplicates, Downloads, Developer, Apps, Orphans, Startup, Trash, Automatic, Optimization }
+public enum Page { Home, DiskMap, Performance, Security, Junk, System, LargeFiles, Duplicates, Downloads, Developer, Apps, Orphans, Startup, Trash, Automatic, Optimization, Hidden }
 
 /// Niveau de risque affiché en haut de chaque rubrique.
 public enum Safety { Safe, Check, Careful, Permanent }
@@ -31,6 +31,7 @@ public static class Pages
         Page.Duplicates => L.T("Doublons"),
         Page.Downloads => L.T("Téléchargements"),
         Page.Developer => L.T("Développement"),
+        Page.Hidden => L.T("Fichiers cachés"),
         Page.Apps => L.T("Applications"),
         Page.Orphans => L.T("Restes d’apps"),
         Page.Startup => L.T("Démarrage"),
@@ -51,6 +52,7 @@ public static class Pages
         Page.Duplicates => L.T("Fichiers présents en plusieurs exemplaires identiques. Seules les copies sont listées : le fichier le plus ancien est toujours gardé."),
         Page.Downloads => L.T("Installeurs d’apps déjà installées, archives déjà décompressées et fichiers téléchargés que tu n’as pas rouverts depuis plus de 3 mois."),
         Page.Developer => L.T("Caches des gestionnaires de paquets (npm, NuGet, Gradle, Cargo, pip…), recréés automatiquement. Les bibliothèques Maven et les dossiers node_modules ne sont pas cochés : vérifie avant de les jeter."),
+        Page.Hidden => L.T("Fichiers cachés que Windows recrée ou laissés par erreur (miniatures Thumbs.db, fichiers d’un Mac, verrous d’Office), vieilles copies de sauvegarde et dossiers d’outils désinstallés. Seuls les premiers sont cochés ; tes réglages (.ssh, .gitconfig…) ne sont jamais proposés."),
         Page.Apps => L.T("Désinstalle une app avec son propre désinstalleur, puis met à la corbeille ce qu’elle a laissé dans tes dossiers (réglages, caches). Les composants de Windows ne sont pas proposés."),
         Page.Orphans => L.T("Dossiers de données laissés par des apps qui ne sont plus sur ton PC. Rien n’est coché : vérifie chaque dossier, surtout s’il porte le nom d’un éditeur."),
         Page.Startup => L.T("Ce qui se lance avec ton PC : apps, tâches planifiées, services et extensions de navigateur, hors ceux de Windows. Désactiver ce que tu n’utilises plus accélère le démarrage ; tout se réactive d’un clic."),
@@ -82,6 +84,7 @@ public static class Pages
         Page.Duplicates => L.T("Aucun doublon trouvé."),
         Page.Downloads => L.T("Ton dossier Téléchargements est déjà bien rangé."),
         Page.Developer => L.T("Aucun fichier de développement à nettoyer."),
+        Page.Hidden => L.T("Aucun fichier caché inutile trouvé."),
         Page.Apps => L.T("Aucune application trouvée."),
         Page.Orphans => L.T("Aucun reste d’app supprimée."),
         Page.Startup => L.T("Rien ne se lance avec ton PC en dehors de Windows."),

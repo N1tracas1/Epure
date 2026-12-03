@@ -145,7 +145,7 @@ enum Safety {
 }
 
 enum Page: String, CaseIterable, Identifiable, Codable, Sendable {
-    case optimization, home, diskMap, performance, security, automation, junk, largeFiles, duplicates, downloads, developer, mail, apps, orphans, startup, trash
+    case optimization, home, diskMap, performance, security, automation, junk, largeFiles, duplicates, downloads, developer, hidden, mail, apps, orphans, startup, trash
 
     /// Rubriques remplies par « Analyser mon Mac » sur l’accueil.
     static let homeScan: [Page] = [.junk, .largeFiles, .downloads, .developer, .orphans, .trash]
@@ -165,6 +165,7 @@ enum Page: String, CaseIterable, Identifiable, Codable, Sendable {
         case .duplicates: String(localized: "Doublons")
         case .downloads: String(localized: "Téléchargements")
         case .developer: String(localized: "Développement")
+        case .hidden: String(localized: "Fichiers cachés")
         case .mail: String(localized: "Boîte mail")
         case .apps: String(localized: "Applications")
         case .orphans: String(localized: "Restes d’apps")
@@ -186,6 +187,7 @@ enum Page: String, CaseIterable, Identifiable, Codable, Sendable {
         case .duplicates: "doc.on.doc"
         case .downloads: "arrow.down.circle"
         case .developer: "hammer"
+        case .hidden: "eye.slash"
         case .mail: "envelope"
         case .apps: "square.grid.2x2"
         case .orphans: "puzzlepiece.extension"
@@ -207,6 +209,7 @@ enum Page: String, CaseIterable, Identifiable, Codable, Sendable {
         case .duplicates: String(localized: "Fichiers présents en plusieurs exemplaires identiques. Seules les copies sont listées : le fichier le plus ancien est toujours gardé.")
         case .downloads: String(localized: "Installeurs d’apps déjà installées, archives déjà décompressées et fichiers téléchargés que tu n’as pas rouverts depuis plus de 3 mois.")
         case .developer: String(localized: "Fichiers de travail de Xcode, des simulateurs et des gestionnaires de paquets (npm, Gradle, Cargo…), recréés automatiquement. Les archives Xcode et les dossiers node_modules ne sont pas cochés : vérifie avant de les jeter.")
+        case .hidden: String(localized: "Fichiers invisibles dans le Finder que macOS recrée ou qu’un Mac a laissés par erreur (.DS_Store, fichiers « ._ » sur les clés USB), vieilles copies de sauvegarde et dossiers d’outils désinstallés. Seuls les premiers sont cochés ; tes réglages (.ssh, .config…) ne sont jamais proposés.")
         case .mail: String(localized: "Repère ce qui encombre ta boîte de réception (newsletters, vieux messages, pièces jointes lourdes…) dans tous les comptes de l’app Mail. Rien ne bouge sans ton accord.")
         case .apps: String(localized: "Désinstalle une app avec tout ce qu’elle a laissé : réglages, caches, services en arrière-plan. Glisse une app ici pour la désinstaller, même hors du dossier Applications. Les apps d’Apple ne sont pas proposées.")
         case .orphans: String(localized: "Réglages et données laissés dans ta bibliothèque par des apps qui ne sont plus sur ton Mac. Rien n’est coché : vérifie chaque app, surtout si tu la ranges sur un disque externe.")
@@ -221,7 +224,7 @@ enum Page: String, CaseIterable, Identifiable, Codable, Sendable {
     var safety: Safety {
         switch self {
         case .optimization, .home, .diskMap, .performance, .security, .automation, .junk: .safe
-        case .largeFiles, .duplicates, .downloads, .developer, .mail, .apps, .orphans: .check
+        case .largeFiles, .duplicates, .downloads, .developer, .hidden, .mail, .apps, .orphans: .check
         case .startup: .careful
         case .trash: .permanent
         }
@@ -235,6 +238,7 @@ enum Page: String, CaseIterable, Identifiable, Codable, Sendable {
         case .duplicates: String(localized: "Aucun doublon trouvé.")
         case .downloads: String(localized: "Ton dossier Téléchargements est déjà bien rangé.")
         case .developer: String(localized: "Aucun fichier de développement à nettoyer.")
+        case .hidden: String(localized: "Aucun fichier caché inutile trouvé.")
         case .apps: String(localized: "Aucune application tierce trouvée.")
         case .orphans: String(localized: "Aucun reste d’app supprimée.")
         case .startup: String(localized: "Aucun programme ne se lance à l’ouverture de session.")
@@ -343,6 +347,7 @@ private struct Sidebar: View {
                 row(.duplicates)
                 row(.downloads)
                 row(.developer)
+                row(.hidden)
                 row(.mail)
             }
             Section("Applications") {

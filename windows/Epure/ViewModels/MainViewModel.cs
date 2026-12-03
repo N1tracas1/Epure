@@ -45,7 +45,7 @@ public sealed class MainViewModel : Observable
         Navigation =
         [
             Section(L.T("Mon PC")), Item(Page.Optimization), Item(Page.Home), Item(Page.DiskMap), Item(Page.Performance), Item(Page.Security), Item(Page.Automatic),
-            Section(L.T("Faire de la place")), Item(Page.Junk), Item(Page.System), Item(Page.LargeFiles), Item(Page.Duplicates), Item(Page.Downloads), Item(Page.Developer),
+            Section(L.T("Faire de la place")), Item(Page.Junk), Item(Page.System), Item(Page.LargeFiles), Item(Page.Duplicates), Item(Page.Downloads), Item(Page.Developer), Item(Page.Hidden),
             Section(L.T("Applications")), Item(Page.Apps), Item(Page.Orphans), Item(Page.Startup),
             Section(L.T("Corbeille")), Item(Page.Trash),
         ];
@@ -67,6 +67,7 @@ public sealed class MainViewModel : Observable
         Page.Duplicates => Symbol.DocumentCopy,
         Page.Downloads => Symbol.ArrowDownload,
         Page.Developer => Symbol.Wrench,
+        Page.Hidden => Symbol.EyeOff,
         Page.Apps => Symbol.Apps,
         Page.Orphans => Symbol.PuzzlePiece,
         Page.Startup => Symbol.Power,

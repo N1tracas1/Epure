@@ -113,5 +113,17 @@ struct TestDiskRules {
         ], "\(entries)")
         precondition(LoginItems.parse("").isEmpty)
         print("Éléments d’ouverture : tous les tests passent.")
+
+        // Fichiers cachés : seuls les vrais fichiers AppleDouble (en-tête vérifié) sont pris pour des « ._ ».
+        let appleDouble = Data([0x00, 0x05, 0x16, 0x07])
+        precondition(DiskScanner.hiddenJunk(name: ".DS_Store", header: nil) == .finder)
+        precondition(DiskScanner.hiddenJunk(name: "._photo.jpg", header: appleDouble) == .appleDouble)
+        precondition(DiskScanner.hiddenJunk(name: "._photo.jpg", header: Data("JFIF".utf8)) == nil)
+        precondition(DiskScanner.hiddenJunk(name: ".zcompdump-MacBook-5.9", header: nil) == .shellCache)
+        precondition(DiskScanner.hiddenJunk(name: ".zshrc", header: nil) == nil)
+        precondition(DiskScanner.isHiddenBackup(".zshrc.bak.1791849464") && DiskScanner.isHiddenBackup(".claude.json.backup"))
+        precondition(DiskScanner.isHiddenBackup(".claude.json.bak-context7") && DiskScanner.isHiddenBackup(".profile.OLD"))
+        precondition(!DiskScanner.isHiddenBackup(".zshrc") && !DiskScanner.isHiddenBackup("notes.bak") && !DiskScanner.isHiddenBackup(".bakery"))
+        print("Fichiers cachés : tous les tests passent.")
     }
 }

@@ -42,6 +42,7 @@ static partial class Checks
             ("Sauvegardes d’iPhone", BackupInfo),
             ("Arrière-plan", BackgroundRules),
             ("Optimisation", HealthChecks),
+            ("Fichiers cachés", HiddenRules),
         };
         foreach (var (name, test) in tests)
         {
@@ -421,5 +422,35 @@ static partial class Checks
         Is(empty.Updates is null && empty.DiskStatus is null && empty.FailingDevices is null && empty.BootSeconds is null, "rien lu : inconnu, pas vert");
         Is(HealthProbe.ParseSystem("pas du JSON").Updates is null, "réponse illisible");
         Is(HealthProbe.IsVpn(System.Net.NetworkInformation.NetworkInterfaceType.Ethernet, "WireGuard VPN Tunnel") && !HealthProbe.IsVpn(System.Net.NetworkInformation.NetworkInterfaceType.Wireless80211, "Intel Wi-Fi 6"), "VPN reconnu");
+    }
+
+    // MARK: Fichiers cachés
+
+    static void HiddenRules()
+    {
+        byte[] appleDouble = [0x00, 0x05, 0x16, 0x07];
+        Equal(HiddenJunk.Thumbnails, Scanner.HiddenKind("thumbs.db", 3_000_000, null), "miniatures, quelle que soit la casse");
+        Equal(HiddenJunk.MacFinder, Scanner.HiddenKind(".DS_Store", 6148, null), "réglages du Finder");
+        Equal(HiddenJunk.AppleDouble, Scanner.HiddenKind("._IMG_2041.jpg", 4096, appleDouble), "fichier AppleDouble");
+        Equal(null, Scanner.HiddenKind("._IMG_2041.jpg", 4096, [0xFF, 0xD8, 0xFF, 0xE0]), "« ._ » qui n’est pas un AppleDouble : gardé");
+        Equal(HiddenJunk.OfficeOwner, Scanner.HiddenKind("~$apport.docx", 162, null), "verrou d’Office");
+        Equal(null, Scanner.HiddenKind("~$apport.docx", 50_000, null), "vrai document nommé ~$ : gardé");
+        Equal(null, Scanner.HiddenKind("~$notes.txt", 162, null), "~$ hors Office : gardé");
+        Equal(null, Scanner.HiddenKind(".gitconfig", 200, null), "réglage : gardé");
+        Is(Scanner.IsHiddenBackup(".gitconfig.bak") && Scanner.IsHiddenBackup(".bashrc.backup") && Scanner.IsHiddenBackup(".profile.OLD.2"), "sauvegardes cachées");
+        Is(!Scanner.IsHiddenBackup(".gitconfig") && !Scanner.IsHiddenBackup("notes.bak") && !Scanner.IsHiddenBackup(".bakery"), "pas des sauvegardes");
+
+        var root = Path.Combine(Path.GetTempPath(), "epure-hidden-" + Guid.NewGuid().ToString("N"));
+        var env = WinEnv.Fake(root);
+        try
+        {
+            Preview.Seed(env);
+            var items = Scanner.Run(Page.Hidden, env, new ScanOptions(), new ScanProgress((_, _) => { })).Items;
+            Is(items.Where(i => i.Recommended).Select(i => i.Id).Order().SequenceEqual(["hidden:AppleDouble", "hidden:MacFinder", "hidden:OfficeOwner", "hidden:Thumbnails"]), "cochés : miniatures, fichiers d’un Mac, vieux verrou d’Office");
+            Is(items.Any(i => i.Name == ".gitconfig.bak" && !i.Recommended), "vieille sauvegarde proposée, non cochée");
+            Is(items.Any(i => i.Name == ".android" && !i.Recommended), "dossier d’Android Studio désinstallé proposé, non coché");
+            Is(!items.Any(i => i.Path.Contains(".gradle")), "dossiers de Développement pas en double");
+        }
+        finally { Directory.Delete(root, true); }
     }
 }

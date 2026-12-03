@@ -497,3 +497,17 @@
 "À surveiller" = "Worth watching";
 "Échec de la résolution des noms" = "Name resolution failed";
 "État SMART donné par le disque lui-même. Rouge s’il annonce une panne." = "SMART status given by the disk itself. Red if it announces a failure.";
+
+/* Fichiers cachés */
+"%@ n’est plus installé · données et réglages de l’outil" = "%@ is no longer installed · the tool’s data and settings";
+"Aucun fichier caché inutile trouvé." = "No useless hidden files found.";
+"Cache du terminal (.zcompdump)" = "Terminal cache (.zcompdump)";
+"Fichiers cachés" = "Hidden files";
+"Fichiers cachés · %@" = "Hidden files · %@";
+"Fichiers invisibles dans le Finder que macOS recrée ou qu’un Mac a laissés par erreur (.DS_Store, fichiers « ._ » sur les clés USB), vieilles copies de sauvegarde et dossiers d’outils désinstallés. Seuls les premiers sont cochés ; tes réglages (.ssh, .config…) ne sont jamais proposés." = "Files invisible in the Finder that macOS recreates or that a Mac left behind by mistake (.DS_Store, “._” files on USB drives), old backup copies and folders of uninstalled tools. Only the first ones are checked; your settings (.ssh, .config…) are never suggested.";
+"Fichiers « ._ » laissés par un Mac" = "“._” files left by a Mac";
+"Réglages d’affichage du Finder (.DS_Store)" = "Finder display settings (.DS_Store)";
+"Vieille copie de sauvegarde · vérifie que l’original fonctionne" = "Old backup copy · check that the original works";
+"inutiles sur une clé USB ou un disque externe" = "useless on a USB drive or external disk";
+"recréé à l’ouverture du terminal" = "recreated when the terminal opens";
+"recréés par le Finder, qui oublie seulement la disposition des icônes" = "recreated by the Finder, which only forgets the icon layout";

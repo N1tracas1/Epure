@@ -110,6 +110,14 @@ public static class Preview
         Make(At(env.Home, @"Projets\vieux-site\package.json"), 0, 200, Encoding.UTF8.GetBytes("{}"));
         Make(At(env.Home, @"Projets\vieux-site\node_modules\react\index.js"), 210 * Mo, 200);
 
+        // Fichiers cachés : miniatures, fichiers d’un Mac, verrou d’Office, vieille sauvegarde, outil désinstallé
+        Make(At(env.Home, @"Pictures\Vacances\Thumbs.db"), 3 * Mo, 30);
+        Make(At(env.Desktop, @".DS_Store"), 0, 90, new byte[6148]);
+        Make(At(env.Documents, @"Photos de Léa\._IMG_2041.jpg"), 0, 90, [0x00, 0x05, 0x16, 0x07, 0, 2, 0, 0]);
+        Make(At(env.Documents, @"~$apport.docx"), 0, 12, new byte[162]);
+        Make(At(env.Home, @".gitconfig.bak"), 0, 200, Encoding.UTF8.GetBytes("[user]"));
+        Make(At(env.Home, @".android\avd\Pixel_7.avd\userdata.img"), 2_048 * Mo, 300);
+
         // Apps installées, leurs restes, apps disparues
         Make(At(env.Roaming, @"Spotify\Spotify.exe"), 30 * Mo, 30);
         Make(At(env.Local, @"Spotify\Storage\cache.bnk"), 650 * Mo, 3);
