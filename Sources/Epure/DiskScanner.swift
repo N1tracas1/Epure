@@ -167,9 +167,9 @@ enum DiskScanner {
         let manager = FileManager.default
         let context = Context(home: manager.homeDirectoryForCurrentUser, manager: manager, options: options, progress: progress)
         let steps: [Step] = switch page {
-        case .home: [scanCaches, scanOldLogs, scanLargeFiles, scanPhoneBackups, scanDownloads, scanDeveloper, scanOrphans, scanTrash]
+        case .home: [scanCaches, scanOldLogs, scanLargeFiles, scanPhoneBackups, scanDeviceFirmware, scanDownloads, scanDeveloper, scanOrphans, scanTrash]
         case .junk: [scanCaches, scanOldLogs]
-        case .largeFiles: [scanLargeFiles, scanPhoneBackups]
+        case .largeFiles: [scanLargeFiles, scanPhoneBackups, scanDeviceFirmware, scanLocalSnapshots]
         case .duplicates: [scanDuplicates]
         case .downloads: [scanDownloads]
         case .developer: [scanDeveloper]
@@ -235,7 +235,36 @@ enum DiskScanner {
                 recommended: !isDeveloper && !isRunning && !folder.hasPrefix("com.apple.")
             ))
         }
+        found += otherAppCaches(c)
         return found.sorted { $0.size > $1.size }
+    }
+
+    /// Caches rangés hors de ~/Library/Caches (apps en bac à sable, Electron) : (dossiers depuis ~, nom, identifiant de l’app).
+    private static let otherCacheFolders: [(paths: [String], name: String, bundleID: String)] = [
+        (["Library/Containers/com.utmapp.UTM/Data/Library/Caches", "Library/Containers/com.utmapp.UTM/Data/tmp"], "UTM", "com.utmapp.UTM"),
+        (["Library/Containers/com.microsoft.teams2/Data/Library/Caches"], "Microsoft Teams", "com.microsoft.teams2"),
+        (["Library/Application Support/Microsoft/Teams/Cache", "Library/Application Support/Microsoft/Teams/Code Cache",
+          "Library/Application Support/Microsoft/Teams/GPUCache", "Library/Application Support/Microsoft/Teams/Service Worker/CacheStorage"],
+         String(localized: "Microsoft Teams (classique)"), "com.microsoft.teams")
+    ]
+
+    /// Un élément par app : le plus gros dossier, les autres en fichiers associés.
+    private static func otherAppCaches(_ c: Context) -> [ScanItem] {
+        otherCacheFolders.compactMap { entry in
+            let folders = entry.paths.map { c.home.appendingPathComponent($0, isDirectory: true) }
+                .filter { c.manager.fileExists(atPath: $0.path) }
+                .map { (url: $0, size: measure($0, c).bytes) }.filter { $0.size > 0 }
+                .sorted { $0.size > $1.size }
+            guard let main = folders.first else { return nil }
+            c.progress.report(nil, String(localized: "Fichiers temporaires · \(entry.name)"))
+            let isRunning = c.options.runningBundleIDs.contains(entry.bundleID)
+            return ScanItem(
+                id: main.url.path, url: main.url, name: entry.name,
+                detail: isRunning ? String(localized: "App ouverte : quitte-la avant de nettoyer · \(c.tilde(main.url))") : String(localized: "Fichiers temporaires · \(c.tilde(main.url))"),
+                size: folders.reduce(0) { $0 + $1.size }, kind: .junk, date: modificationDate(main.url), recommended: !isRunning,
+                related: folders.dropFirst().map { RelatedFile(url: $0.url, size: $0.size) }
+            )
+        }
     }
 
     /// Dossiers de cache qui ne portent pas l’identifiant de leur app.
@@ -302,6 +331,37 @@ enum DiskScanner {
         }
     }
 
+    /// Systèmes d’iPhone et d’iPad (.ipsw) gardés après une mise à jour par le Finder : plusieurs Go chacun.
+    private static func scanDeviceFirmware(_ c: Context, _ notes: inout [String]) -> [ScanItem] {
+        let roots = ["iPhone", "iPad", "iPod"].map { c.home.appendingPathComponent("Library/iTunes/\($0) Software Updates", isDirectory: true) }
+        return regularFiles(in: roots, c).filter { $0.url.pathExtension.lowercased() == "ipsw" }.map { entry in
+            ScanItem(id: entry.url.path, url: entry.url, name: entry.url.lastPathComponent,
+                     detail: String(localized: "Système d’iPhone ou d’iPad déjà installé · le Finder le retélécharge au besoin"),
+                     size: entry.size, kind: .largeFiles, date: entry.modified, recommended: true)
+        }
+    }
+
+    /// Instantanés locaux : signalés seulement, macOS les efface seul quand la place manque.
+    private static func scanLocalSnapshots(_ c: Context, _ notes: inout [String]) -> [ScanItem] {
+        guard let output = try? runTool("/usr/bin/tmutil", ["listlocalsnapshots", "/"]).output else { return [] }
+        let counts = localSnapshotCounts(output)
+        if counts.timeMachine > 0 {
+            notes.append(String(localized: "\(counts.timeMachine) instantané(s) local(aux) de Time Machine retiennent de la place sur le disque. macOS les efface seul au bout de 24 heures ou quand la place manque : Épure n’y touche pas."))
+        }
+        if counts.other > 0 {
+            notes.append(String(localized: "\(counts.other) instantané(s) d’un autre logiciel de sauvegarde retiennent de la place sur le disque : gère-les depuis ce logiciel."))
+        }
+        return []
+    }
+
+    /// Compte les instantanés listés par tmutil. Les autres instantanés d’Apple (préparation des mises à jour) sont passagers et ignorés.
+    /// Règle pure, testée dans scripts/test-disk-rules.swift.
+    static func localSnapshotCounts(_ output: String) -> (timeMachine: Int, other: Int) {
+        let names = output.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.contains(" ") && !$0.contains(":") && $0.split(separator: ".").count >= 3 }
+        return (names.filter { $0.hasPrefix("com.apple.TimeMachine.") }.count, names.filter { !$0.hasPrefix("com.apple.") }.count)
+    }
+
     /// Pourquoi un élément de Téléchargements peut partir, ou nil s’il faut le garder.
     /// Règle pure (sans disque) pour pouvoir être testée : voir scripts/test-disk-rules.swift.
     static func downloadVerdict(name: String, isDirectory: Bool, siblings: Set<String>, lastUsed: Date?, now: Date = Date()) -> (reason: String, recommended: Bool)? {
@@ -361,11 +421,22 @@ enum DiskScanner {
         ("Library/Developer/Xcode/UserData/Previews", "SwiftUI Previews", String(localized: "Aperçus SwiftUI, recréés à l’ouverture"), true),
         ("Library/Developer/CoreSimulator/Caches", String(localized: "Simulateurs"), String(localized: "Caches des simulateurs, recréés au besoin"), true),
         ("Library/Developer/Xcode/Archives", String(localized: "Archives Xcode"), String(localized: "Archives d’apps publiées : servent à lire les rapports de plantage"), false),
-        (".npm/_cacache", "npm", String(localized: "Cache de npm, retéléchargé au besoin"), true),
         ("Library/pnpm/store", "pnpm", String(localized: "Paquets de pnpm, retéléchargés au besoin"), true),
-        (".gradle/caches", "Gradle", String(localized: "Cache de Gradle, retéléchargé au besoin"), true),
-        (".cargo/registry/cache", "Cargo", String(localized: "Cache de Cargo, retéléchargé au besoin"), true),
-        (".m2/repository", "Maven", String(localized: "Bibliothèques Maven, retéléchargées à la prochaine compilation"), false)
+        (".m2/repository", "Maven", String(localized: "Bibliothèques Maven, retéléchargées à la prochaine compilation"), false),
+        (".nuget/packages", "NuGet", String(localized: "Paquets NuGet, retéléchargés à la prochaine compilation"), false),
+        (".pub-cache", "Dart Pub", String(localized: "Paquets Dart et Flutter, retéléchargés à la prochaine compilation"), false),
+        (".gradle/wrapper/dists", "Gradle Wrapper", String(localized: "Versions de Gradle téléchargées, retéléchargées au besoin"), false)
+    ] + downloadCaches.map { ($0.path, $0.name, String(localized: "Cache de \($0.name), retéléchargé au besoin"), true) }
+
+    /// Caches de téléchargement d’outils, sans rien d’autre dedans : (chemin depuis ~, nom de l’outil).
+    /// Ceux de ~/.cache et ~/Library/Caches sont déjà dans Fichiers inutiles.
+    private static let downloadCaches: [(path: String, name: String)] = [
+        (".npm/_cacache", "npm"), (".gradle/caches", "Gradle"), (".cargo/registry/cache", "Cargo"), (".rustup/downloads", "Rustup"),
+        (".bun/install/cache", "Bun"), (".android/cache", "Android SDK"), (".android/build-cache", "Android Gradle"),
+        (".docker/buildx/cache", "Docker BuildX"), (".bundle/cache", "Bundler"), (".gem/specs", "RubyGems"), (".composer/cache", "Composer"),
+        (".hex/cache", "Hex"), (".opam/download-cache", "opam"), (".pyenv/cache", "pyenv"), (".rbenv/cache", "rbenv"),
+        (".node-gyp", "node-gyp"), (".kube/cache", "Kubernetes"), (".sonar/cache", "SonarQube"), (".turbo/cache", "Turborepo"),
+        (".expo/versions-cache", "Expo")
     ]
 
     /// Dossiers personnels où l’on ne cherche pas de projets (médias, machines virtuelles, synchronisation).
@@ -381,32 +452,62 @@ enum DiskScanner {
             guard measured.bytes > 0 else { continue }
             found.append(ScanItem(id: url.path, url: url, name: folder.name, detail: "\(folder.reason) · \(c.tilde(url))", size: measured.bytes, kind: .developer, date: modificationDate(url), recommended: folder.recommended))
         }
-        found += staleNodeModules(c)
+        found += staleBuildFolders(c)
         return found.sorted { $0.size > $1.size }
     }
 
-    /// Dossiers node_modules de projets sans modification depuis 30 jours (« npm install » les recrée).
-    private static func staleNodeModules(_ c: Context) -> [ScanItem] {
+    /// Dossiers recréés par un outil de projet : nom du dossier → (fichiers qui le prouvent, commande qui le recrée).
+    /// Un marqueur commençant par « . » est une extension (« .csproj »).
+    static let buildFolders: [String: [(markers: [String], command: String)]] = {
+        let node = [(markers: ["package.json"], command: "npm run build")]
+        let gradle = [(markers: ["build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"], command: "gradle build")]
+        let python = [(markers: ["pyproject.toml", "requirements.txt", "setup.py", "Pipfile"], command: "python -m venv")]
+        return [
+            "node_modules": [(["package.json"], "npm install")],
+            ".next": node, ".nuxt": node, ".svelte-kit": node, ".parcel-cache": node,
+            "target": [(["Cargo.toml"], "cargo build"), (["pom.xml"], "mvn package")],
+            "build": gradle, ".gradle": gradle, ".venv": python, "venv": python,
+            "Pods": [(["Podfile"], "pod install")],
+            ".dart_tool": [(["pubspec.yaml"], "flutter pub get")],
+            "obj": [([".csproj", ".fsproj"], "dotnet build")]
+        ]
+    }()
+
+    /// Commande qui recrée ce dossier de projet, ou nil s’il n’est pas prouvé recréable (un « build » sans Gradle reste).
+    /// Règle pure, testée dans scripts/test-disk-rules.swift.
+    static func rebuildCommand(folder: String, siblings: Set<String>) -> String? {
+        buildFolders[folder]?.first { rule in
+            rule.markers.contains { marker in marker.hasPrefix(".") ? siblings.contains { $0.hasSuffix(marker) } : siblings.contains(marker) }
+        }?.command
+    }
+
+    /// Dossiers recréables (node_modules, target, .venv…) de projets sans modification depuis 30 jours.
+    private static func staleBuildFolders(_ c: Context) -> [ScanItem] {
         let roots = ((try? c.manager.contentsOfDirectory(at: c.home, includingPropertiesForKeys: [.isDirectoryKey], options: .skipsHiddenFiles)) ?? [])
             .filter { !skippedHomeFolders.contains($0.lastPathComponent) && (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true }
         let cutoff = Date().addingTimeInterval(-30 * 24 * 60 * 60)
         var found: [ScanItem] = []
         for root in roots {
-            // Pas de compteur d’erreurs ici : un dossier illisible ne cache pas un node_modules à nous.
-            guard let enumerator = c.manager.enumerator(at: root, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { continue }
+            // Pas de compteur d’erreurs ici : un dossier illisible ne cache pas un dossier de projet à nous.
+            // Pas de .skipsHiddenFiles : .venv, .next ou .gradle sont cachés ; les autres dossiers cachés (.git…) sont sautés plus bas.
+            guard let enumerator = c.manager.enumerator(at: root, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsPackageDescendants]) else { continue }
             for case let url as URL in enumerator {
                 guard enumerator.level <= 6 else { enumerator.skipDescendants(); continue }
-                guard url.lastPathComponent == "node_modules" else { continue }
-                enumerator.skipDescendants()
-                c.progress.report(nil, String(localized: "Outils de développement · \(c.tilde(url.deletingLastPathComponent()))"))
+                let name = url.lastPathComponent
+                guard buildFolders[name] != nil else {
+                    if name.hasPrefix("."), (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true { enumerator.skipDescendants() }
+                    continue
+                }
                 let project = url.deletingLastPathComponent()
-                let manifest = project.appendingPathComponent("package.json")
-                guard c.manager.fileExists(atPath: manifest.path) else { continue }
-                let lastWork = [modificationDate(manifest), modificationDate(url)].compactMap { $0 }.max()
-                guard let lastWork, lastWork < cutoff else { continue }
+                let children = (try? c.manager.contentsOfDirectory(at: project, includingPropertiesForKeys: nil)) ?? []
+                guard let command = rebuildCommand(folder: name, siblings: Set(children.map(\.lastPathComponent))) else { continue }
+                enumerator.skipDescendants()
+                c.progress.report(nil, String(localized: "Outils de développement · \(c.tilde(project))"))
+                // Dernier travail : le fichier ou dossier le plus récemment modifié à la racine du projet.
+                guard let lastWork = children.compactMap(modificationDate).max(), lastWork < cutoff else { continue }
                 let measured = measure(url, c)
                 guard measured.bytes > 0 else { continue }
-                found.append(ScanItem(id: url.path, url: url, name: String(localized: "node_modules de \(project.lastPathComponent)"), detail: String(localized: "Projet inactif, « npm install » recrée ce dossier · \(c.tilde(project))"), size: measured.bytes, kind: .developer, date: lastWork))
+                found.append(ScanItem(id: url.path, url: url, name: String(localized: "\(name) de \(project.lastPathComponent)"), detail: String(localized: "Projet inactif, « \(command) » recrée ce dossier · \(c.tilde(project))"), size: measured.bytes, kind: .developer, date: lastWork))
             }
         }
         return found

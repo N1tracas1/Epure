@@ -51,7 +51,7 @@ public static class Pages
         Page.LargeFiles => L.T("Les fichiers les plus lourds de tes dossiers Téléchargements, Documents, Bureau et Vidéos. Vérifie chacun avant de le jeter."),
         Page.Duplicates => L.T("Fichiers présents en plusieurs exemplaires identiques. Seules les copies sont listées : le fichier le plus ancien est toujours gardé."),
         Page.Downloads => L.T("Installeurs d’apps déjà installées, archives déjà décompressées et fichiers téléchargés que tu n’as pas rouverts depuis plus de 3 mois."),
-        Page.Developer => L.T("Caches des gestionnaires de paquets (npm, NuGet, Gradle, Cargo, pip…), recréés automatiquement. Les bibliothèques Maven et les dossiers node_modules ne sont pas cochés : vérifie avant de les jeter."),
+        Page.Developer => L.T("Caches des gestionnaires de paquets (npm, NuGet, Gradle, Cargo, pip, Docker…), recréés automatiquement. Les bibliothèques Maven et les dossiers des projets inactifs (node_modules, target, .venv…) ne sont pas cochés : vérifie avant de les jeter."),
         Page.Hidden => L.T("Fichiers cachés que Windows recrée ou laissés par erreur (miniatures Thumbs.db, fichiers d’un Mac, verrous d’Office), vieilles copies de sauvegarde et dossiers d’outils désinstallés. Seuls les premiers sont cochés ; tes réglages (.ssh, .gitconfig…) ne sont jamais proposés."),
         Page.Apps => L.T("Désinstalle une app avec son propre désinstalleur, puis met à la corbeille ce qu’elle a laissé dans tes dossiers (réglages, caches). Les composants de Windows ne sont pas proposés."),
         Page.Orphans => L.T("Dossiers de données laissés par des apps qui ne sont plus sur ton PC. Rien n’est coché : vérifie chaque dossier, surtout s’il porte le nom d’un éditeur."),

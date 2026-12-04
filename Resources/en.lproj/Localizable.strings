@@ -290,19 +290,17 @@
 "Archives d’apps publiées : servent à lire les rapports de plantage" = "Archives of published apps: used to read crash reports";
 "Aucun fichier de développement à nettoyer." = "No developer files to clean.";
 "Bibliothèques Maven, retéléchargées à la prochaine compilation" = "Maven libraries, downloaded again on the next build";
-"Cache de Cargo, retéléchargé au besoin" = "Cargo cache, downloaded again when needed";
-"Cache de Gradle, retéléchargé au besoin" = "Gradle cache, downloaded again when needed";
-"Cache de npm, retéléchargé au besoin" = "npm cache, downloaded again when needed";
+"Cache de %@, retéléchargé au besoin" = "%@ cache, downloaded again when needed";
 "Caches des simulateurs, recréés au besoin" = "Simulator caches, rebuilt when needed";
 "Fichiers de compilation de Xcode, recréés à la prochaine compilation" = "Xcode build files, rebuilt on the next build";
-"Fichiers de travail de Xcode, des simulateurs et des gestionnaires de paquets (npm, Gradle, Cargo…), recréés automatiquement. Les archives Xcode et les dossiers node_modules ne sont pas cochés : vérifie avant de les jeter." = "Working files from Xcode, the simulators and package managers (npm, Gradle, Cargo…), rebuilt automatically. Xcode archives and node_modules folders aren’t checked: review them before throwing them away.";
+"Fichiers de travail de Xcode, des simulateurs et des gestionnaires de paquets (npm, Gradle, Cargo, Docker…), recréés automatiquement. Les archives Xcode et les dossiers des projets inactifs (node_modules, target, .venv…) ne sont pas cochés : vérifie avant de les jeter." = "Working files from Xcode, the simulators and package managers (npm, Gradle, Cargo, Docker…), rebuilt automatically. Xcode archives and folders of inactive projects (node_modules, target, .venv…) aren’t checked: review them before throwing them away.";
 "Installeur : inutile une fois l’app installée" = "Installer: no longer needed once the app is installed";
 "Installeurs d’apps déjà installées, archives déjà décompressées et fichiers téléchargés que tu n’as pas rouverts depuis plus de 3 mois." = "Installers for apps you already installed, archives you already unzipped, and downloads you haven’t opened in over 3 months.";
 "Les sauvegardes d’iPhone et d’iPad ne sont visibles qu’avec l’« Accès complet au disque »." = "iPhone and iPad backups are only visible with “Full Disk Access”.";
 "Outils de développement · %@" = "Developer Tools · %@";
 "Paquets de pnpm, retéléchargés au besoin" = "pnpm packages, downloaded again when needed";
 "Pas rouvert depuis plus de 3 mois" = "Not opened in over 3 months";
-"Projet inactif, « npm install » recrée ce dossier · %@" = "Inactive project, “npm install” rebuilds this folder · %@";
+"Projet inactif, « %@ » recrée ce dossier · %@" = "Inactive project, “%@” rebuilds this folder · %@";
 "Sauvegarde de %@" = "Backup of %@";
 "Sauvegarde d’iPhone ou d’iPad · garde la plus récente de chaque appareil que tu utilises encore" = "iPhone or iPad backup · keep the latest one for each device you still use";
 "Sauvegardes d’iPhone · %@" = "iPhone backups · %@";
@@ -311,7 +309,7 @@
 "Téléchargements · %@" = "Downloads · %@";
 "Utilisé le %@" = "Used on %@";
 "appareil inconnu" = "unknown device";
-"node_modules de %@" = "node_modules of %@";
+"%@ de %@" = "%@ of %@";
 "Simulateurs" = "Simulators";
 "Archives Xcode" = "Xcode Archives";
 "Développement" = "Development";
@@ -511,3 +509,12 @@
 "inutiles sur une clé USB ou un disque externe" = "useless on a USB drive or external disk";
 "recréé à l’ouverture du terminal" = "recreated when the terminal opens";
 "recréés par le Finder, qui oublie seulement la disposition des icônes" = "recreated by the Finder, which only forgets the icon layout";
+
+/* Lot 1 inspiré de Mole */
+"%lld instantané(s) d’un autre logiciel de sauvegarde retiennent de la place sur le disque : gère-les depuis ce logiciel." = "%lld snapshot(s) from another backup app are holding disk space: manage them from that app.";
+"%lld instantané(s) local(aux) de Time Machine retiennent de la place sur le disque. macOS les efface seul au bout de 24 heures ou quand la place manque : Épure n’y touche pas." = "%lld local Time Machine snapshot(s) are holding disk space. macOS deletes them on its own after 24 hours or when space runs low: Épure leaves them alone.";
+"Paquets Dart et Flutter, retéléchargés à la prochaine compilation" = "Dart and Flutter packages, downloaded again at the next build";
+"Paquets NuGet, retéléchargés à la prochaine compilation" = "NuGet packages, downloaded again at the next build";
+"Système d’iPhone ou d’iPad déjà installé · le Finder le retélécharge au besoin" = "iPhone or iPad software already installed · Finder downloads it again when needed";
+"Versions de Gradle téléchargées, retéléchargées au besoin" = "Downloaded Gradle versions, downloaded again when needed";
+"Microsoft Teams (classique)" = "Microsoft Teams (classic)";

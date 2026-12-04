@@ -125,5 +125,28 @@ struct TestDiskRules {
         precondition(DiskScanner.isHiddenBackup(".claude.json.bak-context7") && DiskScanner.isHiddenBackup(".profile.OLD"))
         precondition(!DiskScanner.isHiddenBackup(".zshrc") && !DiskScanner.isHiddenBackup("notes.bak") && !DiskScanner.isHiddenBackup(".bakery"))
         print("Fichiers cachés : tous les tests passent.")
+
+        // Dossiers de projet : seulement si un fichier du projet prouve que l’outil les recrée.
+        precondition(DiskScanner.rebuildCommand(folder: "node_modules", siblings: ["package.json", "src"]) == "npm install")
+        precondition(DiskScanner.rebuildCommand(folder: "target", siblings: ["pom.xml"]) == "mvn package")
+        precondition(DiskScanner.rebuildCommand(folder: "target", siblings: ["Cargo.toml", "pom.xml"]) == "cargo build")
+        precondition(DiskScanner.rebuildCommand(folder: ".venv", siblings: ["requirements.txt"]) == "python -m venv")
+        precondition(DiskScanner.rebuildCommand(folder: "obj", siblings: ["Epure.csproj"]) == "dotnet build")
+        precondition(DiskScanner.rebuildCommand(folder: "build", siblings: ["Makefile", "main.c"]) == nil)
+        precondition(DiskScanner.rebuildCommand(folder: "node_modules", siblings: []) == nil)
+        precondition(DiskScanner.rebuildCommand(folder: "Documents", siblings: ["package.json"]) == nil)
+        print("Dossiers de projet : tous les tests passent.")
+
+        // Instantanés : ceux de Time Machine, ceux d’autres logiciels ; les passagers d’Apple sont ignorés.
+        let snapshots = DiskScanner.localSnapshotCounts("""
+        Snapshots for disk /:
+        com.apple.TimeMachine.2026-12-03-101010.local
+        com.apple.TimeMachine.2026-12-03-111010.local
+        com.apple.os.update-ABCDEF
+        com.bombich.ccc.2026-12-01
+        """)
+        precondition(snapshots.timeMachine == 2 && snapshots.other == 1)
+        precondition(DiskScanner.localSnapshotCounts("").timeMachine == 0)
+        print("Instantanés : tous les tests passent.")
     }
 }

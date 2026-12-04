@@ -30,10 +30,10 @@ public static partial class Scanner
     {
         Step[] steps = page switch
         {
-            Page.Home => [Junk, SystemFiles, LargeFiles, PhoneBackups, Downloads, Developer, Orphans, Trash],
+            Page.Home => [Junk, SystemFiles, LargeFiles, PhoneBackups, DeviceFirmware, Downloads, Developer, Orphans, Trash],
             Page.Junk => [Junk],
             Page.System => [SystemFiles],
-            Page.LargeFiles => [LargeFiles, PhoneBackups],
+            Page.LargeFiles => [LargeFiles, PhoneBackups, DeviceFirmware, RestorePoints],
             Page.Duplicates => [Duplicates],
             Page.Downloads => [Downloads],
             Page.Developer => [Developer],
@@ -229,6 +229,27 @@ public static partial class Scanner
         return found;
     }
 
+    /// Systèmes d’iPhone et d’iPad (.ipsw) gardés par iTunes après une mise à jour : plusieurs Go chacun.
+    static List<ScanItem> DeviceFirmware(Context c, List<string> notes)
+    {
+        var roots = new[] { "iPhone", "iPad", "iPod" }.Select(d => Path.Combine(c.Env.Roaming, "Apple Computer", "iTunes", $"{d} Software Updates")).ToList();
+        return [.. Files(roots, c).Where(f => f.Path.EndsWith(".ipsw", StringComparison.OrdinalIgnoreCase)).Select(f => new ScanItem
+        {
+            Id = f.Path, Path = f.Path, Name = Path.GetFileName(f.Path), Detail = L.T("Système d’iPhone ou d’iPad déjà installé · iTunes le retélécharge au besoin"),
+            Size = f.Size, Kind = Page.LargeFiles, Date = f.Modified, Recommended = true,
+        })];
+    }
+
+    /// Points de restauration : signalés seulement, Windows les efface seul quand leur place est pleine.
+    static List<ScanItem> RestorePoints(Context c, List<string> notes)
+    {
+        if (!c.Env.CanModify) return [];
+        var output = Shell.PowerShell("(Get-CimInstance Win32_ShadowStorage -ErrorAction SilentlyContinue | Measure-Object UsedSpace -Sum).Sum", TimeSpan.FromSeconds(20))?.Output.Trim();
+        if (long.TryParse(output, out var used) && used > 0)
+            notes.Add(L.F("Les points de restauration de Windows occupent {0}. Windows les efface seul quand leur place est pleine : Épure n’y touche pas.", Format.Bytes(used)));
+        return [];
+    }
+
     /// Nom de l’appareil et date dans l’Info.plist d’une sauvegarde (format XML).
     public static (string? Device, DateTime? Date) ReadBackupInfo(string plist)
     {
@@ -299,19 +320,32 @@ public static partial class Scanner
     internal enum Base { Home, Local }
 
     /// Dossiers de travail d’outils de développement : (base, chemin, nom, explication, coché d’office).
-    internal static readonly (Base Base, string Path, string Name, string Reason, bool Recommended)[] DeveloperFolders =
+    /// Sans explication : simple cache de téléchargement, « Cache de … » et coché d’office.
+    internal static readonly (Base Base, string Path, string Name, string? Reason, bool Recommended)[] DeveloperFolders =
     [
-        (Base.Local, @"npm-cache\_cacache", "npm", "Cache de npm, retéléchargé au besoin", true),
         (Base.Local, @"pnpm\store", "pnpm", "Paquets de pnpm, retéléchargés au besoin", true),
-        (Base.Local, @"Yarn\Cache", "Yarn", "Cache de Yarn, retéléchargé au besoin", true),
-        (Base.Local, @"pip\Cache", "pip", "Cache de pip, retéléchargé au besoin", true),
         (Base.Local, @"go-build", "Go", "Fichiers de compilation de Go, recréés à la prochaine compilation", true),
-        (Base.Local, @"NuGet\v3-cache", "NuGet (HTTP)", "Cache de NuGet, retéléchargé au besoin", true),
         (Base.Local, @"Microsoft\vscode-cpptools\ipch", "IntelliSense C++", "Index de Visual Studio Code, recréé à l’ouverture", true),
         (Base.Home, @".nuget\packages", "NuGet", "Paquets NuGet, retéléchargés à la prochaine compilation", true),
-        (Base.Home, @".gradle\caches", "Gradle", "Cache de Gradle, retéléchargé au besoin", true),
-        (Base.Home, @".cargo\registry\cache", "Cargo", "Cache de Cargo, retéléchargé au besoin", true),
         (Base.Home, @".m2\repository", "Maven", "Bibliothèques Maven, retéléchargées à la prochaine compilation", false),
+        (Base.Local, @"Pub\Cache", "Dart Pub", "Paquets Dart et Flutter, retéléchargés à la prochaine compilation", false),
+        (Base.Home, @".gradle\wrapper\dists", "Gradle Wrapper", "Versions de Gradle téléchargées, retéléchargées au besoin", false),
+        (Base.Local, @"npm-cache\_cacache", "npm", null, true),
+        (Base.Local, @"Yarn\Cache", "Yarn", null, true),
+        (Base.Local, @"pip\Cache", "pip", null, true),
+        (Base.Local, @"NuGet\v3-cache", "NuGet (HTTP)", null, true),
+        (Base.Local, @"node-gyp\Cache", "node-gyp", null, true),
+        (Base.Local, @"Composer", "Composer", null, true),
+        (Base.Home, @".gradle\caches", "Gradle", null, true),
+        (Base.Home, @".cargo\registry\cache", "Cargo", null, true),
+        (Base.Home, @".rustup\downloads", "Rustup", null, true),
+        (Base.Home, @".bun\install\cache", "Bun", null, true),
+        (Base.Home, @".android\cache", "Android SDK", null, true),
+        (Base.Home, @".android\build-cache", "Android Gradle", null, true),
+        (Base.Home, @".docker\buildx\cache", "Docker BuildX", null, true),
+        (Base.Home, @".kube\cache", "Kubernetes", null, true),
+        (Base.Home, @".sonar\cache", "SonarQube", null, true),
+        (Base.Home, @".expo\versions-cache", "Expo", null, true),
     ];
 
     /// Dossiers personnels où l’on ne cherche pas de projets (médias, données d’apps, synchronisation).
@@ -329,43 +363,77 @@ public static partial class Scanner
             c.Progress.Report((double)i / (DeveloperFolders.Length + 1), () => L.F("Outils de développement · {0}", folder.Name));
             var size = Measure(path, c);
             if (size == 0) continue;
-            found.Add(new ScanItem { Id = path, Path = path, Name = folder.Name, Detail = $"{L.T(folder.Reason)} · {c.Env.Tilde(path)}", Size = size, Kind = Page.Developer, Date = LastWrite(path), Recommended = folder.Recommended });
+            found.Add(new ScanItem { Id = path, Path = path, Name = folder.Name, Detail = $"{(folder.Reason is { } reason ? L.T(reason) : L.F("Cache de {0}, retéléchargé au besoin", folder.Name))} · {c.Env.Tilde(path)}", Size = size, Kind = Page.Developer, Date = LastWrite(path), Recommended = folder.Recommended });
         }
-        found.AddRange(StaleNodeModules(c));
+        found.AddRange(StaleBuildFolders(c));
         return [.. found.OrderByDescending(i => i.Size)];
     }
 
     /// Les chemins des listes sont écrits à la Windows ; sur Mac (aperçu), on adapte le séparateur.
     public static string Native(string path) => path.Replace('\\', System.IO.Path.DirectorySeparatorChar);
 
-    /// Dossiers node_modules de projets sans modification depuis 30 jours (« npm install » les recrée).
-    static IEnumerable<ScanItem> StaleNodeModules(Context c)
+    /// Dossiers recréés par un outil de projet : nom du dossier → (fichiers qui le prouvent, commande qui le recrée).
+    /// Un marqueur commençant par « . » est une extension (« .csproj »). Même table que la version Mac.
+    static readonly Dictionary<string, (string[] Markers, string Command)[]> BuildFolders = BuildFolderTable();
+
+    static Dictionary<string, (string[] Markers, string Command)[]> BuildFolderTable()
+    {
+        (string[], string)[] node = [(["package.json"], "npm run build")];
+        (string[], string)[] gradle = [(["build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"], "gradle build")];
+        (string[], string)[] python = [(["pyproject.toml", "requirements.txt", "setup.py", "Pipfile"], "python -m venv")];
+        return new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["node_modules"] = [(["package.json"], "npm install")],
+            [".next"] = node, [".nuxt"] = node, [".svelte-kit"] = node, [".parcel-cache"] = node,
+            ["target"] = [(["Cargo.toml"], "cargo build"), (["pom.xml"], "mvn package")],
+            ["build"] = gradle, [".gradle"] = gradle, [".venv"] = python, ["venv"] = python,
+            ["Pods"] = [(["Podfile"], "pod install")],
+            [".dart_tool"] = [(["pubspec.yaml"], "flutter pub get")],
+            ["obj"] = [([".csproj", ".fsproj", ".vbproj"], "dotnet build")],
+        };
+    }
+
+    /// Commande qui recrée ce dossier de projet, ou null s’il n’est pas prouvé recréable (un « build » sans Gradle reste).
+    public static string? RebuildCommand(string folder, ICollection<string> siblings) =>
+        BuildFolders.TryGetValue(folder, out var rules)
+            ? rules.FirstOrDefault(r => r.Markers.Any(m => m.StartsWith('.')
+                ? siblings.Any(s => s.EndsWith(m, StringComparison.OrdinalIgnoreCase))
+                : siblings.Contains(m, StringComparer.OrdinalIgnoreCase))).Command
+            : null;
+
+    /// Dossiers recréables (node_modules, target, .venv…) de projets sans modification depuis 30 jours.
+    static IEnumerable<ScanItem> StaleBuildFolders(Context c)
     {
         var cutoff = DateTime.UtcNow - 30 * Day;
         static bool Skipped(string name) => SkippedHomeFolders.Contains(name) || name.StartsWith('.') || name.StartsWith("OneDrive", StringComparison.OrdinalIgnoreCase);
         var stack = new Stack<(string Path, int Depth)>(Subfolders(c.Env.Home).Where(p => !Skipped(Path.GetFileName(p))).Select(p => (p, 1)));
         while (stack.TryPop(out var entry))
         {
-            if (Path.GetFileName(entry.Path) == "node_modules")
+            var name = Path.GetFileName(entry.Path);
+            if (BuildFolders.ContainsKey(name))
             {
                 var project = Path.GetDirectoryName(entry.Path)!;
-                var manifest = Path.Combine(project, "package.json");
-                if (!File.Exists(manifest)) continue;
-                c.Progress.Report(null, () => L.F("Outils de développement · {0}", c.Env.Tilde(project)));
-                var lastWork = new[] { LastWrite(manifest), LastWrite(entry.Path) }.Max();
-                if (lastWork >= cutoff) continue;
-                var size = Measure(entry.Path, c);
-                if (size == 0) continue;
-                yield return new ScanItem
+                var children = Children(project, c);
+                if (RebuildCommand(name, [.. children.Select(Path.GetFileName)!]) is { } command)
                 {
-                    Id = entry.Path, Path = entry.Path, Name = L.F("node_modules de {0}", Path.GetFileName(project)),
-                    Detail = L.F("Projet inactif, « npm install » recrée ce dossier · {0}", c.Env.Tilde(project)), Size = size, Kind = Page.Developer, Date = lastWork,
-                };
-                continue;
+                    c.Progress.Report(null, () => L.F("Outils de développement · {0}", c.Env.Tilde(project)));
+                    // Dernier travail : le fichier ou dossier le plus récemment modifié à la racine du projet.
+                    var lastWork = children.Select(LastWrite).DefaultIfEmpty().Max();
+                    if (lastWork >= cutoff) continue;
+                    var size = Measure(entry.Path, c);
+                    if (size == 0) continue;
+                    yield return new ScanItem
+                    {
+                        Id = entry.Path, Path = entry.Path, Name = L.F("{0} de {1}", name, Path.GetFileName(project)),
+                        Detail = L.F("Projet inactif, « {0} » recrée ce dossier · {1}", command, c.Env.Tilde(project)), Size = size, Kind = Page.Developer, Date = lastWork,
+                    };
+                    continue;
+                }
             }
             if (entry.Depth >= 6) continue;
-            // Pas de compteur d’erreurs ici : un dossier illisible ne cache pas un node_modules à nous.
-            foreach (var child in Subfolders(entry.Path).Where(p => !Path.GetFileName(p).StartsWith('.'))) stack.Push((child, entry.Depth + 1));
+            // Pas de compteur d’erreurs ici : un dossier illisible ne cache pas un dossier de projet à nous.
+            // Les dossiers cachés (.git…) sont sautés, sauf ceux qu’un outil recrée (.venv, .next…).
+            foreach (var child in Subfolders(entry.Path).Where(p => Path.GetFileName(p) is var n && (!n.StartsWith('.') || BuildFolders.ContainsKey(n)))) stack.Push((child, entry.Depth + 1));
         }
     }
 

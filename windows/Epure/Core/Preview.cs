@@ -109,6 +109,12 @@ public static class Preview
         Make(At(env.Home, @".gradle\caches\modules-2\files.bin"), 930 * Mo, 15);
         Make(At(env.Home, @"Projets\vieux-site\package.json"), 0, 200, Encoding.UTF8.GetBytes("{}"));
         Make(At(env.Home, @"Projets\vieux-site\node_modules\react\index.js"), 210 * Mo, 200);
+        Make(At(env.Home, @"Projets\calcul-rust\Cargo.toml"), 0, 120, Encoding.UTF8.GetBytes("[package]"));
+        Make(At(env.Home, @"Projets\calcul-rust\target\debug\calcul.exe"), 1300 * Mo, 120);
+        Make(At(env.Home, @".rustup\downloads\rust-std.tar.xz"), 280 * Mo, 60);
+
+        // Système d’iPhone gardé par iTunes
+        Make(At(env.Roaming, @"Apple Computer\iTunes\iPhone Software Updates\iPhone15,2_18.1_Restore.ipsw"), 7400 * Mo, 70);
 
         // Fichiers cachés : miniatures, fichiers d’un Mac, verrou d’Office, vieille sauvegarde, outil désinstallé
         Make(At(env.Home, @"Pictures\Vacances\Thumbs.db"), 3 * Mo, 30);

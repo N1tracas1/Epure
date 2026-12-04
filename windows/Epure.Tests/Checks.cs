@@ -28,6 +28,7 @@ static partial class Checks
         {
             ("Traductions", Translations),
             ("Téléchargements", Downloads),
+            ("Dossiers de projet", BuildFolders),
             ("Noms d’apps", AppNames),
             ("Restes d’apps", Orphans),
             ("Dossiers laissés par une app", Leftovers),
@@ -76,7 +77,7 @@ static partial class Checks
                 foreach (var g in m.Groups.Cast<Group>().Skip(1).Where(g => g.Success))
                     keys.Add(Regex.Unescape(g.Value));
         keys.UnionWith(Scanner.WindowsCaches.Select(c => c.Name));
-        keys.UnionWith(Scanner.DeveloperFolders.Select(f => f.Reason));
+        keys.UnionWith(Scanner.DeveloperFolders.Select(f => f.Reason).OfType<string>());
 
         var english = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(Path.Combine(root, "Resources", "en.json")))!;
         var missing = keys.Where(k => !english.ContainsKey(k)).Order().ToList();
@@ -92,6 +93,18 @@ static partial class Checks
     }
 
     // MARK: Règles d’analyse
+
+    static void BuildFolders()
+    {
+        Equal("npm install", Scanner.RebuildCommand("node_modules", ["package.json", "src"]), "node_modules avec package.json");
+        Equal("mvn package", Scanner.RebuildCommand("target", ["pom.xml"]), "target de Maven");
+        Equal("cargo build", Scanner.RebuildCommand("target", ["Cargo.toml", "pom.xml"]), "target de Cargo d’abord");
+        Equal("python -m venv", Scanner.RebuildCommand(".venv", ["requirements.txt"]), ".venv de Python");
+        Equal("dotnet build", Scanner.RebuildCommand("obj", ["Epure.csproj"]), "obj d’un projet .NET");
+        Equal(null, Scanner.RebuildCommand("build", ["Makefile", "main.c"]), "build sans Gradle gardé");
+        Equal(null, Scanner.RebuildCommand("node_modules", []), "node_modules sans package.json gardé");
+        Equal(null, Scanner.RebuildCommand("Documents", ["package.json"]), "dossier ordinaire gardé");
+    }
 
     static void Downloads()
     {
