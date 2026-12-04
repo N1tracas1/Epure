@@ -27,6 +27,8 @@ public sealed class ModuleViewModel(Page page, MainViewModel main) : Observable
     public int Count => results?.Count ?? 0;
     /// Démarrage : programmes lancés à l’ouverture de session (hors tâches, services et extensions).
     public int ActiveStartupApps => results?.Count(i => i.Category == 1 && i.StartupEnabled) ?? 0;
+    /// Démarrage : éléments qui lancent un programme disparu.
+    public List<string> BrokenStartup => [.. results?.Where(i => Core.Startup.IsBroken(i.Item)).Select(i => i.Item.Name) ?? []];
     public IReadOnlyList<string> Notes => HasResults && !IsScanning ? notes : [];
 
     /// Analyse de cette rubrique en cours (ou de l’accueil, qui la remplit).
@@ -93,6 +95,27 @@ public sealed class ModuleViewModel(Page page, MainViewModel main) : Observable
     public string ActionText => Page switch { Page.Apps => L.T("Désinstaller"), Page.System => L.T("Nettoyer"), _ => L.T("Mettre à la corbeille") };
     public bool IsTrash => Page == Page.Trash;
     public bool CanRestore => Page == Page.Trash && Selected.Count > 0 && !Main.IsBusy;
+
+    // Corbeille : journal de ce qu’Épure y a mis.
+    List<HistoryEntry>? history;
+    public bool ShowHistory => history is not null;
+    public bool HistoryEmpty => history is [];
+    public List<HistoryRow> HistoryRows => [.. (history ?? []).Select(e => new HistoryRow(e.Date.ToString("g", L.Culture), Main.Env.Tilde(e.Path), e.Path, Format.Bytes(e.Size)))];
+
+    public void ToggleHistory()
+    {
+        history = history is null ? Core.History.Load() : null;
+        Raise(nameof(ShowHistory)); Raise(nameof(HistoryEmpty)); Raise(nameof(HistoryRows));
+    }
+
+    public void ClearHistory() => Main.Pending = new Confirmation(L.T("Effacer l’historique ?"), L.T("Seul le journal est effacé : les fichiers restent dans la corbeille."),
+        L.T("Effacer"), true, () =>
+        {
+            Core.History.Save([]);
+            history = [];
+            Raise(nameof(HistoryEmpty)); Raise(nameof(HistoryRows));
+            return Task.CompletedTask;
+        });
 
     public bool CanToggleAll => Page != Page.Startup && results is { Count: > 0 };
     public string ToggleAllText => results is { Count: > 0 } r && r.All(i => i.IsSelected) ? L.T("Tout désélectionner") : L.T("Tout sélectionner");
@@ -312,3 +335,5 @@ public sealed class RelatedViewModel(RelatedFile file, ItemViewModel owner) : Ob
 
     public void Reveal() => Shell.Reveal(File.Path);
 }
+
+public sealed record HistoryRow(string Date, string Place, string Path, string Size);

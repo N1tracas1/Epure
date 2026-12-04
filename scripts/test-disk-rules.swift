@@ -148,5 +148,29 @@ struct TestDiskRules {
         precondition(snapshots.timeMachine == 2 && snapshots.other == 1)
         precondition(DiskScanner.localSnapshotCounts("").timeMachine == 0)
         print("Instantanés : tous les tests passent.")
+
+        // Historique : les plus récents d’abord, plafonné.
+        let journal = root.appendingPathComponent("history.json")
+        precondition(History.load(from: journal).isEmpty)
+        History.append([HistoryEntry(date: now, path: "/a", size: 1)], to: journal)
+        History.append([HistoryEntry(date: now, path: "/b", size: 2)], to: journal)
+        precondition(History.load(from: journal).map(\.path) == ["/b", "/a"])
+        History.append((0..<History.limit).map { HistoryEntry(date: now, path: "/\($0)", size: 0) }, to: journal)
+        precondition(History.load(from: journal).count == History.limit && History.load(from: journal).first?.path == "/0")
+        print("Historique : tous les tests passent.")
+
+        // Références après désinstallation : fichier et ligne, sans tenir compte des majuscules.
+        let rc = root.appendingPathComponent(".zshrc")
+        try "export A=1\nsource ~/.docker/init-zsh.sh\nexport PATH=\"/Applications/Visual Studio Code.app/Contents/bin:$PATH\"\n".write(to: rc, atomically: true, encoding: .utf8)
+        let docker = ConfigReferences.terms(app: URL(fileURLWithPath: "/Applications/Docker.app"), name: "Docker", bundleID: "com.docker.docker")
+        precondition(ConfigReferences.find(docker, in: [rc, root.appendingPathComponent("absent")]) == [.init(file: rc.path, line: 2)])
+        let code = ConfigReferences.terms(app: URL(fileURLWithPath: "/Applications/Visual Studio Code.app"), name: "Visual Studio Code", bundleID: nil)
+        precondition(ConfigReferences.find(code, in: [rc]).map(\.line) == [3])
+        let own = root.appendingPathComponent(".docker-config")
+        try "docker\n".write(to: own, atomically: true, encoding: .utf8)
+        precondition(ConfigReferences.find(docker, in: [own]).isEmpty, "le fichier de l’app elle-même n’est pas une référence")
+        precondition(ConfigReferences.terms(app: URL(fileURLWithPath: "/Applications/Arc.app"), name: "Arc", bundleID: nil) == ["/Applications/Arc.app"], "nom trop court ignoré")
+        precondition(ConfigReferences.summary([.init(file: rc.path, line: 2)], home: root.path) == "~/.zshrc (ligne 2)")
+        print("Références après désinstallation : tous les tests passent.")
     }
 }

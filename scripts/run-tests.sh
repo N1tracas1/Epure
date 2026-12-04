@@ -13,7 +13,7 @@ compile() { swiftc -parse-as-library -target arm64-apple-macosx14.0 -sdk "$SDK" 
 compile -o "$WORK/mail" "$ROOT/scripts/test-mail-rules.swift" "$ROOT/Sources/Epure/MailCleaner.swift" "$ROOT/Sources/Epure/SystemTools.swift"
 "$WORK/mail"
 
-compile -o "$WORK/clam" "$ROOT/scripts/test-clamav-tally.swift" "$ROOT/Sources/Epure/ClamAV.swift"
+compile -o "$WORK/clam" "$ROOT/scripts/test-clamav-tally.swift" "$ROOT/Sources/Epure/ClamAV.swift" "$ROOT/Sources/Epure/History.swift"
 "$WORK/clam"
 
 # Toutes les sources, sans le point d’entrée de l’app (le test fournit le sien).

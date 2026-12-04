@@ -26,15 +26,21 @@
         </StackPanel>
       </Grid>
 
-      <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" IsEnabled="{Binding CanScan}">
+      <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto" IsEnabled="{Binding CanScan}">
         <ComboBox IsVisible="{Binding ShowThreshold}" ItemsSource="{Binding ThresholdOptions}" SelectedIndex="{Binding ThresholdIndex}" Margin="0,0,12,0" />
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" IsVisible="{Binding ShowSort}">
           <TextBlock Text="{l:T 'Trier par'}" VerticalAlignment="Center" />
           <ComboBox ItemsSource="{Binding Main.SortOptions}" SelectedIndex="{Binding Main.SortIndex}" />
         </StackPanel>
         <ComboBox Grid.Column="1" IsVisible="{Binding ShowCategories}" ItemsSource="{Binding CategoryOptions}" SelectedIndex="{Binding CategoryIndex}" />
-        <Button Grid.Column="3" IsVisible="{Binding CanToggleAll}" Content="{Binding ToggleAllText}" Command="{Binding ToggleAll}" Margin="0,0,10,0" />
-        <Button Grid.Column="4" Command="{Binding Scan}">
+        <Button Grid.Column="3" IsVisible="{Binding IsTrash}" Command="{Binding ToggleHistory}" Margin="0,0,10,0" ToolTip.Tip="{l:T 'Tout ce qu’Épure a mis à la corbeille'}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <ic:SymbolIcon Symbol="History" FontSize="14" />
+            <TextBlock Text="{l:T 'Historique'}" />
+          </StackPanel>
+        </Button>
+        <Button Grid.Column="4" IsVisible="{Binding CanToggleAll}" Content="{Binding ToggleAllText}" Command="{Binding ToggleAll}" Margin="0,0,10,0" />
+        <Button Grid.Column="5" Command="{Binding Scan}">
           <StackPanel Orientation="Horizontal" Spacing="6">
             <ic:SymbolIcon Symbol="ArrowClockwise" FontSize="14" />
             <TextBlock Text="{l:T 'Analyser à nouveau'}" />
@@ -50,6 +56,33 @@
             <Button Classes="link" Content="{Binding InfoButton}" Command="{Binding OpenInfo}" />
           </StackPanel>
         </Grid>
+      </Border>
+
+      <!-- Historique de la corbeille -->
+      <Border IsVisible="{Binding ShowHistory}" Classes="card">
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2">
+              <TextBlock Text="{l:T 'Historique'}" Classes="headline" />
+              <TextBlock Text="{l:T 'Tout ce qu’Épure a mis à la corbeille, gardé sur ce PC seulement.'}" Classes="caption secondary" TextWrapping="Wrap" />
+            </StackPanel>
+            <Button Grid.Column="1" Content="{l:T 'Effacer l’historique'}" Command="{Binding ClearHistory}" IsEnabled="{Binding !HistoryEmpty}" VerticalAlignment="Top" />
+          </Grid>
+          <TextBlock IsVisible="{Binding HistoryEmpty}" Text="{l:T 'Rien pour l’instant.'}" Classes="secondary" />
+          <ScrollViewer MaxHeight="240">
+            <ItemsControl ItemsSource="{Binding HistoryRows}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:HistoryRow">
+                  <Grid ColumnDefinitions="140,*,90" Margin="0,0,0,6">
+                    <TextBlock Text="{Binding Date}" Classes="secondary" />
+                    <TextBlock Grid.Column="1" Text="{Binding Place}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Path}" Margin="0,0,12,0" />
+                    <TextBlock Grid.Column="2" Text="{Binding Size}" Classes="secondary" TextAlignment="Right" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </StackPanel>
       </Border>
 
       <ItemsControl ItemsSource="{Binding Notes}">

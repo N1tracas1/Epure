@@ -1,12 +1,29 @@
 import SwiftUI
 
 /// Page Optimisation : bilan de santé du Mac, en lecture seule. Chaque contrôle a sa règle affichée ;
-/// pour agir, on renvoie vers la rubrique d’Épure concernée.
+/// pour agir, on renvoie vers la rubrique d’Épure concernée. L’entretien ne part que de son bouton.
 @MainActor
 final class OptimizationModel: ObservableObject {
     @Published private(set) var checks: [HealthCheck] = []
     @Published private(set) var isAnalyzing = false
     @Published private(set) var lastAnalysis: Date?
+    @Published private(set) var running: MaintenanceAction?
+    @Published private(set) var maintenanceResults: [MaintenanceAction: String] = [:]
+    @Published private(set) var dsStoreBlocked = Maintenance.dsStoreBlocked()
+
+    func run(_ action: MaintenanceAction) {
+        guard running == nil else { return }
+        running = action
+        Task {
+            let done = await Task.detached { Maintenance.apply(action) }.value
+            dsStoreBlocked = Maintenance.dsStoreBlocked()
+            maintenanceResults[action] = !done ? String(localized: "Annulé ou impossible.")
+                : action != .dsStore ? String(localized: "Fait.")
+                : dsStoreBlocked ? String(localized: "Fait : plus de .DS_Store sur ces disques après la prochaine ouverture de session.")
+                : String(localized: "Réglage d’origine rétabli.")
+            running = nil
+        }
+    }
 
     func analyze(model: AppModel, monitor: SystemMonitor) {
         guard !isAnalyzing else { return }
@@ -24,7 +41,10 @@ final class OptimizationModel: ObservableObject {
             found.append(HealthRules.cpu(average: samples.isEmpty ? monitor.cpuUsage * 100 : samples.reduce(0, +) / Double(samples.count)))
             found.append(HealthRules.memory(monitor.pressure))
             if let disk = model.disk { found.append(HealthRules.disk(free: disk.free, total: disk.total)) }
-            if let startup = model.results[.startup] { found.append(HealthRules.startup(count: startup.count)) }
+            if let startup = model.results[.startup] {
+                found.append(HealthRules.startup(count: startup.count))
+                found.append(HealthRules.brokenStartup(startup.filter { HealthProbe.isBroken($0) }.map(\.name)))
+            }
             let (smart, crashes, uptime) = await system.value
             found.append(HealthRules.updates(await updates.value))
             found.append(HealthRules.diskHealth(smart))
@@ -98,6 +118,7 @@ struct OptimizationView: View {
                 header
                 overview
                 tiles
+                maintenance
                 if optimization.checks.isEmpty {
                     Text("Lance une analyse : Épure vérifie ton Mac sans rien modifier (une minute environ).")
                         .foregroundStyle(.secondary)
@@ -182,6 +203,26 @@ struct OptimizationView: View {
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    private var maintenance: some View {
+        card {
+            Label("Entretien", systemImage: "wrench.and.screwdriver").font(.headline)
+            ForEach(MaintenanceAction.allCases) { action in
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: action.icon).foregroundStyle(.secondary).frame(width: 18)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(action.title).fontWeight(.medium)
+                        Text(action.detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        if let result = optimization.maintenanceResults[action] { Text(result).font(.caption).foregroundStyle(Brand.accent) }
+                    }
+                    Spacer(minLength: 8)
+                    if optimization.running == action { ProgressView().controlSize(.small) }
+                    Button(action == .dsStore && optimization.dsStoreBlocked ? "Rétablir" : "Appliquer") { optimization.run(action) }
+                        .disabled(optimization.running != nil)
+                }
+            }
+        }
     }
 
     private var recommendations: some View {

@@ -518,3 +518,39 @@
 "Système d’iPhone ou d’iPad déjà installé · le Finder le retélécharge au besoin" = "iPhone or iPad software already installed · Finder downloads it again when needed";
 "Versions de Gradle téléchargées, retéléchargées au besoin" = "Downloaded Gradle versions, downloaded again when needed";
 "Microsoft Teams (classique)" = "Microsoft Teams (classic)";
+
+/* Lot 2 : entretien */
+"Annulé ou impossible." = "Cancelled or not possible.";
+"Appliquer" = "Apply";
+"Entretien" = "Maintenance";
+"Fait : plus de .DS_Store sur ces disques après la prochaine ouverture de session." = "Done: no more .DS_Store on these drives after your next login.";
+"Fait." = "Done.";
+"Le Finder arrête de laisser ses fichiers .DS_Store sur les clés, disques externes et partages. Prend effet à la prochaine ouverture de session ; « Rétablir » remet le réglage d’origine." = "Finder stops leaving its .DS_Store files on USB sticks, external drives and network shares. Takes effect at your next login; “Restore” puts the original setting back.";
+"Orange si un élément lance un programme qui n’existe plus (reste d’une app désinstallée)." = "Orange if an item launches a program that no longer exists (left over by an uninstalled app).";
+"Pas de .DS_Store sur les disques réseau et USB" = "No .DS_Store on network and USB drives";
+"Programme introuvable · %@" = "Program not found · %@";
+"Retire-les depuis Démarrage : ils ne servent plus à rien." = "Remove them from Startup: they no longer do anything.";
+"Réglage d’origine rétabli." = "Original setting restored.";
+"Rétablir" = "Restore";
+"Utile si Coup d’œil ou le Finder montre des vignettes fausses ou vides. Elles se recréent au fil des aperçus." = "Useful if Quick Look or Finder shows wrong or blank thumbnails. They are rebuilt as you preview files.";
+"Utile si un site a changé d’adresse ou ne s’ouvre plus. macOS demande ton mot de passe." = "Useful if a website changed address or no longer opens. macOS asks for your password.";
+"Vider le cache DNS" = "Clear the DNS cache";
+"Vider le cache des aperçus" = "Clear the preview cache";
+"Éléments de démarrage cassés" = "Broken startup items";
+
+/* Lot 3 : historique */
+"Date" = "Date";
+"Effacer" = "Clear";
+"Effacer l’historique" = "Clear history";
+"Effacer l’historique ?" = "Clear the history?";
+"Emplacement" = "Location";
+"Historique" = "History";
+"Rien pour l’instant." = "Nothing yet.";
+"Seul le journal est effacé : les fichiers restent dans la corbeille." = "Only the log is cleared: the files stay in the Trash.";
+"Tout ce qu’Épure a mis à la corbeille" = "Everything Épure moved to the Trash";
+"Tout ce qu’Épure a mis à la corbeille, gardé sur ce Mac seulement." = "Everything Épure moved to the Trash, kept on this Mac only.";
+
+/* Lot 3 : références après désinstallation */
+"%@ (ligne %@)" = "%@ (line %@)";
+"%@ (lignes %@)" = "%@ (lines %@)";
+"Encore cité dans tes réglages : %@. Épure n’y touche pas : vérifie ces lignes toi-même." = "Still mentioned in your settings: %@. Épure doesn’t touch them: check these lines yourself.";

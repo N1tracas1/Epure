@@ -457,6 +457,7 @@ public sealed class CheckRow(HealthCheck check, MainViewModel main)
 public sealed record CategoryCard(string Title, Symbol Icon, List<CheckRow> Checks);
 
 /// Bilan de santé en lecture seule : chaque contrôle a sa règle ; pour agir, on renvoie vers la rubrique concernée.
+/// L’entretien ne part que de son bouton.
 public sealed class OptimizationViewModel(MainViewModel main) : Observable
 {
     public MainViewModel Main { get; } = main;
@@ -485,7 +486,11 @@ public sealed class OptimizationViewModel(MainViewModel main) : Observable
 
         List<HealthCheck> found = [HealthRules.Cpu(Main.Performance.CpuAverage), HealthRules.Memory(Main.Performance.MemoryLoad)];
         if (Main.Disk is { } disk) found.Add(HealthRules.Disk(disk.Free, disk.Total));
-        if (startup.HasResults) found.Add(HealthRules.Startup(startup.ActiveStartupApps));
+        if (startup.HasResults)
+        {
+            found.Add(HealthRules.Startup(startup.ActiveStartupApps));
+            found.Add(HealthRules.BrokenStartup(startup.BrokenStartup));
+        }
         found.AddRange(HealthRules.System(await system));
         var statuses = await protections;
         found.Add(HealthRules.Protections([.. statuses.Where(p => p.IsOn == false).Select(p => p.Title)], statuses.Count(p => p.IsOn is null)));
@@ -495,6 +500,22 @@ public sealed class OptimizationViewModel(MainViewModel main) : Observable
         lastAnalysis = DateTime.Now;
         analyzing = false;
         RaiseAll();
+    }
+
+    // Entretien : ne part que du bouton.
+    bool flushing;
+    string dnsResult = "";
+    public bool CanFlushDns => !flushing;
+    public string DnsResult { get => dnsResult; private set => Set(ref dnsResult, value); }
+
+    public async Task FlushDns()
+    {
+        if (!Main.Env.CanModify) { Main.Notice = Main.PreviewNotice; return; }
+        flushing = true;
+        Raise(nameof(CanFlushDns));
+        DnsResult = await Task.Run(Maintenance.FlushDns) ? L.T("Fait.") : L.T("Annulé ou impossible.");
+        flushing = false;
+        Raise(nameof(CanFlushDns));
     }
 
     public HealthLevel Level => HealthRules.Overall(checks);

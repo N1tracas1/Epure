@@ -44,6 +44,10 @@ public static class Startup
     }
 
     static string Missing(string place) => L.F("Programme introuvable (reste d’une app désinstallée) · {0}", place);
+    static bool Gone(string? target) => target is { } t && !Shell.Exists(t);
+
+    /// Élément qui lance un programme disparu (reste d’une app désinstallée).
+    public static bool IsBroken(ScanItem item) => Gone(item.Startup?.Target ?? item.ScheduledTask?.Target);
 
     static ScanItem Item(StartupTask task, WinEnv env)
     {
@@ -53,7 +57,7 @@ public static class Startup
         return new ScanItem
         {
             Id = $"task:{task.Path}", Path = task.Target ?? "", Name = task.Name, Kind = Page.Startup, ScheduledTask = task,
-            Detail = task.Target is { } t && !Shell.Exists(t) ? Missing(place) : L.F("{0}, {1} · {2}", kind, when, place),
+            Detail = Gone(task.Target) ? Missing(place) : L.F("{0}, {1} · {2}", kind, when, place),
         };
     }
 
@@ -86,7 +90,7 @@ public static class Startup
     static ScanItem Item(StartupEntry entry, WinEnv env)
     {
         var place = entry.Target is { } target ? env.Tilde(target) : entry.Command;
-        var detail = entry.Target is { } t && !Shell.Exists(t) ? Missing(place)
+        var detail = Gone(entry.Target) ? Missing(place)
             : entry.Source == StartupSource.AllUsers ? L.F("Pour tous les utilisateurs · {0}", place)
             : entry.Enabled ? L.F("S’ouvre à la connexion · {0}", place)
             : L.F("Désactivé · {0}", place);

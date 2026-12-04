@@ -4,6 +4,7 @@ import SwiftUI
 struct ModuleView: View {
     @ObservedObject var model: AppModel
     let page: Page
+    @State private var showHistory = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -15,6 +16,7 @@ struct ModuleView: View {
             if let found = model.results[page], model.scanningPage != page, !found.isEmpty || (page == .trash && model.trashListingDenied) { actionBar }
         }
         .onAppear { model.scanIfNeeded(page) }
+        .sheet(isPresented: $showHistory) { HistoryView() }
         .dropDestination(for: URL.self) { urls, _ in
             guard page == .apps, urls.contains(where: { $0.pathExtension == "app" }) else { return false }
             model.addApps(urls)
@@ -101,6 +103,10 @@ struct ModuleView: View {
                 .fixedSize()
             }
             Spacer()
+            if page == .trash {
+                Button { showHistory = true } label: { Label("Historique", systemImage: "clock.arrow.circlepath") }
+                    .help("Tout ce qu’Épure a mis à la corbeille")
+            }
             if page == .apps {
                 Button { chooseApps() } label: { Label("Choisir une app…", systemImage: "plus.app") }
                     .help("Désinstaller une app rangée ailleurs que dans le dossier Applications")
@@ -344,6 +350,41 @@ private struct RelatedRow: View {
                 .buttonStyle(.borderless)
                 .font(.caption)
                 .help("Afficher dans le Finder")
+        }
+    }
+}
+
+/// Journal de ce qu’Épure a mis à la corbeille (History.swift).
+struct HistoryView: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var entries = History.load()
+    @State private var confirmClear = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Historique").font(.title2.bold())
+            Text("Tout ce qu’Épure a mis à la corbeille, gardé sur ce Mac seulement.").foregroundStyle(.secondary)
+            if entries.isEmpty {
+                Text("Rien pour l’instant.").foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                Table(entries) {
+                    TableColumn("Date") { Text($0.date.formatted(date: .abbreviated, time: .shortened)) }.width(140)
+                    TableColumn("Emplacement") { Text(($0.path as NSString).abbreviatingWithTildeInPath).lineLimit(1).truncationMode(.middle).help($0.path) }
+                    TableColumn("Taille") { Text(formatBytes($0.size)) }.width(80)
+                }
+            }
+            HStack {
+                Button("Effacer l’historique", role: .destructive) { confirmClear = true }.disabled(entries.isEmpty)
+                Spacer()
+                Button("Fermer") { dismiss() }.keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(20)
+        .frame(minWidth: 640, minHeight: 420)
+        .confirmationDialog("Effacer l’historique ?", isPresented: $confirmClear) {
+            Button("Effacer", role: .destructive) { History.save([]); entries = [] }
+        } message: {
+            Text("Seul le journal est effacé : les fichiers restent dans la corbeille.")
         }
     }
 }

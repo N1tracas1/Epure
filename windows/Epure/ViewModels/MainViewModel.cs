@@ -254,6 +254,7 @@ public sealed class MainViewModel : Observable
         // Un élément est parti si tout ce qu’il désignait a quitté sa place (le contenu d’un cache peut être en partie verrouillé).
         var gone = selected.Where(i => i.Item.TrashPaths.All(p => moved.Contains(p) || !Shell.Exists(p))).ToList();
         var freed = gone.Sum(i => i.EffectiveSize);
+        History.Append(gone.Select(i => new HistoryEntry(DateTime.Now, i.Item.Path, i.EffectiveSize)));
         Forget(moved);
         var failed = selected.Except(gone).Select(i => i.Name).ToList();
         var parts = new List<string>();
@@ -335,6 +336,7 @@ public sealed class MainViewModel : Observable
         var remaining = new List<string>();
         long freed = 0;
         var leftovers = 0;
+        var references = new List<ConfigHit>();
         foreach (var item in selected)
         {
             if (item.Item.App is not { } app) continue;
@@ -356,10 +358,12 @@ public sealed class MainViewModel : Observable
                 RaiseBusy();
             }
             removed.Add(item);
+            references.AddRange(await Task.Run(() => ConfigReferences.Find(ConfigReferences.Terms(app), ConfigReferences.Files(Env), ConfigReferences.UserPath())));
             // L’app est partie : ses restes cochés vont à la corbeille (rien ne part si elle est encore là).
             var files = item.Related.Where(r => r.IsIncluded).Select(r => r.File).Where(f => Shell.Exists(f.Path)).ToList();
             var moved = await Task.Run(() => Shell.Recycle(files.Select(f => f.Path)));
             leftovers += moved.Count;
+            History.Append(files.Where(f => moved.Contains(f.Path)).Select(f => new HistoryEntry(DateTime.Now, f.Path, f.Size)));
             freed += files.Where(f => moved.Contains(f.Path)).Sum(f => f.Size);
         }
         module.Remove(removed.Contains);
@@ -370,6 +374,8 @@ public sealed class MainViewModel : Observable
         var parts = new List<string>();
         if (removed.Count > 0) parts.Add(L.P(removed.Count, "{0} app désinstallée.", "{0} apps désinstallées."));
         if (leftovers > 0) parts.Add(L.F("{0} de restes mis à la corbeille.", Format.Bytes(freed)));
+        if (references.Count > 0)
+            parts.Add(L.F("Encore cité dans tes réglages : {0}. Épure n’y touche pas : vérifie ces lignes toi-même.", ConfigReferences.Summary([.. references.Distinct()], Env)));
         if (remaining.Count > 0) parts.Add(L.F("Toujours installé : {0}. Le désinstalleur a été fermé, a échoué ou n’a pas fini (relance l’analyse quand il aura terminé).", Names(remaining)));
         Notice = new Notice(string.Join(" ", parts), remaining.Count > 0);
     }

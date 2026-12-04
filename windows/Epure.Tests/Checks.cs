@@ -29,6 +29,8 @@ static partial class Checks
             ("Traductions", Translations),
             ("Téléchargements", Downloads),
             ("Dossiers de projet", BuildFolders),
+            ("Historique", HistoryLog),
+            ("Références après désinstallation", References),
             ("Noms d’apps", AppNames),
             ("Restes d’apps", Orphans),
             ("Dossiers laissés par une app", Leftovers),
@@ -93,6 +95,39 @@ static partial class Checks
     }
 
     // MARK: Règles d’analyse
+
+    static void HistoryLog()
+    {
+        var file = Path.Combine(Path.GetTempPath(), $"epure-history-{Guid.NewGuid()}.json");
+        try
+        {
+            Is(History.Load(file).Count == 0, "journal absent : vide");
+            History.Append([new HistoryEntry(DateTime.Now, "a", 1)], file);
+            History.Append([new HistoryEntry(DateTime.Now, "b", 2)], file);
+            Is(History.Load(file).Select(e => e.Path).SequenceEqual(["b", "a"]), "les plus récents d’abord");
+            History.Append(Enumerable.Range(0, History.Limit).Select(i => new HistoryEntry(DateTime.Now, $"{i}", 0)), file);
+            Is(History.Load(file) is { Count: History.Limit } all && all[0].Path == "0", "journal plafonné");
+        }
+        finally { File.Delete(file); }
+    }
+
+    static void References()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), $"epure-refs-{Guid.NewGuid()}");
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var profile = Path.Combine(folder, "profile.ps1");
+            File.WriteAllLines(profile, ["$x = 1", @"$env:Path += ';C:\Program Files\Docker\Docker\resources\bin'", "Import-Module posh-git"]);
+            var own = Path.Combine(folder, "docker-config.json");
+            File.WriteAllText(own, "docker");
+            var docker = ConfigReferences.Terms(new InstalledApp { Key = "k", Name = "Docker Desktop", InstallLocation = @"C:\Program Files\Docker\Docker", UninstallCommand = "" });
+            Is(ConfigReferences.Find(docker, [profile, own, Path.Combine(folder, "absent")], null).SequenceEqual([new ConfigHit(profile, 2)]), "ligne citant l’app, pas son propre fichier");
+            Is(ConfigReferences.Find(docker, [], @"C:\Tools;C:\Program Files\Docker\Docker\bin") is [{ Line: 0 }], "PATH de l’utilisateur");
+            Is(ConfigReferences.Terms(new InstalledApp { Key = "k", Name = "Arc", UninstallCommand = "" }).Count == 0, "nom trop court ignoré");
+        }
+        finally { Directory.Delete(folder, true); }
+    }
 
     static void BuildFolders()
     {
@@ -414,6 +449,7 @@ static partial class Checks
         Is(HealthRules.Crashes(["a", "b"], 0).Level == HealthLevel.Ok && HealthRules.Crashes(["a", "a", "b"], 0).Level == HealthLevel.Warning && HealthRules.Crashes([], 1).Level == HealthLevel.Problem, "plantages");
         Is(HealthRules.Drivers(null).Level == HealthLevel.Unknown && HealthRules.Drivers([]).Level == HealthLevel.Ok && HealthRules.Drivers(["Wi-Fi"]).Level == HealthLevel.Warning, "pilotes");
         Is(HealthRules.BootTime(60).Level == HealthLevel.Ok && HealthRules.BootTime(61).Level == HealthLevel.Warning && HealthRules.BootTime(121).Level == HealthLevel.Problem, "durée du démarrage");
+        Is(HealthRules.BrokenStartup([]).Level == HealthLevel.Ok && HealthRules.BrokenStartup(["Vieille app"]).Level == HealthLevel.Warning, "démarrage cassé");
         Is(HealthRules.Uptime(13).Level == HealthLevel.Ok && HealthRules.Uptime(14).Level == HealthLevel.Warning, "dernier redémarrage");
         Is(HealthRules.Connection(null, null, false).Level == HealthLevel.Problem && HealthRules.Connection("Wi-Fi", "192.168.1.1", false).Level == HealthLevel.Ok, "connexion");
         Is(HealthRules.Latency("internet", "", new(12, 0)).Level == HealthLevel.Ok && HealthRules.Latency("internet", "", new(80, 0)).Level == HealthLevel.Warning

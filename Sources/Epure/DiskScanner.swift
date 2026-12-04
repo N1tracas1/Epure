@@ -358,7 +358,7 @@ enum DiskScanner {
     /// Règle pure, testée dans scripts/test-disk-rules.swift.
     static func localSnapshotCounts(_ output: String) -> (timeMachine: Int, other: Int) {
         let names = output.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.contains(" ") && !$0.contains(":") && $0.split(separator: ".").count >= 3 }
+            .filter { !$0.contains(" ") && $0.contains(".") }
         return (names.filter { $0.hasPrefix("com.apple.TimeMachine.") }.count, names.filter { !$0.hasPrefix("com.apple.") }.count)
     }
 
@@ -851,7 +851,8 @@ enum DiskScanner {
             }
             items += files.filter { $0.pathExtension == "plist" }.map { url in
                 let size = ((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
-                let detail = source == .allUsers ? String(localized: "Pour tous les utilisateurs · \(url.deletingLastPathComponent().path)") : c.tilde(url)
+                var detail = source == .allUsers ? String(localized: "Pour tous les utilisateurs · \(url.deletingLastPathComponent().path)") : c.tilde(url)
+                if let program = AppFootprint.launchProgram(url), !c.manager.fileExists(atPath: program) { detail = String(localized: "Programme introuvable · \(detail)") }
                 return ScanItem(id: url.path, url: url, name: url.deletingPathExtension().lastPathComponent, detail: detail, size: Int64(size), kind: .startup, date: modificationDate(url), startup: source)
             }
         }
@@ -882,26 +883,22 @@ enum DiskScanner {
         }.sorted { $0.size > $1.size }
     }
 
+    /// Taille d’un fichier ou d’un dossier ; un dossier en partie illisible compte dans les tailles sous-estimées.
     private static func measure(_ url: URL, _ c: Context) -> SizeMeasurement {
-        let result = measure(url, manager: c.manager)
-        if !result.complete { c.issues.partialSizes += 1 }
-        return result
-    }
-
-    private static func measure(_ url: URL, manager: FileManager) -> SizeMeasurement {
         // Un fichier isolé (ex. un .plist de préférences) : sa taille suffit, rien à parcourir.
         if let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey]), values.isDirectory == false {
             return SizeMeasurement(bytes: Int64(values.fileSize ?? 0), complete: true)
         }
         var complete = true
-        guard let enumerator = manager.enumerator(
+        defer { if !complete { c.issues.partialSizes += 1 } }
+        guard let enumerator = c.manager.enumerator(
             at: url,
             includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey],
             options: [],
             errorHandler: { _, _ in complete = false; return true }
         ) else {
-            let size = ((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
-            return SizeMeasurement(bytes: Int64(size), complete: false)
+            complete = false
+            return SizeMeasurement(bytes: Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0), complete: false)
         }
         var total: Int64 = 0
         while let fileURL = enumerator.nextObject() as? URL {

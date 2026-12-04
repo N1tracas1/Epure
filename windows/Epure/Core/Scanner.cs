@@ -497,20 +497,13 @@ public static partial class Scanner
     public static bool IsCloudOnly(FileAttributes attributes) =>
         (attributes & (FileAttributes.Offline | (FileAttributes)0x40000 | (FileAttributes)0x400000)) != 0;
 
-    static long Measure(string path, Context c)
-    {
-        var (bytes, complete) = Measure(path);
-        if (!complete) c.Issues.Partial++;
-        return bytes;
-    }
-
     /// Place occupée par un fichier ou un dossier. Les jonctions (« Application Data »…) ne sont pas suivies :
     /// elles mènent ailleurs, parfois en boucle.
-    public static (long Bytes, bool Complete) Measure(string path)
+    static long Measure(string path, Context c)
     {
         var file = new FileInfo(path);
-        if (file.Exists) return (IsCloudOnly(file.Attributes) ? 0 : file.Length, true);
-        if (!Directory.Exists(path)) return (0, true);
+        if (file.Exists) return IsCloudOnly(file.Attributes) ? 0 : file.Length;
+        if (!Directory.Exists(path)) return 0;
         long total = 0;
         var complete = true;
         var stack = new Stack<string>([path]);
@@ -526,7 +519,8 @@ public static partial class Scanner
             }
             catch (Exception e) when (e is UnauthorizedAccessException or IOException or SecurityException) { complete = false; }
         }
-        return (total, complete);
+        if (!complete) c.Issues.Partial++;
+        return total;
     }
 
     /// Fichiers ordinaires des dossiers donnés (ni cachés, ni système), sous-dossiers compris.

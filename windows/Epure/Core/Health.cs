@@ -24,6 +24,13 @@ public sealed record PingResult(double? Ms, double Loss);
 
 public sealed record NetworkHealth(string? Link, string? Gateway, bool Vpn, PingResult? Router, PingResult Internet, double? DnsMs, List<string> DnsServers, bool Proxy);
 
+/// Entretien à la demande : chaque action part de son bouton, jamais toute seule (même nom que sur Mac).
+public static class Maintenance
+{
+    /// Vide le cache DNS de Windows (sans droits d’administrateur). Faux si Windows a refusé.
+    public static bool FlushDns() => Shell.Run("ipconfig.exe", "/flushdns", TimeSpan.FromSeconds(15)) is { Status: 0 };
+}
+
 /// Règles des contrôles : des fonctions pures, testées. Mêmes seuils que la version Mac (Sources/Epure/HealthChecks.swift).
 public static class HealthRules
 {
@@ -63,6 +70,12 @@ public static class HealthRules
         L.P(count, "{0} élément", "{0} éléments"), count > 10 ? HealthLevel.Warning : HealthLevel.Ok,
         L.T("Vert : 10 ou moins. Orange : plus de 10. Chaque programme lancé à l’ouverture de session la ralentit un peu."),
         L.T("Désactive ceux dont tu ne te sers pas : ils restent installés."), Page.Startup);
+
+    /// `names` : éléments de démarrage qui lancent un programme disparu.
+    public static HealthCheck BrokenStartup(List<string> names) => new("brokenStartup", HealthCategory.Startup, L.T("Éléments de démarrage cassés"),
+        names.Count == 0 ? L.T("Aucun") : string.Join(", ", names), names.Count == 0 ? HealthLevel.Ok : HealthLevel.Warning,
+        L.T("Orange si un élément lance un programme qui n’existe plus (reste d’une app désinstallée)."),
+        L.T("Retire-les depuis Démarrage : ils ne servent plus à rien."), Page.Startup);
 
     public static HealthCheck Protections(List<string> off, int unknown)
     {

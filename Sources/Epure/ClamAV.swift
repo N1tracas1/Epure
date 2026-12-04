@@ -213,7 +213,9 @@ final class ClamAVManager: ObservableObject {
                 return
             }
             do {
+                let size = (try? file.url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
                 try FileManager.default.trashItem(at: file.url, resultingItemURL: nil)
+                History.append([HistoryEntry(date: Date(), path: file.url.path, size: Int64(size))])
                 infected.removeAll { $0.id == file.id }
             } catch {
                 errorMessage = String(localized: "Impossible de mettre \(file.url.lastPathComponent) à la corbeille : \(error.localizedDescription)")

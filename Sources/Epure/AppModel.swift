@@ -505,6 +505,9 @@ final class AppModel: ObservableObject {
             let chosen = selected.filter { $0.startup != .loginItem && !stillOpen.contains($0.id) }
             guard !chosen.isEmpty else { notice = Self.merge(reports); return }
             let urls = chosen.flatMap { [$0.url] + (related[$0.id] ?? []).map(\.url) }
+            // Lu avant la corbeille : l’identifiant vient de l’app elle-même.
+            let appTerms = page == .apps ? Dictionary(chosen.map { ($0.url.path, ConfigReferences.terms(app: $0.url, name: $0.name, bundleID: Bundle(url: $0.url)?.bundleIdentifier)) },
+                                                      uniquingKeysWith: { first, _ in first }) : [:]
             // Programmes en arrière-plan de l’utilisateur : ceux de la rubrique Démarrage, ou livrés avec une app.
             let userAgents = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/LaunchAgents").path + "/"
             let agents = page == .startup ? chosen.map(\.url) : urls.filter { $0.path.hasPrefix(userAgents) }
@@ -541,6 +544,14 @@ final class AppModel: ObservableObject {
             }
             trashed = records
 
+            // Journal : chaque élément réellement déplacé, avec sa taille.
+            let sizes = Dictionary(chosen.flatMap { item in
+                [(item.url.path, item.size - item.related.reduce(0) { $0 + $1.size })] + (related[item.id] ?? []).map { ($0.url.path, $0.size) }
+            }, uniquingKeysWith: { first, _ in first })
+            let now = Date()
+            let entries = moved.keys.map { HistoryEntry(date: now, path: $0.path, size: sizes[$0.path] ?? 0) }
+            Task.detached(priority: .utility) { History.append(entries) }
+
             // Bilan à partir de ce qui a réellement bougé, fichiers liés compris.
             let removed = chosen.filter { movedPaths.contains($0.url.path) }
             let leftBehind = removed.flatMap { item in (related[item.id] ?? []).filter { !movedPaths.contains($0.url.path) } }
@@ -561,6 +572,14 @@ final class AppModel: ObservableObject {
             }
             if stillRunning > 0 {
                 parts.append(String(localized: "\(stillRunning) programme(s) n’ont pas pu être arrêtés : ils tourneront jusqu’à la prochaine session."))
+            }
+            let terms = removed.flatMap { appTerms[$0.url.path] ?? [] }
+            if !terms.isEmpty {
+                let home = FileManager.default.homeDirectoryForCurrentUser
+                let hits = await Task.detached(priority: .utility) { ConfigReferences.find(terms, in: ConfigReferences.files(home: home)) }.value
+                if !hits.isEmpty {
+                    parts.append(String(localized: "Encore cité dans tes réglages : \(ConfigReferences.summary(hits, home: home.path)). Épure n’y touche pas : vérifie ces lignes toi-même."))
+                }
             }
             if parts.isEmpty {
                 notice = Notice(text: String(localized: "\(formatBytes(freed)) mis à la corbeille. Vide-la pour récupérer l’espace."), action: .emptyTrash)

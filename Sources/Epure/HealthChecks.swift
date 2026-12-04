@@ -84,6 +84,14 @@ enum HealthRules {
                     advice: String(localized: "Retire ceux dont tu ne te sers pas : ils restent installés."), page: .startup)
     }
 
+    /// `names` : éléments de démarrage qui lancent un programme disparu.
+    static func brokenStartup(_ names: [String]) -> HealthCheck {
+        HealthCheck(id: "brokenStartup", category: .startup, title: String(localized: "Éléments de démarrage cassés"),
+                    value: names.isEmpty ? String(localized: "Aucun") : names.joined(separator: ", "), level: names.isEmpty ? .ok : .warning,
+                    rule: String(localized: "Orange si un élément lance un programme qui n’existe plus (reste d’une app désinstallée)."),
+                    advice: String(localized: "Retire-les depuis Démarrage : ils ne servent plus à rien."), page: .startup)
+    }
+
     static func protections(off: [String], unknown: Int) -> HealthCheck {
         let level: HealthLevel = !off.isEmpty ? .warning : unknown > 0 ? .unknown : .ok
         let value = off.isEmpty ? (unknown > 0 ? String(localized: "\(unknown) protections non vérifiées") : String(localized: "Toutes actives"))
@@ -182,6 +190,63 @@ enum HealthRules {
     }
 }
 
+/// Entretien à la demande : chaque action part de son bouton, jamais toute seule.
+enum MaintenanceAction: String, CaseIterable, Identifiable, Sendable {
+    case quickLook, dns, dsStore
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .quickLook: String(localized: "Vider le cache des aperçus")
+        case .dns: String(localized: "Vider le cache DNS")
+        case .dsStore: String(localized: "Pas de .DS_Store sur les disques réseau et USB")
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .quickLook: String(localized: "Utile si Coup d’œil ou le Finder montre des vignettes fausses ou vides. Elles se recréent au fil des aperçus.")
+        case .dns: String(localized: "Utile si un site a changé d’adresse ou ne s’ouvre plus. macOS demande ton mot de passe.")
+        case .dsStore: String(localized: "Le Finder arrête de laisser ses fichiers .DS_Store sur les clés, disques externes et partages. Prend effet à la prochaine ouverture de session ; « Rétablir » remet le réglage d’origine.")
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .quickLook: "eye"
+        case .dns: "network"
+        case .dsStore: "externaldrive"
+        }
+    }
+}
+
+enum Maintenance {
+    private static var finder: CFString { "com.apple.desktopservices" as CFString }
+    private static let dsStoreKeys = ["DSDontWriteNetworkStores", "DSDontWriteUSBStores"]
+
+    /// Vrai si le Finder n’écrit plus de .DS_Store sur les disques réseau et USB.
+    static func dsStoreBlocked() -> Bool {
+        dsStoreKeys.allSatisfy { CFPreferencesCopyAppValue($0 as CFString, finder) as? Bool == true }
+    }
+
+    /// Lance l’action ; `false` si elle a échoué ou si le mot de passe a été refusé.
+    static func apply(_ action: MaintenanceAction) -> Bool {
+        switch action {
+        case .quickLook:
+            return (try? runTool("/usr/bin/qlmanage", ["-r", "cache"]))?.status == 0
+        case .dns:
+            let script = "do shell script \"/usr/bin/dscacheutil -flushcache; /usr/bin/killall -HUP mDNSResponder\" with administrator privileges"
+            return (try? runTool("/usr/bin/osascript", ["-e", script]))?.status == 0
+        case .dsStore:
+            // Réversible : bloqué → on retire nos clés, ce qui rend le réglage d’origine.
+            let value: CFPropertyList? = dsStoreBlocked() ? nil : kCFBooleanTrue
+            for key in dsStoreKeys { CFPreferencesSetAppValue(key as CFString, value, finder) }
+            return CFPreferencesAppSynchronize(finder)
+        }
+    }
+}
+
 /// Mesures du système pour Optimisation. Lecture seule ; à appeler hors du fil principal.
 enum HealthProbe {
     /// Titres des mises à jour de macOS en attente ; nil si la recherche échoue.
@@ -239,6 +304,15 @@ enum HealthProbe {
         case "309": return .app((header["app_name"] as? String) ?? (header["name"] as? String) ?? "?")
         case "210": return .panic
         default: return nil
+        }
+    }
+
+    /// Élément de démarrage qui lance un programme disparu : app d’ouverture supprimée, ou .plist dont le programme n’existe plus.
+    static func isBroken(_ item: ScanItem, exists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> Bool {
+        switch item.startup {
+        case .loginItem: !exists(item.url.path)
+        case .userAgent, .allUsers: AppFootprint.launchProgram(item.url).map { !exists($0) } ?? false
+        default: false
         }
     }
 

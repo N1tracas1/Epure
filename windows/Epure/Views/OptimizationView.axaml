@@ -94,6 +94,25 @@
         </Border>
       </UniformGrid>
 
+      <!-- Entretien : chaque action part de son bouton -->
+      <Border Classes="card">
+        <StackPanel Spacing="12">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <ic:SymbolIcon Symbol="Wrench" FontSize="18" />
+            <TextBlock Text="{l:T 'Entretien'}" Classes="headline" />
+          </StackPanel>
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <ic:SymbolIcon Symbol="Globe" FontSize="16" Margin="0,1,10,0" VerticalAlignment="Top" />
+            <StackPanel Grid.Column="1" Spacing="2">
+              <TextBlock Text="{l:T 'Vider le cache DNS'}" FontWeight="Medium" />
+              <TextBlock Text="{l:T 'Utile si un site a changé d’adresse ou ne s’ouvre plus.'}" Classes="caption secondary" TextWrapping="Wrap" />
+              <TextBlock Text="{Binding DnsResult}" Classes="caption" Foreground="{DynamicResource Accent}" />
+            </StackPanel>
+            <Button Grid.Column="2" Content="{l:T 'Appliquer'}" Command="{Binding FlushDns}" IsEnabled="{Binding CanFlushDns}" Margin="12,0,0,0" VerticalAlignment="Top" />
+          </Grid>
+        </StackPanel>
+      </Border>
+
       <TextBlock IsVisible="{Binding ShowIntro}" Text="{l:T 'Lance une analyse : Épure vérifie ton PC sans rien modifier (une à deux minutes).'}" Classes="secondary" TextWrapping="Wrap" />
 
       <!-- Recommandations -->
