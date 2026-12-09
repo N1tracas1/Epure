@@ -127,9 +127,13 @@ public static partial class Apps
     /// Lance le désinstalleur de l’app (Windows demande l’autorisation s’il en faut une) et attend qu’elle
     /// ait quitté le registre. Beaucoup de désinstalleurs passent la main à une copie d’eux-mêmes et se ferment
     /// aussitôt : on attend tant qu’un programme lancé depuis le dossier temporaire tourne encore.
+    /// Un désinstalleur déclaré pour le seul compte (HKCU) a pu être écrit par n’importe quel programme de la session :
+    /// il ne tourne jamais avec les droits d’administrateur.
+    public static bool MustNotRun(InstalledApp app, bool admin) => admin && app.Key.StartsWith("HKCU", StringComparison.OrdinalIgnoreCase);
+
     public static async Task<bool> Uninstall(InstalledApp app, WinEnv env, CancellationToken cancel)
     {
-        if (!env.CanModify) return false;
+        if (!env.CanModify || MustNotRun(app, Environment.IsPrivilegedProcess)) return false;
         var (file, arguments) = CommandLine.Split(Environment.ExpandEnvironmentVariables(app.UninstallCommand));
         var started = DateTime.Now;
         using var process = Shell.Start(file, arguments, shellExecute: true);

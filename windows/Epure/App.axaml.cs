@@ -16,6 +16,8 @@ public partial class App : Application
     public static Settings Settings { get; set; } = new();
     /// Lancé à l’ouverture de session : seulement l’icône près de l’horloge, pas de fenêtre.
     public static bool StartHidden { get; set; }
+    /// Relancé en administrateur depuis une rubrique : on y revient.
+    public static Core.Page? StartPage { get; set; }
 
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
@@ -26,6 +28,7 @@ public partial class App : Application
             var main = new MainViewModel(Settings);
             var window = new MainWindow { DataContext = main };
             main.Clipboard = text => window.Clipboard?.SetTextAsync(text) ?? Task.CompletedTask;
+            if (StartPage is { } page) main.Go(page);
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
             if (!StartHidden) desktop.MainWindow = window;
 
@@ -37,6 +40,7 @@ public partial class App : Application
             }
             var quitting = false;
             void Quit() { quitting = true; desktop.Shutdown(); }
+            main.Quit = Quit;
 
             // Fermer la fenêtre garde Épure près de l’horloge si l’utilisateur l’a demandé ; sinon, Épure s’arrête.
             void OnClosing(object? sender, WindowClosingEventArgs e)

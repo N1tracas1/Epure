@@ -30,6 +30,7 @@ static partial class Checks
             ("Téléchargements", Downloads),
             ("Dossiers de projet", BuildFolders),
             ("Historique", HistoryLog),
+            ("Désinstalleurs du compte", UserUninstallers),
             ("Références après désinstallation", References),
             ("Noms d’apps", AppNames),
             ("Restes d’apps", Orphans),
@@ -95,6 +96,14 @@ static partial class Checks
     }
 
     // MARK: Règles d’analyse
+
+    static void UserUninstallers()
+    {
+        InstalledApp App(string key) => new() { Key = key, Name = "X", UninstallCommand = "" };
+        Is(Apps.MustNotRun(App(@"HKCU\Faux"), admin: true), "désinstalleur du compte refusé en administrateur");
+        Is(!Apps.MustNotRun(App(@"HKCU\Faux"), admin: false), "désinstalleur du compte permis sans droits");
+        Is(!Apps.MustNotRun(App(@"HKLM64\Vrai"), admin: true), "désinstalleur de la machine permis");
+    }
 
     static void HistoryLog()
     {
@@ -214,7 +223,8 @@ static partial class Checks
             }
             Make(Path.Combine(WindowsFiles.Download(env), "kb1", "update.cab"));
             Make(Path.Combine(WindowsFiles.OldWindowsFolders(env)[0], "explorer.exe"));
-            Make(Path.Combine(WindowsFiles.WindowsTemp(env), "old.tmp"));
+            Make(Path.Combine(WindowsFiles.WindowsTemp(env), "old.tmp"), daysOld: 10);
+            Make(Path.Combine(WindowsFiles.WindowsTemp(env), "week.tmp"), daysOld: 3);
             Make(Path.Combine(WindowsFiles.WindowsTemp(env), "new.tmp"), daysOld: 0);
             Make(Path.Combine(WindowsFiles.DumpLocations(env).Folders[0], "crash.dmp"));
             Make(WindowsFiles.DumpLocations(env).Files[0]);
@@ -225,7 +235,7 @@ static partial class Checks
             Is(items.Values.All(i => i.Kind == Page.System), "tous dans la rubrique");
             Is(!items[WindowsFiles.OldWindows].Recommended && !items[WindowsFiles.Hibernation].Recommended, "ancien Windows et veille prolongée pas cochés");
             Is(items[WindowsFiles.Updates].Recommended && items[WindowsFiles.Dumps].Recommended, "mises à jour et vidages cochés");
-            Equal(1, items[WindowsFiles.Temp].TrashPaths.Count(), "fichier temporaire du jour gardé");
+            Equal(1, items[WindowsFiles.Temp].TrashPaths.Count(), "fichiers temporaires de moins d’une semaine gardés");
             Equal(200L, items[WindowsFiles.Dumps].Size, "vidages : dossier et MEMORY.DMP");
 
             // La suppression ne suit pas un lien vers un autre dossier.
@@ -420,7 +430,7 @@ static partial class Checks
         System.Xml.Linq.XNamespace ns = "http://schemas.microsoft.com/windows/2004/02/mit/task";
         Equal(@"C:\Program Files\R&D <Épure>\Epure.exe", xml.Descendants(ns + "Command").Single().Value, "chemin échappé puis relu");
         Equal(Background.Argument, xml.Descendants(ns + "Arguments").Single().Value, "argument de lancement");
-        Equal("HighestAvailable", xml.Descendants(ns + "RunLevel").Single().Value, "droits les plus élevés");
+        Equal("LeastPrivilege", xml.Descendants(ns + "RunLevel").Single().Value, "sans droits d’administrateur");
         Is(xml.Descendants(ns + "LogonTrigger").Any(), "à l’ouverture de session");
 
         Is(!Updates.Supported && Updates.CurrentVersion.Length > 0, "hors installation : pas de mise à jour, mais une version affichée");

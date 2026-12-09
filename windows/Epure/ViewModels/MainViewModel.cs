@@ -270,6 +270,7 @@ public sealed class MainViewModel : Observable
 
     void RequestSystemClean(ModuleViewModel module)
     {
+        if (!HasAdminRights()) return;
         var selected = module.Selected;
         var ids = selected.Select(i => i.Item.Id).ToHashSet();
         var message = L.P(selected.Count, "{0} élément, {1}. Ces fichiers ne passent pas par la corbeille : ils seront supprimés définitivement.",
@@ -337,9 +338,11 @@ public sealed class MainViewModel : Observable
         long freed = 0;
         var leftovers = 0;
         var references = new List<ConfigHit>();
+        var blocked = new List<string>();
         foreach (var item in selected)
         {
             if (item.Item.App is not { } app) continue;
+            if (Apps.MustNotRun(app, Environment.IsPrivilegedProcess)) { blocked.Add(item.Name); continue; }
             uninstallCancel = new CancellationTokenSource();
             uninstallingName = item.Name;
             Raise(nameof(UninstallingText));
@@ -376,8 +379,10 @@ public sealed class MainViewModel : Observable
         if (leftovers > 0) parts.Add(L.F("{0} de restes mis à la corbeille.", Format.Bytes(freed)));
         if (references.Count > 0)
             parts.Add(L.F("Encore cité dans tes réglages : {0}. Épure n’y touche pas : vérifie ces lignes toi-même.", ConfigReferences.Summary([.. references.Distinct()], Env)));
+        if (blocked.Count > 0)
+            parts.Add(L.F("Pas désinstallé : {0}. Cette app s’est déclarée pour ton seul compte : Épure ne lance pas son désinstalleur avec les droits d’administrateur. Ferme Épure, rouvre-le normalement et réessaie.", Names(blocked)));
         if (remaining.Count > 0) parts.Add(L.F("Toujours installé : {0}. Le désinstalleur a été fermé, a échoué ou n’a pas fini (relance l’analyse quand il aura terminé).", Names(remaining)));
-        Notice = new Notice(string.Join(" ", parts), remaining.Count > 0);
+        Notice = new Notice(string.Join(" ", parts), remaining.Count > 0 || blocked.Count > 0);
     }
 
     // MARK: Corbeille
@@ -473,7 +478,24 @@ public sealed class MainViewModel : Observable
         return false;
     }
 
-    void Refused(string name) => Notice = new Notice(L.F("Windows n’a pas laissé modifier {0}.", name), true);
+    void Refused(string name)
+    {
+        if (HasAdminRights()) Notice = new Notice(L.F("Windows n’a pas laissé modifier {0}.", name), true);
+    }
+
+    // MARK: Droits d’administrateur
+
+    /// Ferme Épure (relance en administrateur).
+    public Action? Quit { get; set; }
+
+    /// Vrai si l’action peut continuer ; sinon, propose de relancer Épure en administrateur.
+    bool HasAdminRights()
+    {
+        if (Background.IsAdmin || !Env.CanModify) return true;
+        Notice = new Notice(L.T("Cette action demande les droits d’administrateur. Épure ne les prend que lorsque tu le lui demandes."), true,
+            L.T("Relancer en administrateur"), () => { if (Background.RelaunchAsAdmin(CurrentPage)) Quit?.Invoke(); });
+        return false;
+    }
 
     /// Les navigateurs n’ouvrent pas leurs pages internes depuis un autre programme : l’adresse est copiée,
     /// il reste à la coller.

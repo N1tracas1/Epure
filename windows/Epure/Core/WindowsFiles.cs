@@ -43,11 +43,18 @@ public static class WindowsFiles
                 // Ces dossiers appartiennent au système : seul l’outil de Windows sait les retirer.
                 RunDiskCleanup(["Previous Installations", "Temporary Setup Files"]);
                 break;
+            // Dossiers où tout programme peut écrire : une jonction posée pendant le nettoyage ferait supprimer ailleurs.
+            // L’outil de Windows s’en charge, avec ses propres protections.
+            case Temp:
+                RunDiskCleanup(["Temporary Files"]);
+                break;
+            case Dumps:
+                RunDiskCleanup(["System error memory dump files", "System error minidump files", "Windows Error Reporting Files",
+                    "Windows Error Reporting Archive Files", "Windows Error Reporting Queue Files",
+                    "Windows Error Reporting System Archive Files", "Windows Error Reporting System Queue Files"]);
+                break;
             case Hibernation:
                 Shell.Run("powercfg.exe", "/hibernate off", TimeSpan.FromMinutes(1));
-                break;
-            default:
-                foreach (var path in item.TrashPaths) Delete(path);
                 break;
         }
     }
@@ -119,8 +126,9 @@ public static partial class Scanner
             L.T("Sert à revenir en arrière après une mise à niveau : après le nettoyage, ce retour ne sera plus possible"), old, false);
 
         var temp = WindowsFiles.WindowsTemp(env);
-        var cutoff = DateTime.UtcNow - Day;
-        Add(WindowsFiles.Temp, temp, L.T("Fichiers temporaires de Windows"), L.T("Plus d’un jour, recréés au besoin"), [.. Children(temp, c).Where(p => LastWrite(p) < cutoff)], true);
+        // Même règle que l’outil de nettoyage de Windows, qui s’en charge : plus d’une semaine.
+        var cutoff = DateTime.UtcNow - 7 * Day;
+        Add(WindowsFiles.Temp, temp, L.T("Fichiers temporaires de Windows"), L.T("Plus d’une semaine, recréés au besoin"), [.. Children(temp, c).Where(p => LastWrite(p) < cutoff)], true);
 
         var (folders, files) = WindowsFiles.DumpLocations(env);
         Add(WindowsFiles.Dumps, folders[0], L.T("Rapports d’erreurs et vidages mémoire"), L.T("Enregistrés après un plantage, utiles seulement pour un dépannage"),

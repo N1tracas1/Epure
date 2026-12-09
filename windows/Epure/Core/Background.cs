@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Diagnostics;
 using System.Security;
 
 namespace Epure.Core;
@@ -20,8 +21,8 @@ public sealed class CleanupSchedule
     };
 }
 
-/// Épure en arrière-plan : lancé à l’ouverture de session par sa propre tâche planifiée (une app qui demande
-/// les droits d’administrateur ne peut pas démarrer par la clé Run), un seul exemplaire à la fois.
+/// Épure en arrière-plan : lancé à l’ouverture de session par sa propre tâche planifiée, sans droits d’administrateur,
+/// un seul exemplaire à la fois.
 public static class Background
 {
     /// Tâche d’Épure dans le Planificateur : gérée par l’interrupteur de la page Automatique, jamais listée dans Démarrage.
@@ -41,7 +42,7 @@ public static class Background
         <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
           <RegistrationInfo><Description>{SecurityElement.Escape(L.T("Garde Épure actif près de l’horloge : alerte disque presque plein et nettoyages programmés."))}</Description></RegistrationInfo>
           <Triggers><LogonTrigger><Enabled>true</Enabled><UserId>{SecurityElement.Escape(user)}</UserId><Delay>PT30S</Delay></LogonTrigger></Triggers>
-          <Principals><Principal id="Author"><UserId>{SecurityElement.Escape(user)}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel></Principal></Principals>
+          <Principals><Principal id="Author"><UserId>{SecurityElement.Escape(user)}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>
           <Settings>
             <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
             <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
@@ -91,5 +92,27 @@ public static class Background
         }
         new Thread(() => { while (wake.WaitOne()) ShowRequested?.Invoke(); }) { IsBackground = true, Name = "Épure : autre lancement" }.Start();
         return true;
+    }
+
+    // MARK: Droits d’administrateur à la demande
+
+    /// Épure tourne sans droits d’administrateur : son dossier (%LocalAppData%) est modifiable par tout programme de la session,
+    /// le lancer d’office en administrateur donnerait ces droits à qui le modifie. Toujours vrai hors de Windows.
+    public static bool IsAdmin => !OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess;
+
+    public const string PageArgument = "--page=";
+
+    /// Relance Épure en administrateur (Windows demande l’accord), ouvert sur `page`. Vrai si c’est parti : l’appelant quitte alors.
+    public static bool RelaunchAsAdmin(Page page)
+    {
+        if (!OperatingSystem.IsWindows() || Environment.ProcessPath is not { } exe) return false;
+        // Le nouveau lancement doit trouver la place libre, sinon il se contenterait de réveiller celui-ci.
+        owner?.ReleaseMutex();
+        owner?.Dispose();
+        owner = null;
+        var start = new ProcessStartInfo(exe) { UseShellExecute = true, Verb = "runas" };
+        start.ArgumentList.Add(PageArgument + page);
+        try { return Process.Start(start) is not null; }
+        catch (System.ComponentModel.Win32Exception) { ClaimSingleInstance(showExisting: false); return false; } // accord refusé
     }
 }

@@ -28,6 +28,7 @@ Note ce qui cloche (capture d’écran + rubrique) : je corrige ensuite.
 - [ ] Fichiers inutiles : les caches de navigateurs ouverts ne sont pas cochés. Le lien « Fichiers système » mène à la nouvelle rubrique.
 - [ ] Fichiers système : les tailles ressemblent à celles du Nettoyage de disque de Windows (`cleanmgr`, « Nettoyer les fichiers système »). « Ancienne version de Windows » et « Veille prolongée » ne sont pas cochées.
 - [ ] Fichiers système : la confirmation est rouge et dit « supprimés définitivement ». Nettoyer « Mises à jour téléchargées » et « Fichiers temporaires de Windows » : le bandeau annonce la place libérée, la liste se met à jour, Windows Update marche toujours (Paramètres > Windows Update > Rechercher des mises à jour).
+- [ ] Sans droits d’administrateur : « Nettoyer » dans Fichiers système affiche « Relancer en administrateur » ; le bouton demande l’accord de Windows puis rouvre Épure sur Fichiers système.
 - [ ] Fichiers système (seulement si tu n’en as plus besoin) : nettoyer la veille prolongée fait disparaître `C:\hiberfil.sys` ; `powercfg /h on` dans un terminal administrateur la remet.
 - [ ] Gros fichiers, Doublons : les tailles et dates sont plausibles ; « Afficher dans l’Explorateur » sélectionne le bon fichier.
 - [ ] Téléchargements : `essai-epure.zip` est proposé (archive déjà décompressée) → le mettre à la corbeille, confirmer, vérifier qu’il est dans la corbeille de Windows.
