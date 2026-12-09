@@ -59,25 +59,7 @@ struct MailView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 14) {
-                Image(systemName: Page.mail.icon)
-                    .font(.system(size: 22, weight: .medium))
-                    .foregroundStyle(Page.mail.safety.color)
-                    .frame(width: 46, height: 46)
-                    .background(Page.mail.safety.color.opacity(0.12), in: RoundedRectangle(cornerRadius: 11))
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 10) {
-                        Text(Page.mail.title).font(.title2.bold())
-                        Label(Page.mail.safety.text, systemImage: Page.mail.safety.icon)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(Page.mail.safety.color)
-                            .padding(.horizontal, 8).padding(.vertical, 3)
-                            .background(Page.mail.safety.color.opacity(0.12), in: Capsule())
-                    }
-                    // Pas de fixedSize : au-dessus d’une List, il fait déborder la fenêtre.
-                    Text(Page.mail.explanation).foregroundStyle(.secondary).lineLimit(3)
-                }
-                Spacer(minLength: 0)
+            PageHeading(page: .mail) {
                 if cleaner.phase == .ready {
                     Button { cleaner.analyze() } label: { Label("Analyser à nouveau", systemImage: "arrow.clockwise") }
                 }

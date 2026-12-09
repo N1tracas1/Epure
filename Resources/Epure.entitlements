@@ -2,8 +2,11 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- Seule exception au runtime renforcé : piloter le Finder (corbeille) et Mail (boîte de réception). -->
+	<!-- Exceptions au runtime renforcé : piloter le Finder (corbeille) et Mail (boîte de réception)… -->
 	<key>com.apple.security.automation.apple-events</key>
+	<true/>
+	<!-- … et lire la photothèque (photos semblables), après accord de l’utilisateur. -->
+	<key>com.apple.security.personal-information.photos-library</key>
 	<true/>
 </dict>
 </plist>

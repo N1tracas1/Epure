@@ -37,27 +37,7 @@ struct ModuleView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .top, spacing: 14) {
-                Image(systemName: page.icon)
-                    .font(.system(size: 22, weight: .medium))
-                    .foregroundStyle(page.safety.color)
-                    .frame(width: 46, height: 46)
-                    .background(page.safety.color.opacity(0.12), in: RoundedRectangle(cornerRadius: 11))
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 10) {
-                        Text(page.title).font(.title2.bold())
-                        Label(page.safety.text, systemImage: page.safety.icon)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(page.safety.color)
-                            .padding(.horizontal, 8).padding(.vertical, 3)
-                            .background(page.safety.color.opacity(0.12), in: Capsule())
-                    }
-                    // Pas de fixedSize ici : au-dessus d’une List, il fait déborder toute la fenêtre.
-                    Text(page.explanation)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(4)
-                }
-            }
+            PageHeading(page: page)
             controls
             if page == .trash && model.trashListingDenied && model.results[page] != nil {
                 infoNote("macOS ne laisse pas les apps lire la corbeille. Épure affiche ce qu’il y a mis lui-même, et peut les remettre à leur place. « Vider la corbeille » vide tout, via le Finder.",
@@ -387,4 +367,41 @@ struct HistoryView: View {
             Text("Seul le journal est effacé : les fichiers restent dans la corbeille.")
         }
     }
+}
+
+/// Icône, titre, niveau de prudence et explication d’une rubrique.
+struct PageHeading<Trailing: View>: View {
+    let page: Page
+    @ViewBuilder var trailing: Trailing
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 14) {
+            Image(systemName: page.icon)
+                .font(.system(size: 22, weight: .medium))
+                .foregroundStyle(page.safety.color)
+                .frame(width: 46, height: 46)
+                .background(page.safety.color.opacity(0.12), in: RoundedRectangle(cornerRadius: 11))
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 10) {
+                    Text(page.title).font(.title2.bold())
+                    Label(page.safety.text, systemImage: page.safety.icon)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(page.safety.color)
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(page.safety.color.opacity(0.12), in: Capsule())
+                        .fixedSize()
+                }
+                // Pas de fixedSize ici : au-dessus d’une List, il fait déborder toute la fenêtre.
+                Text(page.explanation)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(4)
+            }
+            Spacer(minLength: 0)
+            trailing
+        }
+    }
+}
+
+extension PageHeading where Trailing == EmptyView {
+    init(page: Page) { self.init(page: page) { EmptyView() } }
 }

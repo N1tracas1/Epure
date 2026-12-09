@@ -28,13 +28,15 @@
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Épure pilote le Finder pour vider la corbeille, Événements Système pour lister et retirer les apps ouvertes à la connexion, et l’app Mail pour analyser et ranger ta boîte de réception (sans jamais lire le contenu ni envoyer de message).</string>
+	<string>Épure pilote le Finder pour vider la corbeille, Événements Système pour lister et retirer les apps ouvertes à la connexion, l’app Mail pour analyser et ranger ta boîte de réception (sans jamais lire le contenu ni envoyer de message), et l’app Photos pour te montrer une photo.</string>
 	<key>NSDesktopFolderUsageDescription</key>
 	<string>Épure analyse les gros fichiers présents sur votre Bureau, sans les modifier.</string>
 	<key>NSDocumentsFolderUsageDescription</key>
 	<string>Épure repère les fichiers volumineux et les doublons dans vos Documents.</string>
 	<key>NSDownloadsFolderUsageDescription</key>
 	<string>Épure repère les fichiers volumineux et les doublons dans vos Téléchargements.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Épure repère les photos presque identiques de ta photothèque, sur ton Mac, et ne supprime que celles que tu valides.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 </dict>

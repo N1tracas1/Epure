@@ -16,6 +16,9 @@ compile -o "$WORK/mail" "$ROOT/scripts/test-mail-rules.swift" "$ROOT/Sources/Epu
 compile -o "$WORK/clam" "$ROOT/scripts/test-clamav-tally.swift" "$ROOT/Sources/Epure/ClamAV.swift" "$ROOT/Sources/Epure/History.swift"
 "$WORK/clam"
 
+compile -o "$WORK/photos" "$ROOT/scripts/test-photo-rules.swift" "$ROOT/Sources/Epure/PhotoCleaner.swift" "$ROOT/Sources/Epure/SystemTools.swift"
+"$WORK/photos"
+
 # Toutes les sources, sans le point d’entrée de l’app (le test fournit le sien).
 mkdir "$WORK/src"
 cp "$ROOT"/Sources/Epure/*.swift "$WORK/src/"

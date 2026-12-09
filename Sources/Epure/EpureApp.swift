@@ -148,7 +148,7 @@ enum Safety {
 }
 
 enum Page: String, CaseIterable, Identifiable, Codable, Sendable {
-    case optimization, home, diskMap, performance, security, automation, junk, largeFiles, duplicates, downloads, developer, hidden, mail, apps, orphans, startup, trash
+    case optimization, home, diskMap, performance, security, automation, junk, largeFiles, duplicates, downloads, developer, hidden, mail, photos, apps, orphans, startup, trash
 
     /// Rubriques remplies par « Analyser mon Mac » sur l’accueil.
     static let homeScan: [Page] = [.junk, .largeFiles, .downloads, .developer, .orphans, .trash]
@@ -170,6 +170,7 @@ enum Page: String, CaseIterable, Identifiable, Codable, Sendable {
         case .developer: String(localized: "Développement")
         case .hidden: String(localized: "Fichiers cachés")
         case .mail: String(localized: "Boîte mail")
+        case .photos: String(localized: "Photos semblables")
         case .apps: String(localized: "Applications")
         case .orphans: String(localized: "Restes d’apps")
         case .startup: String(localized: "Démarrage")
@@ -192,6 +193,7 @@ enum Page: String, CaseIterable, Identifiable, Codable, Sendable {
         case .developer: "hammer"
         case .hidden: "eye.slash"
         case .mail: "envelope"
+        case .photos: "photo.on.rectangle.angled"
         case .apps: "square.grid.2x2"
         case .orphans: "puzzlepiece.extension"
         case .startup: "power"
@@ -214,6 +216,7 @@ enum Page: String, CaseIterable, Identifiable, Codable, Sendable {
         case .developer: String(localized: "Fichiers de travail de Xcode, des simulateurs et des gestionnaires de paquets (npm, Gradle, Cargo, Docker…), recréés automatiquement. Les archives Xcode et les dossiers des projets inactifs (node_modules, target, .venv…) ne sont pas cochés : vérifie avant de les jeter.")
         case .hidden: String(localized: "Fichiers invisibles dans le Finder que macOS recrée ou qu’un Mac a laissés par erreur (.DS_Store, fichiers « ._ » sur les clés USB), vieilles copies de sauvegarde et dossiers d’outils désinstallés. Seuls les premiers sont cochés ; tes réglages (.ssh, .config…) ne sont jamais proposés.")
         case .mail: String(localized: "Repère ce qui encombre ta boîte de réception (newsletters, vieux messages, pièces jointes lourdes…) dans tous les comptes de l’app Mail. Rien ne bouge sans ton accord.")
+        case .photos: String(localized: "Ce qui encombre l’app Photos : photos presque identiques prises à la suite, vieilles captures d’écran et vidéos lourdes. Épure propose de garder la meilleure photo de chaque groupe ; tu vois tout avant de valider.")
         case .apps: String(localized: "Désinstalle une app avec tout ce qu’elle a laissé : réglages, caches, services en arrière-plan. Glisse une app ici pour la désinstaller, même hors du dossier Applications. Les apps d’Apple ne sont pas proposées.")
         case .orphans: String(localized: "Réglages et données laissés dans ta bibliothèque par des apps qui ne sont plus sur ton Mac. Rien n’est coché : vérifie chaque app, surtout si tu la ranges sur un disque externe.")
         case .startup: String(localized: "Apps et petits programmes lancés à l’ouverture de session. Retirer ceux que tu n’utilises plus peut accélérer le démarrage.")
@@ -222,12 +225,12 @@ enum Page: String, CaseIterable, Identifiable, Codable, Sendable {
     }
 
     /// Rubrique qui analyse le disque (les autres ont leur propre écran).
-    var scansDisk: Bool { ![.optimization, .home, .diskMap, .performance, .security, .automation, .mail].contains(self) }
+    var scansDisk: Bool { ![.optimization, .home, .diskMap, .performance, .security, .automation, .mail, .photos].contains(self) }
 
     var safety: Safety {
         switch self {
         case .optimization, .home, .diskMap, .performance, .security, .automation, .junk: .safe
-        case .largeFiles, .duplicates, .downloads, .developer, .hidden, .mail, .apps, .orphans: .check
+        case .largeFiles, .duplicates, .downloads, .developer, .hidden, .mail, .photos, .apps, .orphans: .check
         case .startup: .careful
         case .trash: .permanent
         }
@@ -235,7 +238,7 @@ enum Page: String, CaseIterable, Identifiable, Codable, Sendable {
 
     var emptyMessage: String {
         switch self {
-        case .optimization, .home, .diskMap, .performance, .security, .automation, .mail: ""
+        case .optimization, .home, .diskMap, .performance, .security, .automation, .mail, .photos: ""
         case .junk: String(localized: "Aucun fichier inutile trouvé.")
         case .largeFiles: String(localized: "Aucun fichier ne dépasse la taille choisie.")
         case .duplicates: String(localized: "Aucun doublon trouvé.")
@@ -288,6 +291,7 @@ struct ContentView: View {
     @StateObject private var monitor = SystemMonitor()
     @StateObject private var clamAV = ClamAVManager()
     @StateObject private var mailCleaner = MailCleaner()
+    @StateObject private var photoCleaner = PhotoCleaner()
     @StateObject private var diskMap = DiskMapModel()
     @StateObject private var folderAccess = FolderAccessManager()
     @StateObject private var optimization = OptimizationModel()
@@ -304,6 +308,7 @@ struct ContentView: View {
                 case .performance: PerformanceView(monitor: monitor, model: model)
                 case .security: SecurityView(clamAV: clamAV, model: model)
                 case .mail: MailView(cleaner: mailCleaner)
+                case .photos: PhotosView(cleaner: photoCleaner)
                 case .diskMap: DiskMapView(model: diskMap, disk: model.disk)
                 case .automation: AutomationView(automation: automation)
                 default: ModuleView(model: model, page: model.page)
@@ -348,6 +353,7 @@ private struct Sidebar: View {
                 row(.junk)
                 row(.largeFiles)
                 row(.duplicates)
+                row(.photos)
                 row(.downloads)
                 row(.developer)
                 row(.hidden)

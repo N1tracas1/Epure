@@ -1,6 +1,7 @@
 "CFBundleDisplayName" = "Épure";
 "CFBundleName" = "Épure";
-"NSAppleEventsUsageDescription" = "Épure controls the Finder to empty the Trash, System Events to list and remove the apps that open at login, and the Mail app to scan and tidy your inbox (it never reads the content or sends a message).";
+"NSAppleEventsUsageDescription" = "Épure controls the Finder to empty the Trash, System Events to list and remove the apps that open at login, and the Mail app to scan and tidy your inbox (it never reads the content or sends a message), and the Photos app to show you a photo.";
 "NSDesktopFolderUsageDescription" = "Épure looks for large files on your Desktop, without changing them.";
 "NSDocumentsFolderUsageDescription" = "Épure finds large files and duplicates in your Documents.";
 "NSDownloadsFolderUsageDescription" = "Épure finds large files and duplicates in your Downloads.";
+"NSPhotoLibraryUsageDescription" = "Épure finds nearly identical photos in your library, on your Mac, and only deletes the ones you confirm.";
