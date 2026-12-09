@@ -590,3 +590,24 @@
 "Vidéos de 100 Mo ou plus, les plus lourdes d’abord. Rien n’est coché." = "Videos of 100 MB or more, largest first. Nothing is checked.";
 "Vidéos lourdes" = "Large videos";
 "Épure compare les photos prises à moins d’une minute d’écart dans l’app Photos, avec la reconnaissance d’images de macOS, sur ton Mac. Il repère aussi les vieilles captures d’écran et les vidéos lourdes. Rien n’est envoyé ni modifié pendant l’analyse. macOS te demandera d’autoriser l’accès à tes photos." = "Épure compares photos taken less than a minute apart in the Photos app, using macOS image recognition, on your Mac. It also finds old screenshots and large videos. Nothing is sent or changed during the scan. macOS will ask you to allow access to your photos.";
+
+/* Questionnaire du premier lancement */
+"Question %lld sur %lld" = "Question %lld of %lld";
+"Épure peut-il veiller en fond ?" = "Can Épure keep watch in the background?";
+"Il reste dans la barre des menus et s’ouvre avec ta session, pour surveiller le disque et préparer tes nettoyages." = "It stays in the menu bar and opens when you log in, to watch your disk and prepare your cleanups.";
+"Oui, en fond" = "Yes, in the background";
+"Icône dans la barre des menus, ouverture à la connexion." = "Menu bar icon, opens at login.";
+"Seulement quand je l’ouvre" = "Only when I open it";
+"Te prévenir quand le disque se remplit ?" = "Warn you when your disk fills up?";
+"Une notification par jour au plus, seulement quand l’espace libre passe sous le seuil." = "At most one notification a day, only when free space drops below the threshold.";
+"Oui" = "Yes";
+"Non" = "No";
+"Seuil" = "Threshold";
+"Préparer une analyse complète régulièrement ?" = "Prepare a full scan regularly?";
+"Épure analyse ton Mac et te dit ce qu’il peut libérer. Rien n’est supprimé : tu vérifies, puis tu confirmes. Tes photos n’y sont jamais incluses." = "Épure scans your Mac and tells you what it can free up. Nothing is deleted: you check, then you confirm. Your photos are never included.";
+"Non, je lance l’analyse moi-même" = "No, I’ll run the scan myself";
+"Tu pourras tout changer dans Automatique." = "You can change all of this in Automatic.";
+"Passer" = "Skip";
+"Retour" = "Back";
+"Suivant" = "Next";
+"Terminer" = "Finish";

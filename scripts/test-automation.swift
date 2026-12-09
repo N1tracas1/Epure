@@ -49,7 +49,8 @@ struct TestAutomation {
         print("Extensions des navigateurs : tous les tests passent.")
 
         // Automatique : seuils, alerte quotidienne, échéances.
-        let gb: Int64 = 1_073_741_824
+        let gb: Int64 = 1_000_000_000
+        precondition(formatBytes(Automation.bytes(gigabytes: 10)) == formatBytes(10 * gb))
         precondition(Automation.diskLow(DiskSpace(free: 4 * gb, total: 500 * gb), gigabytes: 5))
         precondition(!Automation.diskLow(DiskSpace(free: 6 * gb, total: 500 * gb), gigabytes: 5))
         precondition(!Automation.diskLow(DiskSpace(free: 0, total: 0), gigabytes: 5))

@@ -39,8 +39,11 @@ enum Automation {
     /// Rubriques qu’on peut préparer sans rien demander : l’analyse complète et ce qui se nettoie régulièrement.
     static let schedulable: [Page] = [.home, .junk, .downloads, .developer, .largeFiles, .duplicates, .trash]
 
+    /// Seuil en octets, en gigaoctets décimaux comme `formatBytes` : « 10 Go » vaut bien 10 Go à l’écran.
+    static func bytes(gigabytes: Int) -> Int64 { Int64(gigabytes) * 1_000_000_000 }
+
     static func diskLow(_ disk: DiskSpace, gigabytes: Int) -> Bool {
-        disk.total > 0 && disk.free < Int64(gigabytes) * 1_073_741_824
+        disk.total > 0 && disk.free < bytes(gigabytes: gigabytes)
     }
 
     /// Une alerte par jour au plus : la répéter toutes les minutes la rendrait insupportable.
@@ -242,13 +245,7 @@ struct AutomationView: View {
 
                 card {
                     row("Prévenir quand le disque est presque plein", "Une fois par jour au plus.") {
-                        Picker("", selection: $automation.diskAlertGigabytes) {
-                            ForEach(Automation.diskAlertPresets, id: \.self) { gigabytes in
-                                Text("Moins de \(formatBytes(Int64(gigabytes) * 1_073_741_824)) libres").tag(gigabytes)
-                            }
-                        }
-                        .labelsHidden()
-                        .fixedSize()
+                        DiskThresholdPicker(gigabytes: $automation.diskAlertGigabytes)
                         .disabled(!automation.diskAlert)
                         Toggle("", isOn: $automation.diskAlert).labelsHidden().toggleStyle(.switch)
                     }
@@ -311,6 +308,21 @@ struct AutomationView: View {
             Spacer(minLength: 12)
             controls()
         }
+    }
+}
+
+/// Seuil de l’alerte disque, dans la page Automatique et le questionnaire du premier lancement.
+struct DiskThresholdPicker: View {
+    @Binding var gigabytes: Int
+
+    var body: some View {
+        Picker("Seuil", selection: $gigabytes) {
+            ForEach(Automation.diskAlertPresets, id: \.self) { gigabytes in
+                Text("Moins de \(formatBytes(Automation.bytes(gigabytes: gigabytes))) libres").tag(gigabytes)
+            }
+        }
+        .labelsHidden()
+        .fixedSize()
     }
 }
 

@@ -295,6 +295,7 @@ struct ContentView: View {
     @StateObject private var diskMap = DiskMapModel()
     @StateObject private var folderAccess = FolderAccessManager()
     @StateObject private var optimization = OptimizationModel()
+    @AppStorage(AutomationSetup.doneKey) private var automationSetupDone = false
 
     var body: some View {
         NavigationSplitView {
@@ -319,9 +320,18 @@ struct ContentView: View {
         }
         .tint(Brand.accent)
         .onAppear { automation.openMainWindow = { openWindow(id: "main") } }
-        .sheet(isPresented: $folderAccess.isPresented) {
-            FolderAccessOnboarding(manager: folderAccess)
-                .frame(width: 520)
+        // Premier lancement : l’accès aux dossiers, puis le questionnaire de l’automatique, dans la même feuille.
+        .sheet(isPresented: Binding(
+            get: { folderAccess.isPresented || !automationSetupDone },
+            set: { if !$0 { folderAccess.isPresented = false; automationSetupDone = true } })) {
+            Group {
+                if folderAccess.isPresented {
+                    FolderAccessOnboarding(manager: folderAccess)
+                } else {
+                    AutomationSetup(automation: automation) { automationSetupDone = true }
+                }
+            }
+            .frame(width: 520)
         }
         .alert(
             model.pending?.title ?? "",
