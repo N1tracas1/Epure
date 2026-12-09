@@ -256,12 +256,14 @@ private struct PhotoThumbnail: View {
                 let picture = Image(decorative: image, scale: 1).resizable()
                 if fit { picture.scaledToFit() } else { picture.scaledToFill() }
             } else {
-                Rectangle().fill(.quaternary)
+                Rectangle().fill(.quaternary).overlay { if fit { ProgressView() } }
             }
         }
         .task(id: id) {
             let id = id, side = side
-            image = await Task.detached { PhotoCleaner.thumbnail(id, side: side) }.value
+            // En grand : la vignette locale tout de suite, puis la version nette (téléchargée au besoin).
+            if fit { image = await Task.detached { PhotoCleaner.thumbnail(id, side: 300) }.value }
+            if let sharp = await Task.detached(operation: { PhotoCleaner.thumbnail(id, side: side, download: fit) }).value { image = sharp }
         }
     }
 }

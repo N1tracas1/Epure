@@ -287,13 +287,15 @@ final class PhotoCleaner: ObservableObject {
                          pixels: asset.pixelWidth * asset.pixelHeight, isFavorite: asset.isFavorite, size: size, duration: asset.duration)
     }
 
-    /// Vignette locale (jamais téléchargée depuis iCloud), lue d’un trait.
-    nonisolated static func thumbnail(_ id: String, side: CGFloat) -> CGImage? {
+    /// Image lue d’un trait. Sans `download`, seulement ce qui est déjà sur le Mac (vignettes, analyse) ;
+    /// avec, Photos va chercher l’original sur iCloud si le Mac n’en garde qu’une version réduite.
+    nonisolated static func thumbnail(_ id: String, side: CGFloat, download: Bool = false) -> CGImage? {
         guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject else { return nil }
         let options = PHImageRequestOptions()
         options.isSynchronous = true
         options.deliveryMode = .highQualityFormat
         options.resizeMode = .fast
+        options.isNetworkAccessAllowed = download
         var image: NSImage?
         PHImageManager.default().requestImage(for: asset, targetSize: CGSize(width: side, height: side), contentMode: .aspectFit, options: options) { result, _ in
             image = result
