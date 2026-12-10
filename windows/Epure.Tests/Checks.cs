@@ -47,6 +47,8 @@ static partial class Checks
             ("Arrière-plan", BackgroundRules),
             ("Optimisation", HealthChecks),
             ("Fichiers cachés", HiddenRules),
+            ("Photos semblables", PhotoChecks),
+            ("Boîte mail", MailChecks),
         };
         foreach (var (name, test) in tests)
         {
@@ -511,5 +513,79 @@ static partial class Checks
             Is(!items.Any(i => i.Path.Contains(".gradle")), "dossiers de Développement pas en double");
         }
         finally { Directory.Delete(root, true); }
+    }
+
+    // MARK: Photos semblables
+
+    static void PhotoChecks()
+    {
+        var t = new DateTime(2025, 7, 14, 18, 30, 0);
+        DateTime[] dates = [t, t.AddSeconds(5), t.AddSeconds(50), t.AddMinutes(5), t.AddMinutes(5).AddSeconds(1)];
+        Is(PhotoRules.CandidatePairs(dates).SequenceEqual([(0, 1), (0, 2), (1, 2), (3, 4)]), "paires à moins d’une minute");
+        Is(PhotoRules.CandidatePairs([.. Enumerable.Range(0, 20).Select(i => t.AddSeconds(i))]).Count(p => p.A == 0) == PhotoRules.Neighbours, "10 voisines au plus");
+        var groups = PhotoRules.Groups(6, [(0, 1), (1, 2), (4, 5)]);
+        Is(groups.Count == 2 && groups[0].SequenceEqual([0, 1, 2]) && groups[1].SequenceEqual([4, 5]), "groupes reliés de proche en proche");
+        var sharp = new PhotoInfo("nette.jpg", t, 100, 1);
+        var big = new PhotoInfo("grande.jpg", t, 400, 1);
+        Equal("nette.jpg", PhotoRules.Best([big, sharp], new Dictionary<string, double> { ["nette.jpg"] = 90, ["grande.jpg"] = 10 }), "la plus nette gardée");
+        Equal("grande.jpg", PhotoRules.Best([sharp, big], new Dictionary<string, double>()), "sinon la plus grande");
+        Is(PhotoRules.IsOldScreenshot(t, t.AddDays(31)) && !PhotoRules.IsOldScreenshot(t, t.AddDays(29)), "captures de plus de 30 jours");
+        Is(PhotoRules.HeavyVideos([new("a.mp4", t, 0, 99_999_999, true), new("b.mp4", t, 0, 300_000_000, true), new("c.mp4", t, 0, 100_000_000, true)]).Select(v => v.Path).SequenceEqual(["b.mp4", "c.mp4"]), "vidéos de 100 Mo ou plus, les plus lourdes d’abord");
+        Is(PhotoRules.IsScreenshot(@"C:\Users\Moi\Pictures\Screenshots\x.png".Replace('\\', Path.DirectorySeparatorChar)) && PhotoRules.IsScreenshot("Capture d’écran 2025-03-02.png") && !PhotoRules.IsScreenshot("IMG_2041.jpg"), "captures d’écran reconnues");
+        Is(Similarity.Identical.MaxBits() < Similarity.Close.MaxBits() && Similarity.Close.MaxBits() < Similarity.Alike.MaxBits(), "niveaux de ressemblance ordonnés");
+
+        // Analyse des photos de démonstration : la rafale forme un groupe, l’autre photo reste seule.
+        var root = Path.Combine(Path.GetTempPath(), "epure-photos-" + Guid.NewGuid().ToString("N"));
+        var env = WinEnv.Fake(root);
+        try
+        {
+            Preview.Seed(env);
+            var scan = PhotoLibrary.Read(env, (_, _) => { });
+            var close = scan.Links.Where(l => l.Distance <= Similarity.Close.MaxBits()).Select(l => (l.A, l.B));
+            var found = PhotoRules.Groups(scan.Photos.Count, close).Select(g => g.Select(i => Path.GetFileName(scan.Photos[i].Path)).ToList()).ToList();
+            Is(found.Count == 1 && found[0].SequenceEqual(["IMG_2041.jpg", "IMG_2042.jpg", "IMG_2043.jpg"]), $"rafale regroupée : {string.Join(" | ", found.Select(g => string.Join(",", g)))}");
+            Is(scan.Screenshots.Count == 1 && scan.Videos.Any(v => v.Path.EndsWith("Vacances 2024.mp4")), "vieille capture d’écran et vidéo lourde trouvées");
+            Is(PhotoLibrary.Thumbnail(scan.Photos[0].Path, 300) is { Length: > 0 }, "vignette produite");
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    // MARK: Boîte mail (mêmes cas que scripts/test-mail-rules.swift sur Mac)
+
+    static void MailChecks()
+    {
+        var now = new DateTime(2027, 1, 15, 12, 0, 0);
+        MailMessage M(string id, string sender, string subject, double daysAgo, long size = 10_000, bool read = true) => new(id, "s", sender, subject, now.AddDays(-daysAgo), size, read);
+        List<MailMessage> messages =
+        [
+            M("1", "Promo <news@boutique.fr>", "Soldes", 2), M("2", "Promo <NEWS@boutique.fr>", "Soldes 2", 5), M("3", "news@boutique.fr", "Soldes 3", 9),
+            M("4", "Ami <ami@exemple.fr>", "Photos", 3, 5_000_000), M("5", "Ami <ami@exemple.fr>", "Vieux", 400),
+            M("6", "Banque <info@banque.fr>", "Relevé", 45, read: false), M("7", "Banque <info@banque.fr>", "Relevé", 10, read: false), M("8", "Banque <info@banque.fr>", "Relevé", 1),
+        ];
+        Equal("news@boutique.fr", MailRules.Address("Promo <NEWS@boutique.fr>"), "adresse extraite");
+        Equal("news@boutique.fr", MailRules.Address(" news@boutique.fr "), "adresse seule");
+        var candidates = MailRules.NewsletterCandidates(messages);
+        Is(candidates.Count == 2 && candidates["news@boutique.fr"].Id == "1" && candidates["info@banque.fr"].Id == "8", "témoin : le plus récent des expéditeurs fréquents");
+
+        var result = MailRules.Categorize(messages, new HashSet<string> { "news@boutique.fr" }, now);
+        string Ids(MailCategory c) => string.Join(",", result[c].Select(m => m.Id).Order());
+        Equal("1,2,3", Ids(MailCategory.Newsletters), "newsletters");
+        Equal("6", Ids(MailCategory.UnreadOld), "non lus de plus de 30 jours");
+        Equal("4", Ids(MailCategory.Large), "1 Mo ou plus");
+        Equal("5", Ids(MailCategory.Old), "plus d’un an");
+        Equal("6,7", Ids(MailCategory.Duplicates), "doublons : le plus récent gardé");
+
+        Equal("https://x.fr/stop?u=1", MailRules.UnsubscribeUrl("<mailto:stop@x.fr>, <https://x.fr/stop?u=1>")?.AbsoluteUri, "lien https retenu");
+        Is(MailRules.UnsubscribeUrl("<mailto:stop@x.fr>") is null, "jamais de désabonnement par e-mail");
+        Is(MailRules.UnsubscribeUrl("<http://x.fr/stop>") is null, "http non chiffré refusé");
+        Is(MailRules.UnsubscribeUrl("<https://banque.fr@piege.com/stop>") is null, "identifiants cachés refusés");
+        Is(MailRules.UnsubscribeUrl("<https:///stop>") is null, "lien sans site refusé");
+
+        const string headers = "Subject: Soldes\r\nList-Unsubscribe: <mailto:stop@x.fr>,\r\n <https://x.fr/stop>\r\nList-Id: x\r\n";
+        Equal("<mailto:stop@x.fr>, <https://x.fr/stop>", MailRules.Header(headers, "list-unsubscribe"), "en-tête replié relu en entier");
+        Is(MailRules.Header(headers, "List-Unsubscribe-Post") is null, "pas de confusion avec un autre en-tête");
+
+        var demo = Outlook.Read(_ => { });
+        Is(demo.Messages.Count > 0 && MailRules.Categorize(demo.Messages, demo.Newsletters, DateTime.Now).All(c => c.Value.Count > 0), "démo : chaque catégorie a des messages");
     }
 }

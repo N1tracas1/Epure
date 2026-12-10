@@ -17,6 +17,8 @@ public sealed class PageViews : IDataTemplate
         PerformanceViewModel => new PerformanceView(),
         SecurityViewModel => new SecurityView(),
         AutomationViewModel => new AutomationView(),
+        PhotosViewModel => new PhotosView(),
+        MailViewModel => new MailView(),
         ModuleViewModel => new ModuleView(),
         _ => null,
     };
@@ -42,6 +44,16 @@ public partial class ScanProgressView : UserControl
 public partial class AutomationView : UserControl
 {
     public AutomationView() => InitializeComponent();
+}
+
+public partial class PhotosView : UserControl
+{
+    public PhotosView() => InitializeComponent();
+}
+
+public partial class MailView : UserControl
+{
+    public MailView() => InitializeComponent();
 }
 
 public partial class OptimizationView : UserControl

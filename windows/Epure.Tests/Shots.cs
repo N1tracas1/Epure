@@ -36,6 +36,13 @@ static class Shots
             Console.WriteLine($"  {name}.png");
         }
 
+        // Questionnaire du premier lancement, ses trois questions, puis fermé sans enregistrer les réglages de ce Mac.
+        App.Settings.AutomationSetupDone = false;
+        main.Setup.RaiseAll();
+        for (var question = 1; question <= 3; question++, main.Setup.Next()) Save($"00-questionnaire-{question}");
+        App.Settings.AutomationSetupDone = true;
+        main.Setup.RaiseAll();
+
         Save("01-accueil");
         _ = main.Home.Scan();
         Pump(() => !main.IsBusy);
@@ -47,12 +54,16 @@ static class Shots
             main.Go(page);
             if (page == Page.DiskMap) _ = main.DiskMap.Scan();
             if (page == Page.Optimization) _ = main.Optimization.Analyze();
+            if (page == Page.Photos) _ = main.Photos.Analyze();
+            if (page == Page.Mail) _ = main.Mail.Analyze();
             Pump(page switch
             {
                 Page.DiskMap => () => !main.DiskMap.IsScanning,
                 Page.Performance => () => !main.Performance.Loading,
                 Page.Security => () => !main.Security.LoadingProtections && !main.Security.IsAuditing,
                 Page.Optimization => () => main.Optimization.HasAnalysis,
+                Page.Photos => () => main.Photos.IsReady,
+                Page.Mail => () => main.Mail.IsReady,
                 _ => () => !main.IsBusy,
             });
             Save($"{index++:00}-{page}");

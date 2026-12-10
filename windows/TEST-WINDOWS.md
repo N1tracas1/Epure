@@ -16,6 +16,7 @@ Note ce qui cloche (capture d’écran + rubrique) : je corrige ensuite.
 - [ ] La fenêtre s’ouvre, « Épure » s’écrit avec son accent, les icônes s’affichent.
 - [ ] Thème clair et sombre de Windows : l’app suit, tout reste lisible.
 - [ ] Langue : passer en English, relancer, tout est en anglais ; revenir en Automatique.
+- [ ] Premier lancement : trois questions (en fond, alerte disque, analyse régulière). « Passer » ne change rien ; « Terminer » applique les réponses, visibles dans Automatique. Elles ne reviennent plus au lancement suivant.
 
 ## Accueil
 
@@ -33,6 +34,8 @@ Note ce qui cloche (capture d’écran + rubrique) : je corrige ensuite.
 - [ ] Gros fichiers, Doublons : les tailles et dates sont plausibles ; « Afficher dans l’Explorateur » sélectionne le bon fichier.
 - [ ] Téléchargements : `essai-epure.zip` est proposé (archive déjà décompressée) → le mettre à la corbeille, confirmer, vérifier qu’il est dans la corbeille de Windows.
 - [ ] Développement : seulement si des outils (npm, NuGet…) sont installés.
+- [ ] Boîte mail (avec Outlook classique et un compte) : « Analyser ma boîte mail ». Si Outlook demande d’autoriser l’accès aux adresses, accepter. Les nombres par catégorie sont plausibles ; « Se désabonner » ouvre la page dans le navigateur ; mettre un message de test à la corbeille : il est dans les Éléments supprimés d’Outlook ; « Archiver » le met dans le dossier Archives (ou signale qu’il n’y en a pas). Sans Outlook classique : message « Outlook classique introuvable ».
+- [ ] Photos semblables : « Analyser mes photos » sur ton dossier Images. Les rafales forment des groupes, la photo suggérée est la plus nette ; changer « Ressemblance » refait les groupes aussitôt. Les photos tournées (prises en portrait) s’affichent droites. « Agrandir » montre la photo en grand. Mettre une photo de test à la corbeille : elle est dans la corbeille de Windows. Les fichiers OneDrive « disponibles en ligne seulement » ne sont pas téléchargés pendant l’analyse.
 
 ## Applications
 

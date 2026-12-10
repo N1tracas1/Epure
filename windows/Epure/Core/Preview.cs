@@ -1,3 +1,4 @@
+using SkiaSharp;
 using System.Text;
 
 namespace Epure.Core;
@@ -59,7 +60,9 @@ public static class Preview
     /// Crée le faux arbre de démonstration la première fois. Fichiers creux : ils n’occupent presque rien sur le disque.
     public static void Seed(WinEnv env)
     {
-        if (Directory.Exists(env.Home)) return;
+        var fresh = !Directory.Exists(env.Home);
+        SeedPhotos(env);
+        if (!fresh) return;
         var now = DateTime.UtcNow;
         void Make(string path, long size, int daysOld, byte[]? content = null)
         {
@@ -183,4 +186,64 @@ public static class Preview
     }
 
     static DateTime Max(DateTime a, DateTime b) => a > b ? a : b;
+
+    /// Photos semblables : une rafale de trois vues presque identiques, une autre photo, une vieille capture d’écran.
+    /// Vraies images (dessinées ici) : l’analyse doit pouvoir les décoder.
+    static void SeedPhotos(WinEnv env)
+    {
+        var burst = Path.Combine(env.Pictures, "Pellicule");
+        if (Directory.Exists(burst)) return;
+        Directory.CreateDirectory(burst);
+        var taken = new DateTime(2025, 7, 14, 18, 30, 0, DateTimeKind.Local);
+        void Draw(string path, DateTime date, SKColor sky, float shift, bool other = false)
+        {
+            using var bitmap = new SKBitmap(1200, 900);
+            using (var canvas = new SKCanvas(bitmap))
+            {
+                using var gradient = new SKPaint { Shader = SKShader.CreateLinearGradient(new SKPoint(0, 0), new SKPoint(0, 900), [sky, SKColors.White], SKShaderTileMode.Clamp) };
+                canvas.DrawRect(0, 0, 1200, 900, gradient);
+                canvas.Translate(-shift, 0);
+                using var paint = new SKPaint { IsAntialias = true };
+                paint.Color = other ? new SKColor(0xD9, 0x4F, 0x2B) : new SKColor(0xFF, 0xC8, 0x3D);
+                canvas.DrawCircle(other ? 300 : 860, 260, 110, paint);
+                paint.Color = other ? new SKColor(0x2E, 0x4A, 0x7A) : new SKColor(0x2F, 0x7D, 0x4A);
+                using var hills = new SKPath();
+                hills.MoveTo(0, 900);
+                hills.LineTo(0, other ? 420 : 620);
+                hills.CubicTo(300, other ? 700 : 480, 700, other ? 380 : 700, 1300, other ? 640 : 520);
+                hills.LineTo(1300, 900);
+                hills.Close();
+                canvas.DrawPath(hills, paint);
+                // L’autre photo : des immeubles en contre-jour, pour qu’elle ne ressemble pas à la rafale.
+                paint.Color = new SKColor(0x22, 0x22, 0x2A);
+                for (var x = 0; other && x < 1200; x += 170) canvas.DrawRect(x, 300 + x % 3 * 90, 110, 600, paint);
+            }
+            using (var file = File.Create(path)) bitmap.Encode(file, path.EndsWith(".png") ? SKEncodedImageFormat.Png : SKEncodedImageFormat.Jpeg, 88);
+            File.SetLastWriteTime(path, date);
+        }
+        Draw(Path.Combine(burst, "IMG_2041.jpg"), taken, new SKColor(0x6F, 0xB6, 0xF0), 0);
+        Draw(Path.Combine(burst, "IMG_2042.jpg"), taken.AddSeconds(2), new SKColor(0x70, 0xB8, 0xF2), 18);
+        Draw(Path.Combine(burst, "IMG_2043.jpg"), taken.AddSeconds(5), new SKColor(0x6C, 0xB2, 0xEC), 36);
+        Draw(Path.Combine(burst, "IMG_2044.jpg"), taken.AddSeconds(30), new SKColor(0xF4, 0xA2, 0x6B), 0, other: true);
+        var screenshots = Path.Combine(env.Pictures, "Screenshots");
+        Directory.CreateDirectory(screenshots);
+        Draw(Path.Combine(screenshots, "Capture d’écran 2025-03-02 101500.png"), DateTime.Now.AddDays(-90), new SKColor(0xE8, 0xE8, 0xE8), 0, other: true);
+    }
+
+    /// Boîte de réception de démonstration (hors Windows) : une newsletter, de vieux non lus, une grosse pièce jointe, des doublons.
+    public static MailScan Mail()
+    {
+        var now = DateTime.Now;
+        var messages = new List<MailMessage>();
+        void Add(string sender, string subject, double daysAgo, long size = 40_000, bool read = true) =>
+            messages.Add(new($"demo{messages.Count}", "demo", sender, subject, now.AddDays(-daysAgo), size, read));
+        for (var i = 0; i < 6; i++) Add("La Boutique <news@boutique.example>", $"Les nouveautés de la semaine n°{40 - i}", 3 + 7 * i, read: i > 1);
+        for (var i = 0; i < 3; i++) Add("Le Journal <lettre@journal.example>", "Votre lettre du matin", 1 + i);
+        Add("Banque <info@banque.example>", "Votre relevé est disponible", 45, read: false);
+        Add("Banque <info@banque.example>", "Votre relevé est disponible", 75, read: false);
+        Add("Léa <lea@exemple.example>", "Photos des vacances", 20, 18_400_000);
+        Add("Service client <support@vendeur.example>", "Votre facture", 420, 220_000);
+        return new MailScan(messages, ["news@boutique.example", "lettre@journal.example"],
+            new() { ["news@boutique.example"] = new Uri("https://boutique.example/desinscription") });
+    }
 }

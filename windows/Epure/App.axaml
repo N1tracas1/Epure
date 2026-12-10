@@ -1,6 +1,8 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:v="using:Epure.Views"
+             xmlns:vm="using:Epure.ViewModels"
+             xmlns:ic="using:FluentIcons.Avalonia"
              x:Class="Epure.App"
              RequestedThemeVariant="Default">
   <Application.Resources>
@@ -14,6 +16,18 @@
     <SolidColorBrush x:Key="Info" Color="#2F7FD8" />
     <SolidColorBrush x:Key="Subtle" Color="#808080" Opacity="0.10" />
     <SolidColorBrush x:Key="Line" Color="#808080" Opacity="0.22" />
+    <!-- Bouton de catégorie de Photos semblables et Boîte mail -->
+    <DataTemplate x:Key="CategoryButton" x:DataType="vm:CategoryChoice">
+      <Button Command="{Binding Choose}" Classes.accent="{Binding IsCurrent}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Margin="0,0,8,0" Padding="10,7">
+        <StackPanel Spacing="2">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <ic:SymbolIcon Symbol="{Binding Icon}" FontSize="15" />
+            <TextBlock Text="{Binding Title}" FontWeight="Medium" TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+          <TextBlock Text="{Binding Summary}" Classes="caption" Opacity="0.8" />
+        </StackPanel>
+      </Button>
+    </DataTemplate>
   </Application.Resources>
 
   <Application.Styles>

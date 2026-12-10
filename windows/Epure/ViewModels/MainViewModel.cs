@@ -28,6 +28,9 @@ public sealed class MainViewModel : Observable
     public HomeViewModel Home { get; }
     public AutomationViewModel Automation { get; }
     public OptimizationViewModel Optimization { get; }
+    public SetupViewModel Setup { get; }
+    public PhotosViewModel Photos { get; }
+    public MailViewModel Mail { get; }
     public List<NavItem> Navigation { get; }
 
     public MainViewModel(Settings settings)
@@ -40,12 +43,15 @@ public sealed class MainViewModel : Observable
         Home = new HomeViewModel(this);
         Automation = new AutomationViewModel(this);
         Optimization = new OptimizationViewModel(this);
+        Setup = new SetupViewModel(this);
+        Photos = new PhotosViewModel(this);
+        Mail = new MailViewModel(this);
         NavItem Section(string title) => new(this, null, title);
         NavItem Item(Page page) => new(this, page);
         Navigation =
         [
             Section(L.T("Mon PC")), Item(Page.Optimization), Item(Page.Home), Item(Page.DiskMap), Item(Page.Performance), Item(Page.Security), Item(Page.Automatic),
-            Section(L.T("Faire de la place")), Item(Page.Junk), Item(Page.System), Item(Page.LargeFiles), Item(Page.Duplicates), Item(Page.Downloads), Item(Page.Developer), Item(Page.Hidden),
+            Section(L.T("Faire de la place")), Item(Page.Junk), Item(Page.System), Item(Page.LargeFiles), Item(Page.Duplicates), Item(Page.Photos), Item(Page.Downloads), Item(Page.Developer), Item(Page.Hidden), Item(Page.Mail),
             Section(L.T("Applications")), Item(Page.Apps), Item(Page.Orphans), Item(Page.Startup),
             Section(L.T("Corbeille")), Item(Page.Trash),
         ];
@@ -68,6 +74,8 @@ public sealed class MainViewModel : Observable
         Page.Downloads => Symbol.ArrowDownload,
         Page.Developer => Symbol.Wrench,
         Page.Hidden => Symbol.EyeOff,
+        Page.Photos => Symbol.ImageMultiple,
+        Page.Mail => Symbol.Mail,
         Page.Apps => Symbol.Apps,
         Page.Orphans => Symbol.PuzzlePiece,
         Page.Startup => Symbol.Power,
@@ -104,6 +112,8 @@ public sealed class MainViewModel : Observable
         Page.Performance => Performance,
         Page.Security => Security,
         Page.Automatic => Automation,
+        Page.Photos => Photos,
+        Page.Mail => Mail,
         var page => Modules[page],
     };
 
@@ -240,7 +250,7 @@ public sealed class MainViewModel : Observable
         var size = Format.Bytes(module.SelectedSize);
         var message = page == Page.Junk
             ? L.P(selected.Count, "{0} dossier de fichiers temporaires, {1}. Les apps le recréeront si besoin.", "{0} dossiers de fichiers temporaires, {1}. Les apps les recréeront si besoin.", size)
-            : L.P(selected.Count, "{0} élément, {1}. Tu pourras le récupérer dans la corbeille tant qu’elle n’est pas vidée.", "{0} éléments, {1}. Tu pourras les récupérer dans la corbeille tant qu’elle n’est pas vidée.", size);
+            : TrashMessage(selected.Count, module.SelectedSize);
         var title = page == Page.Junk ? L.T("Nettoyer les fichiers inutiles ?") : L.T("Mettre la sélection à la corbeille ?");
         Pending = new Confirmation(title, message, L.T("Mettre à la corbeille"), false, () => Work(() => MoveToTrash(module)));
     }
@@ -256,14 +266,35 @@ public sealed class MainViewModel : Observable
         var freed = gone.Sum(i => i.EffectiveSize);
         History.Append(gone.Select(i => new HistoryEntry(DateTime.Now, i.Item.Path, i.EffectiveSize)));
         Forget(moved);
-        var failed = selected.Except(gone).Select(i => i.Name).ToList();
+        Notice = TrashNotice(freed, [.. selected.Except(gone).Select(i => i.Name)]);
+    }
+
+    static string TrashMessage(int count, long size) =>
+        L.P(count, "{0} élément, {1}. Tu pourras le récupérer dans la corbeille tant qu’elle n’est pas vidée.", "{0} éléments, {1}. Tu pourras les récupérer dans la corbeille tant qu’elle n’est pas vidée.", Format.Bytes(size));
+
+    Notice TrashNotice(long freed, List<string> failed)
+    {
+        if (failed.Count == 0) return new Notice(L.F("{0} mis à la corbeille. Vide-la pour récupérer l’espace.", Format.Bytes(freed)), false, L.T("Vider la corbeille"), RequestEmptyTrash);
         var parts = new List<string>();
-        if (gone.Count > 0) parts.Add(L.F("{0} mis à la corbeille.", Format.Bytes(freed)));
-        if (failed.Count > 0)
-            parts.Add(L.P(failed.Count, "{0} élément n’a pas pu être déplacé (ouvert dans une app ou protégé par Windows) : {1}.", "{0} éléments n’ont pas pu être déplacés (ouverts dans une app ou protégés par Windows) : {1}.", Names(failed)));
-        Notice = failed.Count == 0
-            ? new Notice(L.F("{0} mis à la corbeille. Vide-la pour récupérer l’espace.", Format.Bytes(freed)), false, L.T("Vider la corbeille"), RequestEmptyTrash)
-            : new Notice(string.Join(" ", parts), true);
+        if (freed > 0) parts.Add(L.F("{0} mis à la corbeille.", Format.Bytes(freed)));
+        parts.Add(L.P(failed.Count, "{0} élément n’a pas pu être déplacé (ouvert dans une app ou protégé par Windows) : {1}.", "{0} éléments n’ont pas pu être déplacés (ouverts dans une app ou protégés par Windows) : {1}.", Names(failed)));
+        return new Notice(string.Join(" ", parts), true);
+    }
+
+    /// Fichiers hors rubrique (Photos semblables) : même confirmation, même historique ; `done` reçoit ce qui est parti.
+    public void RequestRecycle(List<(string Path, long Size)> files, Action<IReadOnlySet<string>> done)
+    {
+        if (files.Count == 0) return;
+        Pending = new Confirmation(L.T("Mettre la sélection à la corbeille ?"), TrashMessage(files.Count, files.Sum(f => f.Size)), L.T("Mettre à la corbeille"), false, () => Work(async () =>
+        {
+            if (!Env.CanModify) { Notice = PreviewNotice; return; }
+            var moved = await Task.Run(() => Shell.Recycle(files.Select(f => f.Path)));
+            var gone = files.Where(f => moved.Contains(f.Path)).ToList();
+            History.Append(gone.Select(f => new HistoryEntry(DateTime.Now, f.Path, f.Size)));
+            Forget(moved);
+            done(moved);
+            Notice = TrashNotice(gone.Sum(f => f.Size), [.. files.Except(gone).Select(f => Path.GetFileName(f.Path))]);
+        }));
     }
 
     // MARK: Fichiers de Windows (sans corbeille)

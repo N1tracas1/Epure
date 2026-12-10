@@ -13,9 +13,7 @@ public sealed class ModuleViewModel(Page page, MainViewModel main) : Observable
     List<string> notes = [];
 
     public string Title => Page.Title();
-    public string Explanation => Page.Explanation();
     public Safety Safety => Page.Safety();
-    public string SafetyText => Safety.Text();
 
     public bool HasResults => results is not null;
 

@@ -28,7 +28,7 @@ public static class Palette
 
 public static class Converters
 {
-    static Color SafetyColor(Safety safety) => safety switch
+    internal static Color SafetyColor(Safety safety) => safety switch
     {
         Safety.Safe => Palette.Accent,
         Safety.Permanent => Palette.Danger,
@@ -47,6 +47,11 @@ public static class Converters
 
     /// Pression mémoire : 0 normale, 1 sous tension, 2 saturée.
     public static readonly IValueConverter PressureBrush = new FuncValueConverter<int, IBrush>(level => new SolidColorBrush(level switch { 0 => Palette.Accent, 1 => Palette.Warning, _ => Palette.Danger }));
+
+    /// Vignette de photo cochée (à supprimer) : bord rouge et image pâlie.
+    public static readonly IValueConverter SelectedBorder = new FuncValueConverter<bool, IBrush>(selected => selected ? new SolidColorBrush(Palette.Danger) : Brushes.Transparent);
+    public static readonly IValueConverter UnreadBrush = new FuncValueConverter<bool, IBrush>(unread => unread ? new SolidColorBrush(Palette.Accent) : new SolidColorBrush(Palette.Gray));
+    public static readonly IValueConverter SelectedOpacity = new FuncValueConverter<bool, double>(selected => selected ? 0.55 : 1);
 
     public static readonly IValueConverter Icon = new FuncValueConverter<Page, FluentIcons.Common.Symbol>(MainViewModel.IconOf);
 
@@ -204,5 +209,43 @@ public sealed class Treemap : Control
     {
         base.OnSizeChanged(e);
         InvalidateVisual();
+    }
+}
+
+/// En-tête d’une rubrique : icône teintée selon le risque, titre, badge de risque et explication.
+public sealed class PageHeading : UserControl
+{
+    public static readonly StyledProperty<Page> PageProperty = AvaloniaProperty.Register<PageHeading, Page>(nameof(Page));
+    public Page Page { get => GetValue(PageProperty); set => SetValue(PageProperty, value); }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property != PageProperty) return;
+        var color = Converters.SafetyColor(Page.Safety());
+        var soft = new SolidColorBrush(color, 0.12);
+        var strong = new SolidColorBrush(color);
+        var icon = new Border
+        {
+            Width = 46, Height = 46, CornerRadius = new CornerRadius(11), Margin = new Thickness(0, 0, 14, 0),
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top, Background = soft,
+            Child = new FluentIcons.Avalonia.SymbolIcon { Symbol = MainViewModel.IconOf(Page), FontSize = 22, Foreground = strong },
+        };
+        var badge = new Border
+        {
+            CornerRadius = new CornerRadius(10), Padding = new Thickness(8, 3), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Background = soft,
+            Child = new TextBlock { Text = Page.Safety().Text(), Classes = { "caption" }, FontWeight = FontWeight.SemiBold, Foreground = strong },
+        };
+        var text = new StackPanel
+        {
+            Spacing = 6,
+            Children =
+            {
+                new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 10, Children = { new TextBlock { Text = Page.Title(), Classes = { "title" } }, badge } },
+                new TextBlock { Text = Page.Explanation(), Classes = { "secondary" }, TextWrapping = TextWrapping.Wrap, MaxLines = 4 },
+            },
+        };
+        Grid.SetColumn(text, 1);
+        Content = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Children = { icon, text } };
     }
 }

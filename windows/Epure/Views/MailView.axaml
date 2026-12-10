@@ -1,0 +1,132 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Epure.ViewModels"
+             xmlns:v="using:Epure.Views"
+             xmlns:l="using:Epure.Views"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             x:Class="Epure.Views.MailView"
+             x:DataType="vm:MailViewModel">
+  <DockPanel>
+    <!-- En-tête -->
+    <StackPanel DockPanel.Dock="Top" Spacing="12" Margin="24,18,24,14">
+      <Grid ColumnDefinitions="*,Auto">
+        <v:PageHeading Page="{Binding Page}" />
+        <Button Grid.Column="1" IsVisible="{Binding IsReady}" Command="{Binding Analyze}" VerticalAlignment="Top" Margin="12,0,0,0">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <ic:SymbolIcon Symbol="ArrowClockwise" FontSize="14" />
+            <TextBlock Text="{l:T 'Analyser à nouveau'}" />
+          </StackPanel>
+        </Button>
+      </Grid>
+
+      <StackPanel Spacing="8" IsVisible="{Binding IsReady}">
+        <ItemsControl ItemsSource="{Binding Categories}" ItemTemplate="{StaticResource CategoryButton}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+        </ItemsControl>
+        <TextBlock Text="{Binding Criteria}" Classes="caption secondary" TextWrapping="Wrap" MaxLines="2" />
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+          <TextBox Text="{Binding Search}" Watermark="{l:T 'Rechercher un expéditeur ou un objet'}" Width="320" />
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="12,0,0,0">
+            <TextBlock Text="{l:T 'Trier par'}" VerticalAlignment="Center" />
+            <ComboBox ItemsSource="{Binding SortOptions}" SelectedIndex="{Binding SortIndex}" />
+          </StackPanel>
+          <Button Grid.Column="3" IsVisible="{Binding ShowList}" Content="{Binding SelectAllText}" Command="{Binding SelectAll}" />
+        </Grid>
+      </StackPanel>
+    </StackPanel>
+
+    <!-- Barre d’action -->
+    <Border DockPanel.Dock="Bottom" IsVisible="{Binding ShowList}" Background="{DynamicResource Subtle}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="24,14">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Spacing="2" VerticalAlignment="Center">
+          <TextBlock Text="{Binding SelectionTitle}" Classes="headline" />
+          <TextBlock Text="{Binding SelectionText}" Classes="secondary" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" Margin="12,0,0,0" IsEnabled="{Binding HasSelection}">
+          <Button IsVisible="{Binding ShowUnsubscribe}" Command="{Binding RequestUnsubscribe}" Padding="14,8"
+                  ToolTip.Tip="{l:T 'Ouvre la page de désinscription de chaque expéditeur dans ton navigateur'}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <ic:SymbolIcon Symbol="AlertOff" FontSize="15" />
+              <TextBlock Text="{l:T 'Se désabonner'}" />
+            </StackPanel>
+          </Button>
+          <Button Command="{Binding RequestArchive}" Padding="14,8">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <ic:SymbolIcon Symbol="Archive" FontSize="15" />
+              <TextBlock Text="{l:T 'Archiver'}" />
+            </StackPanel>
+          </Button>
+          <Button Classes="accent" Command="{Binding RequestTrash}" Padding="18,8">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <ic:SymbolIcon Symbol="Delete" FontSize="15" />
+              <TextBlock Text="{l:T 'Mettre à la corbeille'}" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- Contenu -->
+    <Panel>
+      <StackPanel IsVisible="{Binding IsIdle}" Spacing="12" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="500">
+        <ic:SymbolIcon Symbol="Mail" FontSize="44" Opacity="0.5" HorizontalAlignment="Center" />
+        <TextBlock Text="{l:T 'Nettoyer ma boîte mail'}" Classes="headline" HorizontalAlignment="Center" />
+        <TextBlock Text="{l:T 'Épure regarde la boîte de réception de tous les comptes configurés dans Outlook classique, celui d’Office ou de Microsoft 365. Il lit seulement l’expéditeur, l’objet, la date, la taille et l’état lu — jamais le contenu — et ne modifie rien pendant l’analyse. Si Outlook demande d’autoriser l’accès aux adresses, accepte. Le nouvel Outlook et l’app Courrier ne sont pas pris en charge.'}"
+                   Classes="secondary" TextWrapping="Wrap" TextAlignment="Center" />
+        <Button Classes="accent" Content="{l:T 'Analyser ma boîte mail'}" Command="{Binding Analyze}" HorizontalAlignment="Center" Padding="18,8" />
+      </StackPanel>
+
+      <StackPanel IsVisible="{Binding IsAnalyzing}" Spacing="8" VerticalAlignment="Center" MaxWidth="420">
+        <ProgressBar IsIndeterminate="True" />
+        <TextBlock Text="{Binding StatusText}" Classes="secondary" TextWrapping="Wrap" TextAlignment="Center" />
+      </StackPanel>
+
+      <StackPanel IsVisible="{Binding IsActing}" Spacing="8" VerticalAlignment="Center" MaxWidth="420">
+        <ProgressBar Value="{Binding ActingValue}" Minimum="0" Maximum="100" />
+        <TextBlock Text="{Binding ActingText}" Classes="secondary" HorizontalAlignment="Center" />
+      </StackPanel>
+
+      <StackPanel IsVisible="{Binding IsFailed}" Spacing="10" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="480">
+        <ic:SymbolIcon Symbol="Warning" FontSize="44" Foreground="{DynamicResource Warning}" HorizontalAlignment="Center" />
+        <TextBlock Text="{Binding Failure.Title, FallbackValue=''}" Classes="headline" HorizontalAlignment="Center" />
+        <TextBlock Text="{Binding Failure.Message, FallbackValue=''}" Classes="secondary" TextWrapping="Wrap" TextAlignment="Center" />
+        <Button Classes="accent" Content="{l:T 'Réessayer'}" Command="{Binding Analyze}" HorizontalAlignment="Center" Padding="18,8" />
+      </StackPanel>
+
+      <StackPanel IsVisible="{Binding IsEmpty}" Spacing="8" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="440">
+        <ic:SymbolIcon Symbol="CheckmarkCircle" FontSize="44" Foreground="{DynamicResource Accent}" HorizontalAlignment="Center" />
+        <TextBlock Text="{Binding EmptyTitle}" Classes="headline" HorizontalAlignment="Center" />
+        <TextBlock Text="{Binding EmptyText}" Classes="secondary" TextWrapping="Wrap" TextAlignment="Center" />
+      </StackPanel>
+
+      <ScrollViewer IsVisible="{Binding ShowList}">
+        <ItemsControl ItemsSource="{Binding Rows}" Margin="16,0,16,12">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:MailRow">
+              <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="8,8">
+                <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+                  <CheckBox IsChecked="{Binding IsSelected}" Margin="0,0,6,0" MinWidth="0" />
+                  <ic:SymbolIcon Grid.Column="1" Symbol="{Binding Icon}" FontSize="18" Margin="0,0,12,0" ToolTip.Tip="{Binding ReadText}"
+                                 Foreground="{Binding IsUnread, Converter={x:Static v:Converters.UnreadBrush}}" />
+                  <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Subject}" FontWeight="Medium" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Sender}" Classes="caption secondary" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="3" Spacing="2" MinWidth="110" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding SizeText}" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                    <TextBlock Text="{Binding DateText}" Classes="caption secondary" HorizontalAlignment="Right" />
+                  </StackPanel>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Panel>
+  </DockPanel>
+</UserControl>

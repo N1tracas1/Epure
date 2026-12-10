@@ -1,0 +1,159 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Epure.ViewModels"
+             xmlns:v="using:Epure.Views"
+             xmlns:l="using:Epure.Views"
+             xmlns:ic="using:FluentIcons.Avalonia"
+             x:Class="Epure.Views.PhotosView"
+             x:DataType="vm:PhotosViewModel">
+  <UserControl.Resources>
+    <!-- Vignette : clic = garder ou supprimer ; bouton en bas à droite = agrandir. -->
+    <DataTemplate x:Key="Tile" x:DataType="vm:PhotoTile">
+      <StackPanel Spacing="4" Width="150">
+        <Panel Width="150" Height="150">
+          <Button Command="{Binding Toggle}" Padding="0" Background="Transparent" BorderThickness="0" CornerRadius="8" ToolTip.Tip="{Binding Tip}"
+                  HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+            <Border CornerRadius="8" ClipToBounds="True" Background="{DynamicResource Subtle}"
+                    BorderThickness="3" BorderBrush="{Binding IsSelected, Converter={x:Static v:Converters.SelectedBorder}}">
+              <Panel>
+                <Image Source="{Binding Image}" Stretch="UniformToFill" Opacity="{Binding IsSelected, Converter={x:Static v:Converters.SelectedOpacity}}" />
+                <ic:SymbolIcon IsVisible="{Binding IsVideo}" Symbol="Video" FontSize="40" Opacity="0.5" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <ic:SymbolIcon IsVisible="{Binding IsSelected}" Symbol="DeleteDismiss" IconVariant="Filled" FontSize="24" Foreground="{DynamicResource Danger}"
+                               HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6" />
+                <ic:SymbolIcon IsVisible="{Binding IsKept}" Symbol="CheckmarkCircle" IconVariant="Filled" FontSize="24" Foreground="{DynamicResource Accent}"
+                               HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6" />
+                <Border IsVisible="{Binding ShowSuggested}" CornerRadius="9" Padding="7,2" Margin="6" Background="#CCFFFFFF"
+                        HorizontalAlignment="Left" VerticalAlignment="Bottom">
+                  <TextBlock Text="{l:T 'Suggérée'}" Classes="caption" FontWeight="SemiBold" Foreground="Black" />
+                </Border>
+              </Panel>
+            </Border>
+          </Button>
+          <Button Classes="icon" Command="{Binding Enlarge}" IsVisible="{Binding !IsVideo}" Background="#CCFFFFFF" CornerRadius="12" Padding="5" Margin="6"
+                  HorizontalAlignment="Right" VerticalAlignment="Bottom" ToolTip.Tip="{l:T 'Agrandir'}">
+            <ic:SymbolIcon Symbol="ArrowMaximize" FontSize="13" Foreground="Black" />
+          </Button>
+        </Panel>
+        <TextBlock Text="{Binding Caption}" Classes="caption secondary" TextTrimming="CharacterEllipsis" />
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <Panel>
+    <DockPanel>
+      <!-- En-tête -->
+      <StackPanel DockPanel.Dock="Top" Spacing="14" Margin="24,18,24,14">
+        <Grid ColumnDefinitions="*,Auto">
+          <v:PageHeading Page="{Binding Page}" />
+          <Button Grid.Column="1" IsVisible="{Binding IsReady}" Command="{Binding Analyze}" VerticalAlignment="Top" Margin="12,0,0,0">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <ic:SymbolIcon Symbol="ArrowClockwise" FontSize="14" />
+              <TextBlock Text="{l:T 'Analyser à nouveau'}" />
+            </StackPanel>
+          </Button>
+        </Grid>
+
+        <!-- Catégories -->
+        <StackPanel Spacing="8" IsVisible="{Binding IsReady}">
+          <ItemsControl ItemsSource="{Binding Categories}" ItemTemplate="{StaticResource CategoryButton}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+          </ItemsControl>
+          <TextBlock Text="{Binding Criteria}" Classes="caption secondary" TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsSimilar}">
+            <TextBlock Text="{l:T 'Ressemblance'}" VerticalAlignment="Center" />
+            <ComboBox ItemsSource="{Binding SimilarityOptions}" SelectedIndex="{Binding SimilarityIndex}"
+                      ToolTip.Tip="{l:T 'Change les groupes tout de suite, sans relancer l’analyse'}" />
+          </StackPanel>
+        </StackPanel>
+      </StackPanel>
+
+      <!-- Barre d’action -->
+      <Border DockPanel.Dock="Bottom" IsVisible="{Binding ShowActionBar}" Background="{DynamicResource Subtle}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="24,14">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="2" VerticalAlignment="Center">
+            <TextBlock Text="{Binding SelectionText}" Classes="headline" />
+            <TextBlock Text="{l:T 'Ils iront dans la corbeille de Windows : tu pourras les récupérer tant qu’elle n’est pas vidée.'}" Classes="secondary" TextWrapping="Wrap" />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" Margin="12,0,0,0">
+            <Button IsVisible="{Binding ShowSelectAll}" Content="{Binding SelectAllText}" Command="{Binding SelectAll}" Padding="14,8" />
+            <Button Classes="accent" IsEnabled="{Binding HasSelection}" Command="{Binding Delete}" Padding="18,8">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <ic:SymbolIcon Symbol="Delete" FontSize="15" />
+                <TextBlock Text="{l:T 'Mettre à la corbeille'}" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <!-- Contenu -->
+      <Panel>
+        <StackPanel IsVisible="{Binding IsIdle}" Spacing="12" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="480">
+          <ic:SymbolIcon Symbol="ImageMultiple" FontSize="44" Opacity="0.5" HorizontalAlignment="Center" />
+          <TextBlock Text="{l:T 'Trouver les photos semblables'}" Classes="headline" HorizontalAlignment="Center" />
+          <TextBlock Text="{l:T 'Épure compare les photos prises à moins d’une minute d’écart dans ton dossier Images, sur ton PC. Il repère aussi les vieilles captures d’écran et les vidéos lourdes. Rien n’est envoyé ni modifié pendant l’analyse.'}"
+                     Classes="secondary" TextWrapping="Wrap" TextAlignment="Center" />
+          <Button Classes="accent" Content="{l:T 'Analyser mes photos'}" Command="{Binding Analyze}" HorizontalAlignment="Center" Padding="18,8" />
+        </StackPanel>
+
+        <StackPanel IsVisible="{Binding IsAnalyzing}" Spacing="8" VerticalAlignment="Center" MaxWidth="420">
+          <ProgressBar Value="{Binding ProgressValue}" IsIndeterminate="{Binding !ProgressKnown}" Minimum="0" Maximum="100" />
+          <TextBlock Text="{Binding ProgressText}" Classes="secondary" HorizontalAlignment="Center" />
+        </StackPanel>
+
+        <StackPanel IsVisible="{Binding IsEmpty}" Spacing="8" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="440">
+          <ic:SymbolIcon Symbol="CheckmarkCircle" FontSize="44" Foreground="{DynamicResource Accent}" HorizontalAlignment="Center" />
+          <TextBlock Text="{l:T 'Rien dans cette catégorie'}" Classes="headline" HorizontalAlignment="Center" />
+          <TextBlock Text="{l:T 'Ton dossier Images est propre de ce côté-là.'}" Classes="secondary" TextWrapping="Wrap" TextAlignment="Center" />
+        </StackPanel>
+
+        <ScrollViewer IsVisible="{Binding ShowGroups}">
+          <ItemsControl ItemsSource="{Binding Groups}" Margin="24,8,24,24">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:PhotoGroupRow">
+                <StackPanel Spacing="8" Margin="0,0,0,18">
+                  <TextBlock Text="{Binding Title}" Classes="headline" />
+                  <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                    <ItemsControl ItemsSource="{Binding Tiles}" ItemTemplate="{StaticResource Tile}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="10" /></ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                  </ScrollViewer>
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+
+        <ScrollViewer IsVisible="{Binding ShowTiles}">
+          <ItemsControl ItemsSource="{Binding Tiles}" ItemTemplate="{StaticResource Tile}" Margin="24,8,24,24">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><WrapPanel ItemSpacing="10" LineSpacing="10" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+          </ItemsControl>
+        </ScrollViewer>
+      </Panel>
+    </DockPanel>
+
+    <!-- Aperçu en grand -->
+    <Border IsVisible="{Binding HasPreview}" Background="#99000000">
+      <Border Classes="card" Background="{DynamicResource SystemControlBackgroundAltHighBrush}" Margin="40" Padding="16"
+              HorizontalAlignment="Center" VerticalAlignment="Center" BoxShadow="0 8 32 0 #40000000">
+        <DockPanel>
+          <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto,Auto" Margin="0,12,0,0">
+            <TextBlock Text="{Binding PreviewCaption}" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Content="{l:T 'Afficher dans l’Explorateur'}" Command="{Binding RevealPreview}" Margin="12,0,8,0" />
+            <Button Grid.Column="2" Content="{l:T 'Fermer'}" Command="{Binding ClosePreview}" IsCancel="True" />
+          </Grid>
+          <Panel MinWidth="640" MinHeight="440">
+            <ProgressBar IsVisible="{Binding PreviewImage, Converter={x:Static ObjectConverters.IsNull}}" IsIndeterminate="True" Width="120" VerticalAlignment="Center" />
+            <Image Source="{Binding PreviewImage}" Stretch="Uniform" MaxWidth="900" MaxHeight="640" />
+          </Panel>
+        </DockPanel>
+      </Border>
+    </Border>
+  </Panel>
+</UserControl>

@@ -106,8 +106,11 @@ public sealed class AutomationViewModel : Observable
     public void Add()
     {
         if (NewPageIndex < 0 || NewPageIndex >= Schedulable.Length || NewFrequencyIndex < 0) return;
-        var page = Schedulable[NewPageIndex];
-        var frequency = (Frequency)NewFrequencyIndex;
+        Schedule(Schedulable[NewPageIndex], (Frequency)NewFrequencyIndex);
+    }
+
+    public void Schedule(Page page, Frequency frequency)
+    {
         Settings.Schedules.RemoveAll(s => s.Page == page);
         Settings.Schedules.Add(new CleanupSchedule { Page = page, Frequency = frequency, LastRun = DateTime.Now });
         Settings.Save();
@@ -211,5 +214,76 @@ public sealed class AutomationViewModel : Observable
     {
         if (IsWindowActive() || ShowToast is null) main.Notice = new Notice($"{toast.Title} : {toast.Text}", false, toast.ActionText, toast.Action);
         else ShowToast(toast);
+    }
+}
+
+/// Questionnaire du premier lancement, comme sur Mac : trois questions, rien n’est appliqué avant « Terminer ».
+/// Tout se change ensuite dans la page Automatique.
+public sealed class SetupViewModel : Observable
+{
+    const int Steps = 3;
+    readonly AutomationViewModel automation;
+    readonly Settings settings;
+    Frequency? frequency;
+
+    public SetupViewModel(MainViewModel main)
+    {
+        automation = main.Automation;
+        settings = main.Settings;
+        // Réponses proposées : le réglage actuel s’il existe, sinon le conseil (Épure veille en fond).
+        var configured = settings.RunInBackground || settings.Schedules.Count > 0;
+        background = configured ? settings.RunInBackground : true;
+        diskAlert = settings.DiskAlert;
+        diskAlertIndex = automation.DiskAlertIndex;
+        frequency = configured ? settings.Schedules.FirstOrDefault(s => s.Page == Page.Home)?.Frequency : Frequency.Monthly;
+    }
+
+    public bool IsVisible => !settings.AutomationSetupDone;
+
+    int step;
+    public string StepText => L.F("Question {0} sur {1}", step + 1, Steps);
+    public bool IsBackgroundStep => step == 0;
+    public bool IsDiskStep => step == 1;
+    public bool IsScheduleStep => step == Steps - 1;
+    public bool CanGoBack => step > 0;
+    public bool IsLast => step == Steps - 1;
+    public void Next() { step = Math.Min(step + 1, Steps - 1); RaiseAll(); }
+    public void Back() { step = Math.Max(step - 1, 0); RaiseAll(); }
+
+    bool background;
+    public bool Background { get => background; set { if (Set(ref background, value)) Raise(nameof(OnlyWhenOpen)); } }
+    public bool OnlyWhenOpen { get => !background; set => Background = !value; }
+
+    bool diskAlert;
+    public bool DiskAlert { get => diskAlert; set { if (Set(ref diskAlert, value)) Raise(nameof(NoDiskAlert)); } }
+    public bool NoDiskAlert { get => !diskAlert; set => DiskAlert = !value; }
+    public List<string> DiskAlertOptions => automation.DiskAlertOptions;
+    int diskAlertIndex;
+    public int DiskAlertIndex { get => diskAlertIndex; set => Set(ref diskAlertIndex, value); }
+
+    public bool Weekly { get => frequency == Frequency.Weekly; set { if (value) Choose(Frequency.Weekly); } }
+    public bool Monthly { get => frequency == Frequency.Monthly; set { if (value) Choose(Frequency.Monthly); } }
+    public bool Never { get => frequency is null; set { if (value) Choose(null); } }
+    public string WeeklyText => AutomationViewModel.TitleOf(Frequency.Weekly);
+    public string MonthlyText => AutomationViewModel.TitleOf(Frequency.Monthly);
+    void Choose(Frequency? value) { frequency = value; Raise(nameof(Weekly)); Raise(nameof(Monthly)); Raise(nameof(Never)); }
+
+    public void Skip() => Close();
+
+    public void Finish()
+    {
+        automation.RunInBackground = background;
+        automation.DiskAlert = diskAlert;
+        automation.DiskAlertIndex = diskAlertIndex;
+        if (frequency is { } f) automation.Schedule(Page.Home, f);
+        else if (settings.Schedules.FirstOrDefault(s => s.Page == Page.Home) is { } home) automation.Remove(home);
+        Close();
+    }
+
+    void Close()
+    {
+        settings.AutomationSetupDone = true;
+        settings.Save();
+        Raise(nameof(IsVisible));
     }
 }

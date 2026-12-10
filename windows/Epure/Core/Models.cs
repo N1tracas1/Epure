@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace Epure.Core;
 
 /// Nouvelles rubriques à la fin : les réglages enregistrent la valeur numérique.
-public enum Page { Home, DiskMap, Performance, Security, Junk, System, LargeFiles, Duplicates, Downloads, Developer, Apps, Orphans, Startup, Trash, Automatic, Optimization, Hidden }
+public enum Page { Home, DiskMap, Performance, Security, Junk, System, LargeFiles, Duplicates, Downloads, Developer, Apps, Orphans, Startup, Trash, Automatic, Optimization, Hidden, Photos, Mail }
 
 /// Niveau de risque affiché en haut de chaque rubrique.
 public enum Safety { Safe, Check, Careful, Permanent }
@@ -16,7 +16,7 @@ public static class Pages
     public static readonly Page[] HomeScan = [Page.Junk, Page.System, Page.LargeFiles, Page.Downloads, Page.Developer, Page.Orphans, Page.Trash];
 
     /// Rubrique qui analyse le disque (les autres ont leur propre écran).
-    public static bool ScansDisk(this Page page) => page is not (Page.Optimization or Page.Home or Page.DiskMap or Page.Performance or Page.Security or Page.Automatic);
+    public static bool ScansDisk(this Page page) => page is not (Page.Optimization or Page.Home or Page.DiskMap or Page.Performance or Page.Security or Page.Automatic or Page.Photos or Page.Mail);
 
     public static string Title(this Page page) => page switch
     {
@@ -32,6 +32,8 @@ public static class Pages
         Page.Downloads => L.T("Téléchargements"),
         Page.Developer => L.T("Développement"),
         Page.Hidden => L.T("Fichiers cachés"),
+        Page.Photos => L.T("Photos semblables"),
+        Page.Mail => L.T("Boîte mail"),
         Page.Apps => L.T("Applications"),
         Page.Orphans => L.T("Restes d’apps"),
         Page.Startup => L.T("Démarrage"),
@@ -53,6 +55,8 @@ public static class Pages
         Page.Downloads => L.T("Installeurs d’apps déjà installées, archives déjà décompressées et fichiers téléchargés que tu n’as pas rouverts depuis plus de 3 mois."),
         Page.Developer => L.T("Caches des gestionnaires de paquets (npm, NuGet, Gradle, Cargo, pip, Docker…), recréés automatiquement. Les bibliothèques Maven et les dossiers des projets inactifs (node_modules, target, .venv…) ne sont pas cochés : vérifie avant de les jeter."),
         Page.Hidden => L.T("Fichiers cachés que Windows recrée ou laissés par erreur (miniatures Thumbs.db, fichiers d’un Mac, verrous d’Office), vieilles copies de sauvegarde et dossiers d’outils désinstallés. Seuls les premiers sont cochés ; tes réglages (.ssh, .gitconfig…) ne sont jamais proposés."),
+        Page.Photos => L.T("Ce qui encombre ton dossier Images : photos presque identiques prises à la suite, vieilles captures d’écran et vidéos lourdes. Épure propose de garder la meilleure photo de chaque groupe ; tu vois tout avant de valider."),
+        Page.Mail => L.T("Repère ce qui encombre ta boîte de réception (newsletters, vieux messages, pièces jointes lourdes…) dans tous les comptes d’Outlook classique. Rien ne bouge sans ton accord."),
         Page.Apps => L.T("Désinstalle une app avec son propre désinstalleur, puis met à la corbeille ce qu’elle a laissé dans tes dossiers (réglages, caches). Les composants de Windows ne sont pas proposés."),
         Page.Orphans => L.T("Dossiers de données laissés par des apps qui ne sont plus sur ton PC. Rien n’est coché : vérifie chaque dossier, surtout s’il porte le nom d’un éditeur."),
         Page.Startup => L.T("Ce qui se lance avec ton PC : apps, tâches planifiées, services et extensions de navigateur, hors ceux de Windows. Désactiver ce que tu n’utilises plus accélère le démarrage ; tout se réactive d’un clic."),
@@ -189,6 +193,8 @@ public sealed class Settings
     public int DiskAlertGigabytes { get; set; } = 10;
     public DateTime? LastDiskAlert { get; set; }
     public List<CleanupSchedule> Schedules { get; set; } = [];
+    /// Questionnaire du premier lancement répondu (ou passé) : il ne revient plus.
+    public bool AutomationSetupDone { get; set; }
     /// Le message « Épure reste près de l’horloge » n’est montré qu’une fois.
     public bool TrayHintShown { get; set; }
     public DateTime? LastUpdateCheck { get; set; }

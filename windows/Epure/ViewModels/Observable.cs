@@ -29,3 +29,13 @@ public sealed record Notice(string Text, bool IsError = false, string? ActionTex
 {
     public bool HasAction => Action is not null;
 }
+
+/// Bouton de catégorie (Photos semblables, Boîte mail) : titre, icône, résumé chiffré, choix.
+public sealed class CategoryChoice(string title, FluentIcons.Common.Symbol icon, Func<string> summary, Func<bool> isCurrent, Action choose) : Observable
+{
+    public string Title => title;
+    public FluentIcons.Common.Symbol Icon => icon;
+    public string Summary => summary();
+    public bool IsCurrent => isCurrent();
+    public void Choose() => choose();
+}

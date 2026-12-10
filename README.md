@@ -86,7 +86,7 @@ Règles de sécurité : rien n’est supprimé sans sélection et confirmation ;
 
 ## Version Windows
 
-Dans `windows/` : la même app pour Windows 10 et 11, en C# avec Avalonia (.NET 10). Mêmes rubriques, sauf Boîte mail et Photos semblables ; l’antivirus est Microsoft Defender, les programmes au démarrage remplacent les éléments d’ouverture. Tout passe par la corbeille de Windows, après confirmation.
+Dans `windows/` : la même app pour Windows 10 et 11, en C# avec Avalonia (.NET 10). Mêmes rubriques. Photos semblables y lit le dossier Images (empreinte d’image calculée sur le PC, la plus nette gardée) et met à la corbeille ; Boîte mail passe par Outlook classique (celui d’Office ou de Microsoft 365 — le nouvel Outlook et l’app Courrier n’ouvrent leur boîte à aucune autre app) et met dans ses Éléments supprimés ; l’antivirus est Microsoft Defender, les programmes au démarrage remplacent les éléments d’ouverture. Tout passe par la corbeille de Windows, après confirmation.
 
 Propre à Windows : **Fichiers système** (mises à jour téléchargées, ancienne version de Windows, vidages mémoire, veille prolongée, supprimés définitivement après confirmation) ; dans **Démarrage**, les tâches planifiées (hors Microsoft, désactivées sans être supprimées), les services d’autres éditeurs (passés en démarrage manuel, jamais désactivés, et remis exactement comme avant), et les extensions de Vivaldi et Opera. La fin de tâche en deux temps, les extensions des navigateurs et la page **Automatique** existent sur les deux versions ; sous Windows, Épure se garde près de l’horloge et se lance à l’ouverture de session sans fenêtre, par sa propre tâche planifiée.
 

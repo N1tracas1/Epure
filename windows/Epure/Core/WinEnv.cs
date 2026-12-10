@@ -18,6 +18,7 @@ public sealed record WinEnv
     public required string Documents { get; init; }
     public required string Desktop { get; init; }
     public required string Videos { get; init; }
+    public required string Pictures { get; init; }
     public required string WindowsDir { get; init; }
     /// Program Files, Program Files (x86) et %LOCALAPPDATA%\Programs : là où les apps s’installent.
     public required string[] ProgramFiles { get; init; }
@@ -46,6 +47,7 @@ public sealed record WinEnv
             Documents = Folder(Environment.SpecialFolder.MyDocuments),
             Desktop = Folder(Environment.SpecialFolder.DesktopDirectory),
             Videos = Folder(Environment.SpecialFolder.MyVideos),
+            Pictures = Folder(Environment.SpecialFolder.MyPictures),
             WindowsDir = Folder(Environment.SpecialFolder.Windows),
             ProgramFiles = new[] { Folder(Environment.SpecialFolder.ProgramFiles), Folder(Environment.SpecialFolder.ProgramFilesX86), Path.Combine(local, "Programs") }
                 .Where(p => p.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),
@@ -70,6 +72,7 @@ public sealed record WinEnv
             Documents = Path.Combine(home, "Documents"),
             Desktop = Path.Combine(home, "Desktop"),
             Videos = Path.Combine(home, "Videos"),
+            Pictures = Path.Combine(home, "Pictures"),
             WindowsDir = Path.Combine(drive, "Windows"),
             ProgramFiles = [Path.Combine(drive, "Program Files"), Path.Combine(drive, "Program Files (x86)"), Path.Combine(local, "Programs")],
             Drives = [drive],

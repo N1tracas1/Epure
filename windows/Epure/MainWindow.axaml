@@ -70,6 +70,48 @@
       </DockPanel>
     </Grid>
 
+    <!-- Premier lancement : questionnaire de l’automatique -->
+    <Border IsVisible="{Binding Setup.IsVisible}" Background="#66000000">
+      <Border Classes="card" Background="{DynamicResource SystemControlBackgroundAltHighBrush}" Width="520" Padding="28"
+              HorizontalAlignment="Center" VerticalAlignment="Center" BoxShadow="0 8 32 0 #40000000">
+        <StackPanel Spacing="14" DataContext="{Binding Setup}" x:DataType="vm:SetupViewModel">
+          <TextBlock Text="{Binding StepText}" Classes="caption secondary" />
+          <StackPanel Spacing="10" IsVisible="{Binding IsBackgroundStep}">
+            <TextBlock Text="{l:T 'Épure peut-il veiller en fond ?'}" Classes="title" TextWrapping="Wrap" />
+            <TextBlock Text="{l:T 'Il reste près de l’horloge et se lance avec ta session, pour surveiller le disque et préparer tes nettoyages.'}" Classes="secondary" TextWrapping="Wrap" />
+            <RadioButton GroupName="background" IsChecked="{Binding Background}">
+              <StackPanel Spacing="2">
+                <TextBlock Text="{l:T 'Oui, en fond'}" FontWeight="Medium" />
+                <TextBlock Text="{l:T 'Icône près de l’horloge, lancement à l’ouverture de session.'}" Classes="caption secondary" TextWrapping="Wrap" />
+              </StackPanel>
+            </RadioButton>
+            <RadioButton GroupName="background" IsChecked="{Binding OnlyWhenOpen}" Content="{l:T 'Seulement quand je l’ouvre'}" />
+          </StackPanel>
+          <StackPanel Spacing="10" IsVisible="{Binding IsDiskStep}">
+            <TextBlock Text="{l:T 'Te prévenir quand le disque se remplit ?'}" Classes="title" TextWrapping="Wrap" />
+            <TextBlock Text="{l:T 'Une notification par jour au plus, seulement quand l’espace libre passe sous le seuil.'}" Classes="secondary" TextWrapping="Wrap" />
+            <RadioButton GroupName="disk" IsChecked="{Binding DiskAlert}" Content="{l:T 'Oui'}" />
+            <ComboBox ItemsSource="{Binding DiskAlertOptions}" SelectedIndex="{Binding DiskAlertIndex}" IsVisible="{Binding DiskAlert}" Margin="28,0,0,0" />
+            <RadioButton GroupName="disk" IsChecked="{Binding NoDiskAlert}" Content="{l:T 'Non'}" />
+          </StackPanel>
+          <StackPanel Spacing="10" IsVisible="{Binding IsScheduleStep}">
+            <TextBlock Text="{l:T 'Préparer une analyse complète régulièrement ?'}" Classes="title" TextWrapping="Wrap" />
+            <TextBlock Text="{l:T 'Épure analyse ton PC et te dit ce qu’il peut libérer. Rien n’est supprimé : tu vérifies, puis tu confirmes. Tes photos n’y sont jamais incluses.'}" Classes="secondary" TextWrapping="Wrap" />
+            <RadioButton GroupName="schedule" IsChecked="{Binding Weekly}" Content="{Binding WeeklyText}" />
+            <RadioButton GroupName="schedule" IsChecked="{Binding Monthly}" Content="{Binding MonthlyText}" />
+            <RadioButton GroupName="schedule" IsChecked="{Binding Never}" Content="{l:T 'Non, je lance l’analyse moi-même'}" />
+          </StackPanel>
+          <TextBlock Text="{l:T 'Tu pourras tout changer dans Automatique.'}" Classes="caption secondary" />
+          <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+            <Button Content="{l:T 'Passer'}" Command="{Binding Skip}" />
+            <Button Grid.Column="2" Content="{l:T 'Retour'}" Command="{Binding Back}" IsVisible="{Binding CanGoBack}" Margin="0,0,8,0" />
+            <Button Grid.Column="3" Classes="accent" Content="{l:T 'Suivant'}" Command="{Binding Next}" IsVisible="{Binding !IsLast}" IsDefault="True" />
+            <Button Grid.Column="3" Classes="accent" Content="{l:T 'Terminer'}" Command="{Binding Finish}" IsVisible="{Binding IsLast}" />
+          </Grid>
+        </StackPanel>
+      </Border>
+    </Border>
+
     <!-- Confirmation -->
     <Border IsVisible="{Binding HasPending}" Background="#66000000">
       <Border Classes="card" Background="{DynamicResource SystemControlBackgroundAltHighBrush}" MaxWidth="480" Padding="24"
